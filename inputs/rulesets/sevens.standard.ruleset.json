@@ -1,0 +1,232 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "sevens.standard",
+  "game": "sevens",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.sevens.name",
+    "default": "Sevens (Fan Tan)"
+  },
+  "summary": {
+    "key": "game.sevens.summary",
+    "default": "A layout game for three to eight players: the whole deck is dealt out, and each player in turn adds a card to a shared layout, building each suit outward from its seven, until someone plays their last card."
+  },
+  "classification": {
+    "pagat": "layout/sevens",
+    "objective": "layout",
+    "tags": [
+      "layout",
+      "matching",
+      "shedding"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Fan Tan (Sevens)",
+      "url": "https://www.pagat.com/layout/sevens.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "K",
+      "Q",
+      "J",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2"
+    ]
+  },
+  "options": [
+    {
+      "id": "firstPlayer",
+      "type": "enum",
+      "values": [
+        "leftOfDealer",
+        "sevenOfDiamonds"
+      ],
+      "default": "leftOfDealer",
+      "label": {
+        "key": "opt.sevens.firstPlayer",
+        "default": "First to play"
+      },
+      "rules": [
+        "SEV-3.1"
+      ]
+    },
+    {
+      "id": "chipPool",
+      "type": "bool",
+      "default": false,
+      "label": {
+        "key": "opt.sevens.chipPool",
+        "default": "Chip pool scoring"
+      },
+      "rules": [
+        "SEV-4.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "SEV-1.1",
+      "text": {
+        "key": "rule.sev.1.1",
+        "default": "A standard 52-card pack is used, each suit ranking ace high down to two. The dealer deals the whole deck out one card at a time, clockwise, so some players may end with one more card than others."
+      }
+    },
+    {
+      "id": "SEV-2.1",
+      "text": {
+        "key": "rule.sev.2.1",
+        "default": "Cards are added to a face-up layout on the table, one row per suit. A card may be played if it is a seven, which starts its suit's row, or if it is next in sequence, up or down, to a card of the same suit already on the layout."
+      }
+    },
+    {
+      "id": "SEV-3.1",
+      "text": {
+        "key": "rule.sev.3.1",
+        "default": "Play begins with the player to the dealer's left (or, in some versions, the holder of the seven of diamonds) and continues clockwise. On your turn you must play a card if you can; if you hold no playable card you pass."
+      }
+    },
+    {
+      "id": "SEV-4.1",
+      "text": {
+        "key": "rule.sev.4.1",
+        "default": "The first player to play all of their cards wins. With the chip-pool option, each player contributes a chip before the deal and each pass adds a chip; the winner takes the pool plus one chip from each opponent for every card left in that opponent's hand."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "layout",
+      "scope": "shared",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SEV-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "count": 52
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "layout.turn",
+      "rule": "SEV-2.1",
+      "params": {
+        "firstPlayer": "options.firstPlayer",
+        "order": "clockwise",
+        "play": {
+          "from": "hand",
+          "to": "layout",
+          "count": 1
+        },
+        "legal": "sevenOrAdjacentSameSuit",
+        "legalRule": "SEV-2.1",
+        "cannotPlay": {
+          "pass": true,
+          "rule": "SEV-3.1"
+        },
+        "endDealWhen": "handEmpty",
+        "endDealRule": "SEV-4.1"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "if": "options.chipPool",
+            "then": [
+              {
+                "let": "w",
+                "be": "winner()"
+              },
+              {
+                "add": "match.score[w]",
+                "value": "seats().sum(s, handCount(s))",
+                "rule": "SEV-4.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "seats().exists(s, handCount(s) == 0)",
+    "rank": "ascending(handCount)",
+    "ties": "impossible",
+    "rule": "SEV-4.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "layout",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "sev.l1-building",
+      "sev.l2-passing"
+    ]
+  }
+}

@@ -1,0 +1,280 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "rummy.standard",
+  "game": "rummy",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.rummy.name",
+    "default": "Rummy"
+  },
+  "summary": {
+    "key": "game.rummy.summary",
+    "default": "Players draw and discard, building sets and runs; the first to meld their whole hand ends the deal."
+  },
+  "classification": {
+    "pagat": "outplay/melding/rummy",
+    "objective": "meld",
+    "tags": [
+      "melding",
+      "draw-discard",
+      "sets-and-runs"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Rummy",
+      "url": "https://www.pagat.com/rummy/rummy.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 100,
+      "max": 1000,
+      "default": 500,
+      "label": {
+        "key": "opt.rummy.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "RU-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "RU-1.1",
+      "text": {
+        "key": "rule.ru.1.1",
+        "default": "Each player receives seven cards; the remaining deck is the stock and one card is turned to start the discard pile."
+      }
+    },
+    {
+      "id": "RU-2.1",
+      "text": {
+        "key": "rule.ru.2.1",
+        "default": "A meld is a set of three or four cards of the same rank, or a run of three or more cards of the same suit in sequence."
+      }
+    },
+    {
+      "id": "RU-2.2",
+      "text": {
+        "key": "rule.ru.2.2",
+        "default": "Aces are low in runs; the ace cannot follow the king."
+      }
+    },
+    {
+      "id": "RU-3.1",
+      "text": {
+        "key": "rule.ru.3.1",
+        "default": "On a turn a player draws the top of the stock or the discard, then discards one card to the discard pile."
+      }
+    },
+    {
+      "id": "RU-3.2",
+      "text": {
+        "key": "rule.ru.3.2",
+        "default": "A player may lay down any melds from their hand at any time; the deal ends when a player melds their whole hand."
+      }
+    },
+    {
+      "id": "RU-3.3",
+      "text": {
+        "key": "rule.ru.3.3",
+        "default": "If the stock runs out before anyone melds their whole hand, the deal ends and the player with the lowest deadwood wins it."
+      }
+    },
+    {
+      "id": "RU-4.1",
+      "text": {
+        "key": "rule.ru.4.1",
+        "default": "The winner scores the difference between the total deadwood of the other players and their own."
+      }
+    },
+    {
+      "id": "RU-4.2",
+      "text": {
+        "key": "rule.ru.4.2",
+        "default": "Deadwood is the total point value of cards not in a meld; face cards count ten and aces count one."
+      }
+    },
+    {
+      "id": "RU-5.1",
+      "text": {
+        "key": "rule.ru.5.1",
+        "default": "The first player to reach the target wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "discard",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "meld",
+      "scope": "seat",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "deadwood": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank in ['J', 'Q', 'K'] ? 10 : (c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 1)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "RU-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 7
+          }
+        ],
+        "turnOver": {
+          "from": "stock",
+          "to": "discard",
+          "count": 1
+        }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": {
+          "from": "stock",
+          "orDiscard": "discard"
+        },
+        "discard": {
+          "to": "discard",
+          "count": 1
+        },
+        "melds": [
+          "set",
+          "run"
+        ],
+        "meldRule": "RU-2.1",
+        "goOut": {
+          "when": "wholeHandMelded",
+          "rule": "RU-3.2"
+        },
+        "stockExhausted": {
+          "endDeal": true,
+          "rule": "RU-3.3"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "w",
+            "be": "winner()"
+          },
+          {
+            "let": "others",
+            "be": "seats().filter(s, s != w)"
+          },
+          {
+            "add": "match.score[w]",
+            "value": "others.sum(s, deal.deadwood[s]) - deal.deadwood[w]",
+            "rule": "RU-4.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "RU-5.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "meld.rummy",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "ru.l1-melds",
+      "ru.l2-draw-discard",
+      "ru.l3-go-out"
+    ]
+  }
+}

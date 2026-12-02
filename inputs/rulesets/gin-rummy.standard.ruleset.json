@@ -1,0 +1,324 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "gin-rummy.standard",
+  "game": "gin-rummy",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.gin-rummy.name",
+    "default": "Gin Rummy"
+  },
+  "summary": {
+    "key": "game.gin-rummy.summary",
+    "default": "Two players build sets and runs; the first to knock or go gin scores the difference in deadwood."
+  },
+  "classification": {
+    "pagat": "outplay/melding/gin-rummy",
+    "objective": "meld",
+    "tags": [
+      "melding",
+      "two-player",
+      "knock",
+      "deadwood"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Gin Rummy",
+      "url": "https://www.pagat.com/rummy/gin.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 500,
+      "default": 100,
+      "label": {
+        "key": "opt.gin.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "GIN-5.1"
+      ]
+    },
+    {
+      "id": "ginBonus",
+      "type": "int",
+      "min": 5,
+      "max": 25,
+      "default": 10,
+      "label": {
+        "key": "opt.gin.ginBonus",
+        "default": "Points for going gin"
+      },
+      "rules": [
+        "GIN-4.3"
+      ]
+    },
+    {
+      "id": "knockLimit",
+      "type": "int",
+      "min": 5,
+      "max": 15,
+      "default": 10,
+      "label": {
+        "key": "opt.gin.knockLimit",
+        "default": "Max deadwood to knock"
+      },
+      "rules": [
+        "GIN-3.2"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "GIN-1.1",
+      "text": {
+        "key": "rule.gin.1.1",
+        "default": "Each player receives ten cards; the remaining deck is the stock and one card is turned to start the discard pile."
+      }
+    },
+    {
+      "id": "GIN-2.1",
+      "text": {
+        "key": "rule.gin.2.1",
+        "default": "A meld is a set of three or four cards of the same rank, or a run of three or more cards of the same suit in sequence."
+      }
+    },
+    {
+      "id": "GIN-2.2",
+      "text": {
+        "key": "rule.gin.2.2",
+        "default": "Aces are low in runs; the ace cannot follow the king."
+      }
+    },
+    {
+      "id": "GIN-3.1",
+      "text": {
+        "key": "rule.gin.3.1",
+        "default": "On a turn a player draws the top of the stock or the discard, then discards one card to the discard pile."
+      }
+    },
+    {
+      "id": "GIN-3.2",
+      "text": {
+        "key": "rule.gin.3.2",
+        "default": "A player whose deadwood is at most the knock limit may knock, ending the deal."
+      }
+    },
+    {
+      "id": "GIN-3.3",
+      "text": {
+        "key": "rule.gin.3.3",
+        "default": "If the stock runs out before anyone knocks, the deal ends and the player with the lowest deadwood wins it."
+      }
+    },
+    {
+      "id": "GIN-4.1",
+      "text": {
+        "key": "rule.gin.4.1",
+        "default": "The winner scores the difference between the opponent's deadwood and their own."
+      }
+    },
+    {
+      "id": "GIN-4.2",
+      "text": {
+        "key": "rule.gin.4.2",
+        "default": "Deadwood is the total point value of cards not in a meld; face cards count ten and aces count one."
+      }
+    },
+    {
+      "id": "GIN-4.3",
+      "text": {
+        "key": "rule.gin.4.3",
+        "default": "A player who melds their whole hand goes gin and scores the opponent's deadwood plus the gin bonus."
+      }
+    },
+    {
+      "id": "GIN-5.1",
+      "text": {
+        "key": "rule.gin.5.1",
+        "default": "The first player to reach the target wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "discard",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "meld",
+      "scope": "seat",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "deadwood": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank in ['J', 'Q', 'K'] ? 10 : (c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 1)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GIN-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 10
+          }
+        ],
+        "turnOver": {
+          "from": "stock",
+          "to": "discard",
+          "count": 1
+        }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": {
+          "from": "stock",
+          "orDiscard": "discard"
+        },
+        "discard": {
+          "to": "discard",
+          "count": 1
+        },
+        "melds": [
+          "set",
+          "run"
+        ],
+        "meldRule": "GIN-2.1",
+        "knock": {
+          "maxDeadwood": "options.knockLimit",
+          "rule": "GIN-3.2"
+        },
+        "stockExhausted": {
+          "endDeal": true,
+          "rule": "GIN-3.3"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "w",
+            "be": "winner()"
+          },
+          {
+            "let": "l",
+            "be": "loser()"
+          },
+          {
+            "if": "isGin(w)",
+            "then": [
+              {
+                "add": "match.score[w]",
+                "value": "deal.deadwood[l] + options.ginBonus"
+              }
+            ],
+            "rule": "GIN-4.3",
+            "else": [
+              {
+                "add": "match.score[w]",
+                "value": "deal.deadwood[l] - deal.deadwood[w]"
+              }
+            ],
+            "rule": "GIN-4.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "GIN-5.1"
+  },
+  "display": {
+    "layout": "twoAcross",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "meld.gin",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "gin.l1-melds",
+      "gin.l2-knock",
+      "gin.l3-gin"
+    ]
+  }
+}

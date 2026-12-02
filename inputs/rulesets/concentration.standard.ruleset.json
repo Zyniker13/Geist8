@@ -1,0 +1,200 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "concentration.standard",
+  "game": "concentration",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.concentration.name",
+    "default": "Concentration"
+  },
+  "summary": {
+    "key": "game.concentration.summary",
+    "default": "All cards are laid face-down in a grid. On your turn you flip two; if they match you keep them and go again, otherwise you flip them back. The most matched pairs wins."
+  },
+  "classification": {
+    "pagat": "misc",
+    "objective": "memory-matching",
+    "tags": [
+      "memory",
+      "layout",
+      "matching",
+      "elimination"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Concentration",
+      "url": "https://www.pagat.com/misc/",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "CC-1.1",
+      "text": {
+        "key": "rule.cc.1.1",
+        "default": "All 52 cards are laid face-down in a grid."
+      }
+    },
+    {
+      "id": "CC-2.1",
+      "text": {
+        "key": "rule.cc.2.1",
+        "default": "On your turn you flip two cards from the grid face up."
+      }
+    },
+    {
+      "id": "CC-2.2",
+      "text": {
+        "key": "rule.cc.2.2",
+        "default": "If the two cards match (same rank), you take them out of the grid into your collection and go again."
+      }
+    },
+    {
+      "id": "CC-2.3",
+      "text": {
+        "key": "rule.cc.2.3",
+        "default": "If they do not match, you flip them back face down and the turn passes to the next player."
+      }
+    },
+    {
+      "id": "CC-3.1",
+      "text": {
+        "key": "rule.cc.3.1",
+        "default": "The game ends when the grid is empty."
+      }
+    },
+    {
+      "id": "CC-4.1",
+      "text": {
+        "key": "rule.cc.4.1",
+        "default": "The player with the most matched pairs wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "grid",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "owner"
+    }
+  ],
+  "vars": {},
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "CC-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "grid",
+            "count": 52
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "memory.turn",
+      "rule": "CC-2.1",
+      "params": {
+        "flip": {
+          "count": 2,
+          "from": "grid",
+          "faceUp": true,
+          "rule": "CC-2.1"
+        },
+        "match": {
+          "sameRank": true,
+          "takeTo": "taken",
+          "goAgain": true,
+          "rule": "CC-2.2"
+        },
+        "noMatch": {
+          "flipBack": true,
+          "passTurn": true,
+          "rule": "CC-2.3"
+        },
+        "endGameWhen": "gridEmpty",
+        "endGameRule": "CC-3.1"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "note": "the player with the most matched pairs wins"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "zoneCount('grid') == 0",
+    "rank": "descending(takenCount)",
+    "ties": "shared",
+    "rule": "CC-4.1"
+  },
+  "display": {
+    "layout": "grid",
+    "scoreSheet": []
+  },
+  "ai": {
+    "profile": "memory.concentration",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "cc.l1-flip",
+      "cc.l2-match"
+    ]
+  }
+}

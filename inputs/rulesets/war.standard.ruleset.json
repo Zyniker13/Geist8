@@ -1,0 +1,208 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "war.standard",
+  "game": "war",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.war.name",
+    "default": "War"
+  },
+  "summary": {
+    "key": "game.war.summary",
+    "default": "Both players flip the top card of their pile at the same time; the higher rank wins both cards. On a tie the players wage war. The last player with cards wins."
+  },
+  "classification": {
+    "pagat": "war/war",
+    "objective": "accumulate-cards",
+    "tags": [
+      "war",
+      "accumulation",
+      "pairs",
+      "elimination"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: War",
+      "url": "https://www.pagat.com/war/war.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "WR-1.1",
+      "text": {
+        "key": "rule.wr.1.1",
+        "default": "The 52-card pack is dealt out evenly, 26 cards to each player, who holds them as a face-down pile."
+      }
+    },
+    {
+      "id": "WR-2.1",
+      "text": {
+        "key": "rule.wr.2.1",
+        "default": "In each round both players turn over the top card of their pile at the same time."
+      }
+    },
+    {
+      "id": "WR-2.2",
+      "text": {
+        "key": "rule.wr.2.2",
+        "default": "The player whose card is higher in rank takes both cards and puts them face down at the bottom of their pile."
+      }
+    },
+    {
+      "id": "WR-2.3",
+      "text": {
+        "key": "rule.wr.2.3",
+        "default": "If the two cards are of the same rank, the players wage war: each sets three cards face down and turns a fourth face up; the higher of the two face-up cards wins all the cards on the table."
+      }
+    },
+    {
+      "id": "WR-3.1",
+      "text": {
+        "key": "rule.wr.3.1",
+        "default": "A player who cannot pay for a war loses the game."
+      }
+    },
+    {
+      "id": "WR-4.1",
+      "text": {
+        "key": "rule.wr.4.1",
+        "default": "The game ends when one player has no cards left; the other player wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "table",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "owner"
+    }
+  ],
+  "vars": {},
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "WR-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "count": 26
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "war.round",
+      "rule": "WR-2.1",
+      "params": {
+        "reveal": {
+          "card": "topOfPile",
+          "faceUp": true,
+          "simultaneous": true,
+          "rule": "WR-2.1"
+        },
+        "compare": {
+          "higherWins": true,
+          "winnerTakesAll": true,
+          "to": "taken",
+          "rule": "WR-2.2"
+        },
+        "war": {
+          "onTie": true,
+          "faceDown": 3,
+          "faceUp": 1,
+          "higherWinsAll": true,
+          "cannotPayLoses": true,
+          "rule": "WR-2.3"
+        },
+        "actionCap": {
+          "maxRounds": 26,
+          "note": "one round per card-pair; the finite deck bounds the game"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "note": "the player holding the last cards wins"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "seats().count(s, handCount(s) == 0) == 1",
+    "rank": "descending(handCount)",
+    "ties": "shared",
+    "rule": "WR-4.1"
+  },
+  "display": {
+    "layout": "circle",
+    "scoreSheet": []
+  },
+  "ai": {
+    "profile": "war.standard",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "war.l1-flip",
+      "war.l2-war"
+    ]
+  }
+}

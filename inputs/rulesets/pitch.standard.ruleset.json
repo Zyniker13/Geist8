@@ -1,0 +1,254 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pitch.standard",
+  "game": "pitch",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.pitch.name",
+    "default": "Pitch (Setback)"
+  },
+  "summary": {
+    "key": "game.pitch.summary",
+    "default": "An all-fours point-trick game: the last card dealt is trump, and players score points from the aces, tens, jack of trump and face cards in the tricks they take. The first to reach the target wins."
+  },
+  "classification": {
+    "pagat": "allfours/pitch",
+    "objective": "point-trick",
+    "tags": [
+      "all-fours",
+      "trick-taking",
+      "point-scoring"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Pitch (Setback)",
+      "url": "https://www.pagat.com/allfours/pitch.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "K",
+      "Q",
+      "J",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 500,
+      "default": 100,
+      "label": {
+        "key": "opt.pitch.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "PIT-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "PIT-1.1",
+      "text": {
+        "key": "rule.pit.1.1",
+        "default": "Each player receives thirteen cards; the last card dealt is turned face up and its suit is trump."
+      }
+    },
+    {
+      "id": "PIT-2.1",
+      "text": {
+        "key": "rule.pit.2.1",
+        "default": "The dealer leads the first trick and the winner of each trick leads the next; play continues until all thirteen tricks are taken."
+      }
+    },
+    {
+      "id": "PIT-2.2",
+      "text": {
+        "key": "rule.pit.2.2",
+        "default": "A player must follow the led suit if they can; the highest card of the led suit wins the trick unless a trump is played, in which case the highest trump wins."
+      }
+    },
+    {
+      "id": "PIT-3.1",
+      "text": {
+        "key": "rule.pit.3.1",
+        "default": "Card values in tricks: an ace is 11, a ten is 10, the jack of trump is 2, and a king, queen or nine is 1; all other cards are 0. The points of the tricks a player takes are added to their score."
+      }
+    },
+    {
+      "id": "PIT-4.1",
+      "text": {
+        "key": "rule.pit.4.1",
+        "default": "The dealer rotates to the left after each deal."
+      }
+    },
+    {
+      "id": "PIT-7.1",
+      "text": {
+        "key": "rule.pit.7.1",
+        "default": "The first player to reach the target score wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "owner",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'J' && c.suit == trumpSuit() ? 2 : (c.rank in ['K', 'Q', '9'] ? 1 : 0)))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PIT-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "PIT-2.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "PIT-2.2"
+        },
+        "firstLeader": "dealer",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PIT-2.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toSeat": "trick.winner",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[trick.winner]",
+            "value": "trick.sum(c, cardPoints(c))",
+            "rule": "PIT-3.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "add": "match.score[s]",
+                "value": "deal.trickPoints[s]",
+                "rule": "PIT-3.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "PIT-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.allfours",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "pit.l1-trump",
+      "pit.l2-points"
+    ]
+  }
+}

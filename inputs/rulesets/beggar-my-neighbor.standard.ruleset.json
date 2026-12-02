@@ -1,0 +1,224 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "beggar-my-neighbor.standard",
+  "game": "beggar-my-neighbor",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.beggar-my-neighbor.name",
+    "default": "Beggar My Neighbor"
+  },
+  "summary": {
+    "key": "game.beggar-my-neighbor.summary",
+    "default": "Players take turns playing a card. If it matches the rank of the top card of the table pile, the player keeps the whole pile and draws from the stock; otherwise the pile passes to the next player. The player with the most cards when the stock is exhausted wins."
+  },
+  "classification": {
+    "pagat": "war/beggar_my_neighbour",
+    "objective": "accumulate-cards",
+    "tags": [
+      "war",
+      "accumulation",
+      "pairs",
+      "turn-based"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Beggar My Neighbour",
+      "url": "https://www.pagat.com/war/beggar_my_neighbour.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "BMN-1.1",
+      "text": {
+        "key": "rule.bmn.1.1",
+        "default": "The 52-card pack is dealt out, 5 cards to each player; any remaining cards form a face-down stock."
+      }
+    },
+    {
+      "id": "BMN-2.1",
+      "text": {
+        "key": "rule.bmn.2.1",
+        "default": "The first player turns over the top card of their hand face up onto the table to start the pile."
+      }
+    },
+    {
+      "id": "BMN-3.1",
+      "text": {
+        "key": "rule.bmn.3.1",
+        "default": "In each turn the player whose turn it is plays the top card of their hand face up onto the table pile."
+      }
+    },
+    {
+      "id": "BMN-3.2",
+      "text": {
+        "key": "rule.bmn.3.2",
+        "default": "If the card played matches the rank of the card that was on top of the pile before it was played, the player takes the whole pile, adds it face down to their hand, and draws one card from the stock."
+      }
+    },
+    {
+      "id": "BMN-3.3",
+      "text": {
+        "key": "rule.bmn.3.3",
+        "default": "If the card played does not match the rank of the card that was on top of the pile, the pile passes to the next player, who plays on it in their turn."
+      }
+    },
+    {
+      "id": "BMN-4.1",
+      "text": {
+        "key": "rule.bmn.4.1",
+        "default": "The game ends when the stock is exhausted and no player can draw; the player holding the most cards wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "table",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public"
+    }
+  ],
+  "vars": {},
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BMN-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "beggar.turn",
+      "rule": "BMN-3.1",
+      "params": {
+        "open": {
+          "card": "topOfHand",
+          "faceUp": true,
+          "to": "table",
+          "rule": "BMN-2.1"
+        },
+        "play": {
+          "card": "topOfHand",
+          "faceUp": true,
+          "to": "table",
+          "rule": "BMN-3.1"
+        },
+        "match": {
+          "by": "rank",
+          "against": "previousTop",
+          "onMatch": {
+            "takeAll": true,
+            "to": "hand",
+            "draw": {
+              "from": "stock",
+              "count": 1
+            },
+            "rule": "BMN-3.2"
+          },
+          "onNoMatch": {
+            "passPile": true,
+            "to": "nextSeat",
+            "rule": "BMN-3.3"
+          }
+        },
+        "actionCap": {
+          "maxRounds": 52,
+          "note": "one card played per round; the finite deck bounds the game"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "note": "the player holding the most cards wins"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "stockCount() == 0",
+    "rank": "descending(handCount)",
+    "ties": "shared",
+    "rule": "BMN-4.1"
+  },
+  "display": {
+    "layout": "circle",
+    "scoreSheet": []
+  },
+  "ai": {
+    "profile": "beggar-my-neighbor.standard",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "beggar-my-neighbor.l1-play",
+      "beggar-my-neighbor.l2-match"
+    ]
+  }
+}

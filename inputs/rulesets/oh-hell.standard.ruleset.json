@@ -1,0 +1,371 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "oh-hell.standard",
+  "game": "oh-hell",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.oh-hell.name",
+    "default": "Oh Hell"
+  },
+  "summary": {
+    "key": "game.oh-hell.summary",
+    "default": "Each player bids the tricks they will take in a five-card deal; you score only if you take exactly that many."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/oh-hell",
+    "objective": "capture-tricks",
+    "tags": [
+      "trick-taking",
+      "bidding",
+      "exact-bid"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Oh Hell",
+      "url": "https://www.pagat.com/ohhell/ohhell.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 200,
+      "default": 100,
+      "label": {
+        "key": "opt.oh-hell.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "OH-4.1"
+      ]
+    },
+    {
+      "id": "exactPoints",
+      "type": "int",
+      "min": 5,
+      "max": 50,
+      "default": 10,
+      "label": {
+        "key": "opt.oh-hell.exactPoints",
+        "default": "Points for an exact bid"
+      },
+      "rules": [
+        "OH-3.1"
+      ]
+    },
+    {
+      "id": "wrongPoints",
+      "type": "int",
+      "min": 5,
+      "max": 50,
+      "default": 10,
+      "label": {
+        "key": "opt.oh-hell.wrongPoints",
+        "default": "Points lost for a wrong bid"
+      },
+      "rules": [
+        "OH-3.2"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "OH-1.1",
+      "text": {
+        "key": "rule.oh.1.1",
+        "default": "Each player receives five cards; the dealer deals them one at a time, round the table."
+      }
+    },
+    {
+      "id": "OH-2.1",
+      "text": {
+        "key": "rule.oh.2.1",
+        "default": "Starting to the left of the dealer, each player bids the number of tricks they expect to take, from zero to five."
+      }
+    },
+    {
+      "id": "OH-2.2",
+      "text": {
+        "key": "rule.oh.2.2",
+        "default": "The player to the left of the dealer leads; the highest card of the suit led wins the trick, and the winner leads the next."
+      }
+    },
+    {
+      "id": "OH-2.3",
+      "text": {
+        "key": "rule.oh.2.3",
+        "default": "You must follow the suit led if you can; a player who cannot follow may play any card."
+      }
+    },
+    {
+      "id": "OH-3.1",
+      "text": {
+        "key": "rule.oh.3.1",
+        "default": "A player who takes exactly the number of tricks they bid scores the exact points."
+      }
+    },
+    {
+      "id": "OH-3.2",
+      "text": {
+        "key": "rule.oh.3.2",
+        "default": "A player who takes more or fewer tricks than they bid loses the wrong points."
+      }
+    },
+    {
+      "id": "OH-4.1",
+      "text": {
+        "key": "rule.oh.4.1",
+        "default": "The first player to reach the target wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rankDesc"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "bid": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "strength(c: card) -> int": "rankIndex('natural', c.rank)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "OH-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "rule": "OH-2.1",
+            "calls": [
+              {
+                "id": "zero",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "0"
+                  }
+                ]
+              },
+              {
+                "id": "one",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "1"
+                  }
+                ]
+              },
+              {
+                "id": "two",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "2"
+                  }
+                ]
+              },
+              {
+                "id": "three",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "3"
+                  }
+                ]
+              },
+              {
+                "id": "four",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "4"
+                  }
+                ]
+              },
+              {
+                "id": "five",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "5"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "endWhen": "allSeatsHaveBid"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "follow": {
+          "mustFollow": true,
+          "rule": "OH-2.3"
+        },
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestLedSuit",
+        "winnerRule": "OH-2.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toSeat": "trick.winner",
+              "cards": "all"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "s",
+            "be": "seats()"
+          },
+          {
+            "for": "p in s",
+            "do": [
+              {
+                "let": "t",
+                "be": "tricksWon(p)"
+              },
+              {
+                "if": "t == deal.bid[p]",
+                "then": [
+                  {
+                    "add": "match.score[p]",
+                    "value": "options.exactPoints"
+                  }
+                ],
+                "rule": "OH-3.1",
+                "else": [
+                  {
+                    "add": "match.score[p]",
+                    "value": "-options.wrongPoints"
+                  }
+                ],
+                "rule": "OH-3.2"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "playOff",
+    "rule": "OH-4.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "trickHistory": "lastOnly"
+  },
+  "ai": {
+    "profile": "trick.oh-hell",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "oh.l1-exact-bid",
+      "oh.l2-follow-suit"
+    ]
+  }
+}

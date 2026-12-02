@@ -1,0 +1,240 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "whist.standard",
+  "game": "whist",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.whist.name",
+    "default": "Whist"
+  },
+  "summary": {
+    "key": "game.whist.summary",
+    "default": "Four players take five cards each; the last card dealt names the trump and the highest card wins each trick."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/whist",
+    "objective": "capture-tricks",
+    "tags": [
+      "trick-taking",
+      "partnership",
+      "trump"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Whist",
+      "url": "https://www.pagat.com/whist/whist.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 3,
+      "max": 15,
+      "default": 5,
+      "label": {
+        "key": "opt.whist.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "WH-4.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "WH-1.1",
+      "text": {
+        "key": "rule.wh.1.1",
+        "default": "Each player receives five cards; the suit of the last card dealt is trump."
+      }
+    },
+    {
+      "id": "WH-2.1",
+      "text": {
+        "key": "rule.wh.2.1",
+        "default": "The player to the left of the dealer leads; the highest card of the suit led wins the trick, unless a trump is played, in which case the highest trump wins."
+      }
+    },
+    {
+      "id": "WH-2.2",
+      "text": {
+        "key": "rule.wh.2.2",
+        "default": "You must follow the suit led if you can; a player who cannot follow may play any card."
+      }
+    },
+    {
+      "id": "WH-2.3",
+      "text": {
+        "key": "rule.wh.2.3",
+        "default": "The winner of each trick leads the next."
+      }
+    },
+    {
+      "id": "WH-3.1",
+      "text": {
+        "key": "rule.wh.3.1",
+        "default": "Each trick taken is worth one point to the partnership that won it."
+      }
+    },
+    {
+      "id": "WH-4.1",
+      "text": {
+        "key": "rule.wh.4.1",
+        "default": "The first partnership to reach the target wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)"
+  },
+  "setup": {
+    "firstDealer": "firstJack",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "WH-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "WH-2.2"
+        },
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "WH-2.1",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "tricksWon(team(left(dealer, 1)))"
+          },
+          {
+            "add": "match.score[team(left(dealer, 1))]",
+            "value": "t",
+            "rule": "WH-3.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "WH-4.1"
+  },
+  "display": {
+    "layout": "fourAroundPartners",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true,
+    "trickHistory": "lastOnly"
+  },
+  "ai": {
+    "profile": "trick.whist",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "wh.l1-follow-suit",
+      "wh.l2-trump"
+    ]
+  }
+}
