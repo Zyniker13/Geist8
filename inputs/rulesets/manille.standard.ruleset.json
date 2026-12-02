@@ -1,0 +1,305 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "manille.standard",
+  "game": "manille",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.manille.name",
+    "default": "Manille"
+  },
+  "summary": {
+    "key": "game.manille.summary",
+    "default": "A French partnership point-trick game on the 32-card Piquet pack with no trump: the ten is the highest card of every suit, the four players take eight tricks, and each side scores the points of the cards it wins plus one point for each trick it takes."
+  },
+  "classification": {
+    "pagat": "manille",
+    "objective": "point-trick",
+    "tags": [
+      "trick-taking",
+      "point-trick",
+      "partnership",
+      "piquet"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Manille Group",
+      "url": "https://www.pagat.com/manille/",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C",
+      "2D",
+      "2H",
+      "2S",
+      "3C",
+      "3D",
+      "3H",
+      "3S",
+      "4C",
+      "4D",
+      "4H",
+      "4S",
+      "5C",
+      "5D",
+      "5H",
+      "5S",
+      "6C",
+      "6D",
+      "6H",
+      "6S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "7",
+      "8",
+      "9",
+      "J",
+      "Q",
+      "K",
+      "A",
+      "10"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 100,
+      "max": 1000,
+      "default": 500,
+      "label": {
+        "key": "opt.manille.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "MAN-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "MAN-1.1",
+      "text": {
+        "key": "rule.man.1.1",
+        "default": "The Piquet pack of thirty-two cards (sevens through aces in each suit) is dealt out, eight cards to each of the four players."
+      }
+    },
+    {
+      "id": "MAN-1.2",
+      "text": {
+        "key": "rule.man.1.2",
+        "default": "There is no trump suit; the ten is the highest card of every suit, above the ace."
+      }
+    },
+    {
+      "id": "MAN-2.1",
+      "text": {
+        "key": "rule.man.2.1",
+        "default": "The four players sit in two partnerships of opposite seats; each player plays for their own side."
+      }
+    },
+    {
+      "id": "MAN-3.1",
+      "text": {
+        "key": "rule.man.3.1",
+        "default": "The player to the dealer's left leads the first trick, and the winner of each trick leads the next; eight tricks are played, one per card in hand."
+      }
+    },
+    {
+      "id": "MAN-3.2",
+      "text": {
+        "key": "rule.man.3.2",
+        "default": "A player must follow the led suit if they can; the highest card of the led suit wins the trick, the ten being highest."
+      }
+    },
+    {
+      "id": "MAN-4.1",
+      "text": {
+        "key": "rule.man.4.1",
+        "default": "Card values in tricks: the ten is 5, the ace is 4, the king is 3, the queen is 2, the jack is 1, and all other cards are worth 0. The points of the cards a side wins, plus one point for each trick it takes, are added to that side's trick ledger."
+      }
+    },
+    {
+      "id": "MAN-5.1",
+      "text": {
+        "key": "rule.man.5.1",
+        "default": "At the end of the deal the side with the higher total wins the deal and scores the difference between the two totals."
+      }
+    },
+    {
+      "id": "MAN-7.1",
+      "text": {
+        "key": "rule.man.7.1",
+        "default": "The first side to reach the target score wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rankDesc"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank == '10' ? 5 : (c.rank == 'A' ? 4 : (c.rank == 'K' ? 3 : (c.rank == 'Q' ? 2 : (c.rank == 'J' ? 1 : 0))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "MAN-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "follow": {
+          "mustFollow": true,
+          "rule": "MAN-3.2"
+        },
+        "firstLeader": "left(dealer)",
+        "winner": "highestLedSuit",
+        "winnerRule": "MAN-3.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardValue(c)) + 1",
+            "rule": "MAN-4.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "team(dealer)"
+          },
+          {
+            "let": "o",
+            "be": "opponents(t)"
+          },
+          {
+            "let": "tt",
+            "be": "deal.trickPoints[t]"
+          },
+          {
+            "let": "ot",
+            "be": "deal.trickPoints[o]"
+          },
+          {
+            "if": "tt > ot",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "tt - ot",
+                "rule": "MAN-5.1"
+              }
+            ]
+          },
+          {
+            "if": "ot > tt",
+            "then": [
+              {
+                "add": "match.score[o]",
+                "value": "ot - tt",
+                "rule": "MAN-5.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "MAN-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": false
+  },
+  "ai": {
+    "profile": "trick.partnership",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "man.l1-ten-high",
+      "man.l2-points"
+    ]
+  }
+}

@@ -1,0 +1,242 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "golf.standard",
+  "game": "golf",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.golf.name",
+    "default": "Golf"
+  },
+  "summary": {
+    "key": "game.golf.summary",
+    "default": "A draw-and-discard game: each player holds a small face-down layout and, in turn, draws from the stock or the discard and may swap one card into the layout, knocking to end the deal. The lowest cumulative score over a series of deals wins."
+  },
+  "classification": {
+    "pagat": "draw/golf",
+    "objective": "exchange-comparison",
+    "tags": [
+      "draw-discard",
+      "comparison",
+      "layout"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Golf",
+      "url": "https://www.pagat.com/draw/golf.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "deals",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
+      "label": {
+        "key": "opt.golf.deals",
+        "default": "Deals (holes)"
+      },
+      "rules": [
+        "GLF-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "GLF-1.1",
+      "text": {
+        "key": "rule.glf.1.1",
+        "default": "The dealer deals six cards to each player, one at a time, laid face down in a rectangle. The remaining cards form a face-down stock, and the top of the stock is turned face up to start the discard pile."
+      }
+    },
+    {
+      "id": "GLF-2.1",
+      "text": {
+        "key": "rule.glf.2.1",
+        "default": "Before play each player may look once at the two nearest cards of their layout; the layout cards may not be looked at again until they are discarded or scored."
+      }
+    },
+    {
+      "id": "GLF-3.1",
+      "text": {
+        "key": "rule.glf.3.1",
+        "default": "Play begins with the player to the dealer's left and passes clockwise. On your turn you draw the top card of the stock or the top discard, or knock to end the deal. If you draw you may use the card to replace one card of your layout, discarding the replaced card face up; a stock card you do not want may be discarded as is, but a discard you take must be used."
+      }
+    },
+    {
+      "id": "GLF-4.1",
+      "text": {
+        "key": "rule.glf.4.1",
+        "default": "At the end of the deal each player scores their layout: the ace is one point, the two through ten score their pip value, each jack and queen is ten points, and the king is zero. The lowest score wins the deal."
+      }
+    },
+    {
+      "id": "GLF-5.1",
+      "text": {
+        "key": "rule.glf.5.1",
+        "default": "The game is a series of deals; the player with the lowest total score after the final deal wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "layout",
+      "scope": "seat",
+      "visibility": "owner",
+      "faceDown": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "discard",
+      "scope": "shared",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 1 : (c.rank in ['J', 'Q'] ? 10 : (c.rank == 'K' ? 0 : rankIndex('natural', c.rank) + 1))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GLF-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "layout",
+            "each": 6
+          }
+        ],
+        "revealStarter": {
+          "from": "stock",
+          "to": "discard",
+          "count": 1,
+          "rule": "GLF-1.1"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "draw.turn",
+      "rule": "GLF-3.1",
+      "params": {
+        "firstPlayer": "leftOfDealer",
+        "order": "clockwise",
+        "draw": {
+          "from": "stock",
+          "orDiscard": true,
+          "count": 1
+        },
+        "swap": {
+          "from": "layout",
+          "to": "discard",
+          "count": 1,
+          "optional": true,
+          "rule": "GLF-3.1"
+        },
+        "knock": {
+          "endsDeal": true,
+          "rule": "GLF-3.1"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "s",
+            "be": "seats()"
+          },
+          {
+            "for": "p",
+            "in": "s",
+            "do": [
+              {
+                "add": "match.score[p]",
+                "value": "layout(p).sum(c, cardValue(c))",
+                "rule": "GLF-4.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.deals",
+    "rank": "ascending(match.score)",
+    "ties": "playOff",
+    "rule": "GLF-5.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "draw.discard",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "glf.l1-layout",
+      "glf.l2-draw-swap"
+    ]
+  }
+}

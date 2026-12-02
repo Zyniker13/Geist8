@@ -1,0 +1,231 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "spider.standard",
+  "game": "spider",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.spider.name",
+    "default": "Spider"
+  },
+  "summary": {
+    "key": "game.spider.summary",
+    "default": "Two decks dealt into ten columns; build same-suit runs down to the ace and clear the eight foundations."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/spider",
+    "objective": "build-foundations",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "foundations",
+      "two-deck"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Spider",
+      "url": "https://www.pagat.com/solitaire/spider.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "copies": 2
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "suits",
+      "type": "enum",
+      "values": [
+        "1",
+        "2",
+        "4"
+      ],
+      "default": "4",
+      "label": {
+        "key": "opt.sp.suits",
+        "default": "Suit modes"
+      },
+      "rules": [
+        "SP-1.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "SP-1.1",
+      "text": {
+        "key": "rule.sp.1.1",
+        "default": "Two decks (one hundred and four cards) are dealt into ten columns: the first four with six cards and the last six with five, the top card of each face up; the remaining fifty form four stock piles of ten."
+      }
+    },
+    {
+      "id": "SP-2.1",
+      "text": {
+        "key": "rule.sp.2.1",
+        "default": "A card or a run may be moved to a column if it is one rank lower; the suit need not match to stack, but only a run of one suit may be moved as a unit."
+      }
+    },
+    {
+      "id": "SP-2.2",
+      "text": {
+        "key": "rule.sp.2.2",
+        "default": "When every column has a card, a stock pile of ten is dealt one card to each column, left to right."
+      }
+    },
+    {
+      "id": "SP-3.1",
+      "text": {
+        "key": "rule.sp.3.1",
+        "default": "Each foundation is built up from the ace to the king, one suit per foundation; a completed suit is moved to its foundation."
+      }
+    },
+    {
+      "id": "SP-4.1",
+      "text": {
+        "key": "rule.sp.4.1",
+        "default": "The game is won when all one hundred and four cards are on the eight foundations."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1",
+    "sameSuitRun(r: run) -> bool": "all(c.suit == r.head.suit for c in r)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SP-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "columns": 10,
+            "distribution": "6-6-6-6-5-5-5-5-5-5",
+            "topFaceUp": true
+          },
+          {
+            "to": "stock",
+            "count": 50,
+            "faceDown": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "params": {
+        "dealFromStock": {
+          "from": "stock",
+          "to": "tableau",
+          "oneToEach": true,
+          "requiresAllColumnsFilled": true,
+          "rule": "SP-2.2"
+        },
+        "moves": [
+          {
+            "from": "tableau",
+            "to": "tableau",
+            "legal": "canStack",
+            "runRequires": "sameSuitRun",
+            "rule": "SP-2.1"
+          },
+          {
+            "from": "tableau",
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "SP-3.1"
+          }
+        ],
+        "emptyColumn": {
+          "accepts": "anyCard",
+          "rule": "SP-2.1"
+        }
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "foundations().count() == 104",
+    "rank": "ascending(moves)",
+    "ties": "impossible",
+    "rule": "SP-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "spider",
+    "scoreSheet": [
+      "moves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.spider",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "sp.l1-moves",
+      "sp.l2-same-suit-runs"
+    ]
+  }
+}

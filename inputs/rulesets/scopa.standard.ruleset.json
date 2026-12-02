@@ -1,0 +1,410 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "scopa.standard",
+  "game": "scopa",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.scopa.name",
+    "default": "Scopa"
+  },
+  "summary": {
+    "key": "game.scopa.summary",
+    "default": "A capture game on the Italian 40-card deck: play a card to the table to take a card of equal value, or a set of cards whose values sum to it. Score for sweeps, the most cards, the most coins, the seven of coins, and the best primiera; the first to eleven points wins."
+  },
+  "classification": {
+    "pagat": "fishing/scopa",
+    "objective": "capture",
+    "tags": [
+      "fishing",
+      "capture",
+      "sweeps"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Scopa",
+      "url": "https://www.pagat.com/fishing/scopa.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "8C",
+      "8D",
+      "8H",
+      "8S",
+      "9C",
+      "9D",
+      "9H",
+      "9S",
+      "10C",
+      "10D",
+      "10H",
+      "10S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "3",
+      "K",
+      "Q",
+      "J",
+      "7",
+      "6",
+      "5",
+      "4",
+      "2"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 11,
+      "max": 41,
+      "default": 11,
+      "label": {
+        "key": "opt.scopa.target",
+        "default": "Target score"
+      },
+      "rules": [
+        "SCP-6.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "SCP-1.1",
+      "text": {
+        "key": "rule.scopa.1.1",
+        "default": "The dealer deals three cards to each player, then places four cards face up on the table; the remaining cards form the stock."
+      }
+    },
+    {
+      "id": "SCP-1.2",
+      "text": {
+        "key": "rule.scopa.1.2",
+        "default": "If the four face-up cards include three or four kings, the deal is gathered up and dealt again by the same dealer, because sweeps are not possible."
+      }
+    },
+    {
+      "id": "SCP-2.1",
+      "text": {
+        "key": "rule.scopa.2.1",
+        "default": "The non-dealer plays first and the turn passes to the right. On a turn a player plays exactly one card from hand face up to the table."
+      }
+    },
+    {
+      "id": "SCP-2.2",
+      "text": {
+        "key": "rule.scopa.2.2",
+        "default": "A played card captures a face-up card of equal value, or a set of two or more face-up cards whose values sum to the played card's value; if there is a choice the player chooses which to capture. If nothing matches, the card is added to the table."
+      }
+    },
+    {
+      "id": "SCP-2.3",
+      "text": {
+        "key": "rule.scopa.2.3",
+        "default": "Captured cards are stored in the player's face-down pile. If a capture leaves the table empty it is a scopa (sweep), and the played card is kept face up in the pile to record it."
+      }
+    },
+    {
+      "id": "SCP-2.4",
+      "text": {
+        "key": "rule.scopa.2.4",
+        "default": "After all players have played their first three cards, the dealer deals three more to each; this repeats until all cards are dealt and played. Any cards left on the table are collected by the player who last made a capture."
+      }
+    },
+    {
+      "id": "SCP-3.1",
+      "text": {
+        "key": "rule.scopa.3.1",
+        "default": "Capture values: king 10, queen 9, jack 8, the 7 to 2 their face value, and the ace 1."
+      }
+    },
+    {
+      "id": "SCP-4.1",
+      "text": {
+        "key": "rule.scopa.4.1",
+        "default": "For each scopa (sweep) a player made, they score 1 point."
+      }
+    },
+    {
+      "id": "SCP-4.2",
+      "text": {
+        "key": "rule.scopa.4.2",
+        "default": "The player with the most cards in their pile scores 1 point; if the count is tied no one scores it."
+      }
+    },
+    {
+      "id": "SCP-4.3",
+      "text": {
+        "key": "rule.scopa.4.3",
+        "default": "The player with the most coins (diamonds) scores 1 point; if the count is tied no one scores it."
+      }
+    },
+    {
+      "id": "SCP-4.4",
+      "text": {
+        "key": "rule.scopa.4.4",
+        "default": "The player holding the seven of coins (the settebello) scores 1 point."
+      }
+    },
+    {
+      "id": "SCP-4.5",
+      "text": {
+        "key": "rule.scopa.4.5",
+        "default": "The player with the best primiera scores 1 point. A primiera is one card of each suit, valued seven 21, six 18, ace 16, five 15, four 14, three 13, two 12, and king, queen and jack 10; the best is the highest total. If the best is tied no one scores it."
+      }
+    },
+    {
+      "id": "SCP-5.1",
+      "text": {
+        "key": "rule.scopa.5.1",
+        "default": "The dealer rotates to the right after each deal."
+      }
+    },
+    {
+      "id": "SCP-6.1",
+      "text": {
+        "key": "rule.scopa.6.1",
+        "default": "The first player to reach the target score (default 11) over as many deals as it takes wins the game; if more than one reaches it in the same deal the highest score wins, and a tie is broken by another deal."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "table",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "pile",
+      "scope": "seat",
+      "visibility": "owner",
+      "faceDown": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "sweeps": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "cards": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "coins": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "captureValue(c: card) -> int": "c.rank == 'K' ? 10 : (c.rank == 'Q' ? 9 : (c.rank == 'J' ? 8 : (c.rank == '7' ? 7 : (c.rank == '6' ? 6 : (c.rank == '5' ? 5 : (c.rank == '4' ? 4 : (c.rank == '3' ? 3 : (c.rank == '2' ? 2 : 1)))))))))",
+    "primeValue(c: card) -> int": "c.rank == '7' ? 21 : (c.rank == '6' ? 18 : (c.rank == 'A' ? 16 : (c.rank == '5' ? 15 : (c.rank == '4' ? 14 : (c.rank == '3' ? 13 : (c.rank == '2' ? 12 : 10))))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "right"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SCP-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 3
+          },
+          {
+            "to": "table",
+            "count": 4,
+            "faceUp": true
+          }
+        ],
+        "redealIf": "table.kings() >= 3",
+        "redealRule": "SCP-1.2"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "fishing.capture",
+      "rule": "SCP-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "turnOrder": "right",
+        "play": {
+          "oneCard": true,
+          "to": "table",
+          "faceUp": true,
+          "rule": "SCP-2.1"
+        },
+        "capture": {
+          "value": "captureValue",
+          "match": "singleOrSetSum",
+          "choice": "player",
+          "to": "pile",
+          "sweep": {
+            "if": "tableEmptyAfterCapture",
+            "record": "playedCardFaceUp",
+            "rule": "SCP-2.3"
+          },
+          "rule": "SCP-2.2"
+        },
+        "staggeredDeal": {
+          "refill": 3,
+          "when": "handsEmpty",
+          "from": "stock",
+          "rule": "SCP-2.4"
+        },
+        "endDealWhen": "stockEmptyAndHandsEmpty",
+        "leftover": {
+          "from": "table",
+          "to": "pile",
+          "toSeat": "lastCapturer",
+          "rule": "SCP-2.4"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "add": "match.score[s]",
+                "value": "deal.sweeps[s]",
+                "rule": "SCP-4.1"
+              }
+            ]
+          },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "deal.cards[s] > seats().max(o, o != s, deal.cards[o])",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "1",
+                    "rule": "SCP-4.2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "deal.coins[s] > seats().max(o, o != s, deal.coins[o])",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "1",
+                    "rule": "SCP-4.3"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "pile(s).contains('7D')",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "1",
+                    "rule": "SCP-4.4"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "let": "p",
+                "be": "scopa.prime(pile(s))"
+              },
+              {
+                "if": "p > 0 && p > seats().max(o, o != s, scopa.prime(pile(o)))",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "1",
+                    "rule": "SCP-4.5"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "playOff",
+    "rule": "SCP-6.1"
+  },
+  "display": {
+    "layout": "circle",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "fish.scopa",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "scopa.l1-capture",
+      "scopa.l2-scoring"
+    ]
+  }
+}

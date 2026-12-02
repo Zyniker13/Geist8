@@ -1,0 +1,239 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "freecell.standard",
+  "game": "freecell",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.freecell.name",
+    "default": "FreeCell"
+  },
+  "summary": {
+    "key": "game.freecell.summary",
+    "default": "All cards are dealt face up; use four free cells to move runs and build the four foundations."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/freecell",
+    "objective": "build-foundations",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "foundations",
+      "free-cells"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: FreeCell",
+      "url": "https://www.pagat.com/solitaire/freecell.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "freeCells",
+      "type": "int",
+      "min": 3,
+      "max": 5,
+      "default": 4,
+      "label": {
+        "key": "opt.fc.freeCells",
+        "default": "Free cells"
+      },
+      "rules": [
+        "FC-1.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "FC-1.1",
+      "text": {
+        "key": "rule.fc.1.1",
+        "default": "All fifty-two cards are dealt face up into eight columns, the first six with seven cards and the last two with six; there are four free cells, one card each."
+      }
+    },
+    {
+      "id": "FC-2.1",
+      "text": {
+        "key": "rule.fc.2.1",
+        "default": "A card or a run may be moved to a column if it is one rank lower and of the opposite colour."
+      }
+    },
+    {
+      "id": "FC-2.2",
+      "text": {
+        "key": "rule.fc.2.2",
+        "default": "A run may be moved only if there are enough free cells to hold the cards it uncovers."
+      }
+    },
+    {
+      "id": "FC-2.3",
+      "text": {
+        "key": "rule.fc.2.3",
+        "default": "Any single card may be moved to an empty free cell, and any card may be moved back to its column."
+      }
+    },
+    {
+      "id": "FC-3.1",
+      "text": {
+        "key": "rule.fc.3.1",
+        "default": "Each foundation is built up from the ace to the king, one suit per foundation."
+      }
+    },
+    {
+      "id": "FC-4.1",
+      "text": {
+        "key": "rule.fc.4.1",
+        "default": "The game is won when all fifty-two cards are on the four foundations."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "columns",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "free",
+      "scope": "shared",
+      "visibility": "public",
+      "capacity": 4
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "isRed(s: suit) -> bool": "s == 'H' || s == 'D'",
+    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1 && isRed(a.suit) != isRed(b.suit)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "FC-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "columns",
+            "columns": 8,
+            "allFaceUp": true,
+            "distribution": "7-7-7-7-7-7-6-6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "params": {
+        "moves": [
+          {
+            "from": "columns",
+            "to": "columns",
+            "legal": "canStack",
+            "rule": "FC-2.1"
+          },
+          {
+            "from": "columns",
+            "to": "free",
+            "single": true,
+            "rule": "FC-2.3"
+          },
+          {
+            "from": "free",
+            "to": "columns",
+            "legal": "canStack",
+            "rule": "FC-2.1"
+          },
+          {
+            "from": "free",
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "FC-3.1"
+          },
+          {
+            "from": "columns",
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "FC-3.1"
+          }
+        ],
+        "runMove": {
+          "needsFreeCells": true,
+          "rule": "FC-2.2"
+        }
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "foundations().count() == 52",
+    "rank": "ascending(moves)",
+    "ties": "impossible",
+    "rule": "FC-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "freecell",
+    "scoreSheet": [
+      "moves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.freecell",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "fc.l1-moves",
+      "fc.l2-free-cells"
+    ]
+  }
+}

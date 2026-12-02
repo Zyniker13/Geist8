@@ -1,0 +1,255 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "go-fish.standard",
+  "game": "go-fish",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.go-fish.name",
+    "default": "Go Fish"
+  },
+  "summary": {
+    "key": "game.go-fish.summary",
+    "default": "Ask a player for a rank you hold; collect cards into four-of-a-kind sets and the most sets wins."
+  },
+  "classification": {
+    "pagat": "outplay/fishing/go-fish",
+    "objective": "collect-sets",
+    "tags": [
+      "fishing",
+      "collection",
+      "four-of-a-kind"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Go Fish",
+      "url": "https://www.pagat.com/fishing/go-fish.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [
+    {
+      "id": "refillTo",
+      "type": "int",
+      "min": 4,
+      "max": 10,
+      "default": 5,
+      "label": {
+        "key": "opt.gf.refillTo",
+        "default": "Refill hand to"
+      },
+      "rules": [
+        "GF-3.2"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "GF-1.1",
+      "text": {
+        "key": "rule.gf.1.1",
+        "default": "Each player receives five cards; the remaining deck is the stock."
+      }
+    },
+    {
+      "id": "GF-2.1",
+      "text": {
+        "key": "rule.gf.2.1",
+        "default": "On your turn you ask any other player for a rank you hold in your hand."
+      }
+    },
+    {
+      "id": "GF-2.2",
+      "text": {
+        "key": "rule.gf.2.2",
+        "default": "If the player holds that rank, they give you all of it and you go again."
+      }
+    },
+    {
+      "id": "GF-2.3",
+      "text": {
+        "key": "rule.gf.2.3",
+        "default": "If they do not, you say go fish and draw one card from the stock; if it is the rank you asked for you go again."
+      }
+    },
+    {
+      "id": "GF-3.1",
+      "text": {
+        "key": "rule.gf.3.1",
+        "default": "When you hold four of a kind you set it aside as a set and it no longer counts toward your hand."
+      }
+    },
+    {
+      "id": "GF-3.2",
+      "text": {
+        "key": "rule.gf.3.2",
+        "default": "After a turn, if your hand is below the refill size you draw from the stock to refill it."
+      }
+    },
+    {
+      "id": "GF-4.1",
+      "text": {
+        "key": "rule.gf.4.1",
+        "default": "The deal ends when the stock is empty or a player has collected all thirteen sets."
+      }
+    },
+    {
+      "id": "GF-5.1",
+      "text": {
+        "key": "rule.gf.5.1",
+        "default": "The player with the most sets wins the deal; a tie is settled by a play-off."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "sets",
+      "scope": "seat",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "sets": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank in ['J', 'Q', 'K'] ? 10 : (c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 1)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GF-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "fishing.turn",
+      "params": {
+        "ask": {
+          "rank": "heldInHand",
+          "rule": "GF-2.1"
+        },
+        "hit": {
+          "takeAllOfRank": true,
+          "goAgain": true,
+          "rule": "GF-2.2"
+        },
+        "miss": {
+          "draw": {
+            "from": "stock",
+            "count": 1
+          },
+          "goAgainIf": "drawnIsAskedRank",
+          "rule": "GF-2.3"
+        },
+        "setAside": {
+          "fourOfAKind": true,
+          "to": "sets",
+          "rule": "GF-3.1"
+        },
+        "refill": {
+          "to": "options.refillTo",
+          "from": "stock",
+          "rule": "GF-3.2"
+        },
+        "endDealWhen": "stockEmptyOrAllSets",
+        "endDealRule": "GF-4.1"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "note": "winner is the seat with the most sets; ties broken by highest-rank card count"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "dealDone",
+    "rank": "descending(deal.sets)",
+    "ties": "playOff",
+    "rule": "GF-5.1"
+  },
+  "display": {
+    "layout": "circle",
+    "scoreSheet": [
+      "sets"
+    ]
+  },
+  "ai": {
+    "profile": "fish.go-fish",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "gf.l1-asking",
+      "gf.l2-sets"
+    ]
+  }
+}

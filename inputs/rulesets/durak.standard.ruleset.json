@@ -1,0 +1,302 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "durak.standard",
+  "game": "durak",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.durak.name",
+    "default": "Durak"
+  },
+  "summary": {
+    "key": "game.durak.summary",
+    "default": "A beating game: the attacker plays a card onto the table and the defender must beat it with a higher card of the same suit, or draw to refill, or take it. The attacker may throw in more cards of a rank already on the table. When the table clears the roles swap, and the first to empty their hand wins the deal."
+  },
+  "classification": {
+    "pagat": "beating/podkidnoy_durak",
+    "objective": "shed-cards",
+    "tags": [
+      "beating",
+      "shedding",
+      "throw-in"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Podkidnoy Durak",
+      "url": "https://www.pagat.com/beating/podkidnoy_durak.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C",
+      "2D",
+      "2H",
+      "2S",
+      "3C",
+      "3D",
+      "3H",
+      "3S",
+      "4C",
+      "4D",
+      "4H",
+      "4S",
+      "5C",
+      "5D",
+      "5H",
+      "5S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "K",
+      "Q",
+      "J",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 1,
+      "max": 30,
+      "default": 10,
+      "label": {
+        "key": "opt.durak.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "DUK-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "DUK-1.1",
+      "text": {
+        "key": "rule.duk.1.1",
+        "default": "Each player receives six cards; the remaining deck is the stock and the last card dealt is turned face up to start the table."
+      }
+    },
+    {
+      "id": "DUK-2.1",
+      "text": {
+        "key": "rule.duk.2.1",
+        "default": "The player to the left of the dealer attacks first, playing a card from their hand onto the table, either onto an existing table card or starting a new table position."
+      }
+    },
+    {
+      "id": "DUK-2.2",
+      "text": {
+        "key": "rule.duk.2.2",
+        "default": "The defender must beat each attacked card with a higher card of the same suit. A card may be beaten only by a higher card of its own suit."
+      }
+    },
+    {
+      "id": "DUK-2.3",
+      "text": {
+        "key": "rule.duk.2.3",
+        "default": "If the defender cannot beat a card, they draw from the stock to bring their hand back up to six cards, if the stock still has cards."
+      }
+    },
+    {
+      "id": "DUK-2.4",
+      "text": {
+        "key": "rule.duk.2.4",
+        "default": "If the defender cannot beat a card and the stock is empty, the card is taken: it is added to the defender's hand."
+      }
+    },
+    {
+      "id": "DUK-2.5",
+      "text": {
+        "key": "rule.duk.2.5",
+        "default": "The attacker may throw in extra cards of any rank that is already on the table, up to four cards of a rank in total."
+      }
+    },
+    {
+      "id": "DUK-2.6",
+      "text": {
+        "key": "rule.duk.2.6",
+        "default": "When every card on the table has been beaten, the table is cleared and the roles swap: the defender becomes the attacker."
+      }
+    },
+    {
+      "id": "DUK-3.1",
+      "text": {
+        "key": "rule.duk.3.1",
+        "default": "The first player to play their last card ends the deal."
+      }
+    },
+    {
+      "id": "DUK-4.1",
+      "text": {
+        "key": "rule.duk.4.1",
+        "default": "Each player scores the number of cards left in their hand; the player who emptied their hand scores nothing."
+      }
+    },
+    {
+      "id": "DUK-5.1",
+      "text": {
+        "key": "rule.duk.5.1",
+        "default": "The first player to reach the target loses the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "table",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "DUK-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 6
+          }
+        ],
+        "turnOver": {
+          "from": "stock",
+          "to": "table",
+          "count": 1
+        }
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "beating.turn",
+      "rule": "DUK-2.1",
+      "params": {
+        "firstAttacker": "leftOfDealer",
+        "order": "clockwise",
+        "attack": {
+          "from": "hand",
+          "to": "table",
+          "count": 1,
+          "rule": "DUK-2.1"
+        },
+        "defend": {
+          "legal": "higherSameSuit",
+          "legalRule": "DUK-2.2",
+          "cannotBeat": {
+            "drawToRefill": {
+              "from": "stock",
+              "target": 6,
+              "rule": "DUK-2.3"
+            },
+            "elseTake": {
+              "to": "hand",
+              "rule": "DUK-2.4"
+            }
+          }
+        },
+        "throwIn": {
+          "allowed": true,
+          "maxPerRank": 4,
+          "rule": "DUK-2.5"
+        },
+        "tableClearsWhen": "allBeaten",
+        "onTableClear": {
+          "swapRoles": true,
+          "rule": "DUK-2.6"
+        },
+        "endDealWhen": "handEmpty",
+        "endDealRule": "DUK-3.1"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "for": "s",
+            "in": "seats()",
+            "do": [
+              {
+                "add": "match.score[s]",
+                "value": "handCount(s)",
+                "rule": "DUK-4.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "ascending(match.score)",
+    "ties": "impossible",
+    "rule": "DUK-5.1"
+  },
+  "display": {
+    "layout": "circle",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "beating.durak",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "duk.l1-beating",
+      "duk.l2-throw-in"
+    ]
+  }
+}

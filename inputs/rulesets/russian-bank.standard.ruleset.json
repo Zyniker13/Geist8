@@ -1,0 +1,215 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "russian-bank.standard",
+  "game": "russian-bank",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.russian-bank.name",
+    "default": "Russian Bank"
+  },
+  "summary": {
+    "key": "game.russian-bank.summary",
+    "default": "Two players each keep a private stock, tableau and foundation; in turn a player draws and builds, and the first to call stop ends the round when the other has stopped too."
+  },
+  "classification": {
+    "pagat": "patience/crapette",
+    "objective": "build-foundations",
+    "tags": [
+      "competitive-patience",
+      "two-player",
+      "foundations",
+      "stop-call"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Crapette (Russian Bank)",
+      "url": "https://www.pagat.com/patience/crapette.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "copies": 2
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "RB-1.1",
+      "text": {
+        "key": "rule.rb.1.1",
+        "default": "Two full decks (one hundred and four cards) are dealt out, fifty-two face down to each player's private stock; each player also has a private tableau and a private foundation, both empty at the start."
+      }
+    },
+    {
+      "id": "RB-2.1",
+      "text": {
+        "key": "rule.rb.2.1",
+        "default": "On a turn a player draws the top card of their stock and places it on their tableau, or moves a card from their tableau to their foundation."
+      }
+    },
+    {
+      "id": "RB-2.2",
+      "text": {
+        "key": "rule.rb.2.2",
+        "default": "A card may be placed on the tableau only if it is one rank lower than the card it covers, in any suit."
+      }
+    },
+    {
+      "id": "RB-2.3",
+      "text": {
+        "key": "rule.rb.2.3",
+        "default": "A card may be placed on the foundation if it is the same rank as, or one rank higher than, the card already there; the foundation is built up from the ace."
+      }
+    },
+    {
+      "id": "RB-3.1",
+      "text": {
+        "key": "rule.rb.3.1",
+        "default": "A player may call stop at any time on their turn; the round ends as soon as both players have called stop."
+      }
+    },
+    {
+      "id": "RB-4.1",
+      "text": {
+        "key": "rule.rb.4.1",
+        "default": "When both players have stopped, the player with the most cards on their foundation wins; a tie is broken by the larger tableau."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "stock",
+      "scope": "seat",
+      "visibility": "owner"
+    },
+    {
+      "id": "tableau",
+      "scope": "seat",
+      "visibility": "owner",
+      "ordered": true
+    },
+    {
+      "id": "foundation",
+      "scope": "seat",
+      "visibility": "owner",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "stopped": {
+      "scope": "seatDeal",
+      "type": "bool",
+      "initial": "false"
+    }
+  },
+  "defs": {
+    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1",
+    "canFound(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) || rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "RB-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "stock",
+            "each": 52,
+            "faceDown": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "patience.turn",
+      "params": {
+        "firstPlayer": "first",
+        "order": "clockwise",
+        "moves": [
+          {
+            "from": "stock",
+            "to": "tableau",
+            "single": true,
+            "rule": "RB-2.1"
+          },
+          {
+            "from": "tableau",
+            "to": "tableau",
+            "legal": "canStack",
+            "rule": "RB-2.2"
+          },
+          {
+            "from": "tableau",
+            "to": "foundation",
+            "legal": "canFound",
+            "rule": "RB-2.3"
+          }
+        ],
+        "stop": {
+          "set": "deal.stopped[seat]",
+          "to": "true",
+          "rule": "RB-3.1"
+        }
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "seats().count(s, seat.stopped[s]) == 2",
+    "rank": "descending(foundation), descending(tableau)",
+    "ties": "playOff",
+    "rule": "RB-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "russian-bank",
+    "scoreSheet": [
+      "foundation",
+      "tableau"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.russian-bank",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "rb.l1-draw-and-build",
+      "rb.l2-stop-call"
+    ]
+  }
+}

@@ -1,0 +1,487 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pinochle.standard",
+  "game": "pinochle",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.pinochle.name",
+    "default": "Pinochle"
+  },
+  "summary": {
+    "key": "game.pinochle.summary",
+    "default": "A partnership auction game on a 48-card deck: the declarer plays for both their own hand and their partner's, and the team scores from declared melds and the tricks taken."
+  },
+  "classification": {
+    "pagat": "marriage/auction_pinochle",
+    "objective": "meld-trick",
+    "tags": [
+      "melding",
+      "trick-taking",
+      "partnership",
+      "auction"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Auction Pinochle",
+      "url": "https://www.pagat.com/marriage/auction_pinochle.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "euchre-24",
+    "copies": 2
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 1000,
+      "max": 10000,
+      "default": 4000,
+      "label": {
+        "key": "opt.pinochle.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "PIN-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "PIN-1.1",
+      "text": {
+        "key": "rule.pin.1.1",
+        "default": "Each player receives twelve cards from the 48-card deck; the deck is two copies of the 24-card pinochle pack (nines through aces)."
+      }
+    },
+    {
+      "id": "PIN-2.1",
+      "text": {
+        "key": "rule.pin.2.1",
+        "default": "The dealer bids first and the bidding goes around the table; the highest bid wins the deal and its bidder becomes the declarer. If no one bids, the deal passes to the next player."
+      }
+    },
+    {
+      "id": "PIN-2.2",
+      "text": {
+        "key": "rule.pin.2.2",
+        "default": "The declarer's partner is the dummy: the declarer plays the dummy's cards as well as their own, and the dummy's hand is shown to the declarer's team."
+      }
+    },
+    {
+      "id": "PIN-3.1",
+      "text": {
+        "key": "rule.pin.3.1",
+        "default": "Before play the declarer declares the melds in their own hand and the dummy's hand; the declared melds are scored on the meld ledger and the cards are set aside."
+      }
+    },
+    {
+      "id": "PIN-3.2",
+      "text": {
+        "key": "rule.pin.3.2",
+        "default": "Meld values: a pinochle (ace, ten, nine, nine, king of one suit) is 40, a double pinochle is 80, a marriage (king and queen of one suit) is 15, a double marriage is 30, a set of four of a kind is 25, and a run of four or more in sequence of one suit is 10 per card."
+      }
+    },
+    {
+      "id": "PIN-4.1",
+      "text": {
+        "key": "rule.pin.4.1",
+        "default": "The declarer leads the first trick and the winner of each trick leads the next; play continues until all twelve tricks are taken."
+      }
+    },
+    {
+      "id": "PIN-4.2",
+      "text": {
+        "key": "rule.pin.4.2",
+        "default": "A player must follow the led suit if they can; the highest card of the led suit wins the trick unless a trump is played, in which case the highest trump wins."
+      }
+    },
+    {
+      "id": "PIN-5.1",
+      "text": {
+        "key": "rule.pin.5.1",
+        "default": "Card values in tricks: ace, ten, king, queen and nine are each worth 10 points; all other cards are worth 0. The points of the tricks a team takes are added to that team's trick ledger."
+      }
+    },
+    {
+      "id": "PIN-6.1",
+      "text": {
+        "key": "rule.pin.6.1",
+        "default": "At the end of the deal the declarer's team scores their bid if their meld and trick points together reach 106; otherwise they score nothing for the deal."
+      }
+    },
+    {
+      "id": "PIN-6.2",
+      "text": {
+        "key": "rule.pin.6.2",
+        "default": "A team that plays out all of its cards scores an extra 150 points for going out."
+      }
+    },
+    {
+      "id": "PIN-6.3",
+      "text": {
+        "key": "rule.pin.6.3",
+        "default": "The team that takes the last trick scores an extra 25 points."
+      }
+    },
+    {
+      "id": "PIN-7.1",
+      "text": {
+        "key": "rule.pin.7.1",
+        "default": "The first team to reach the target score wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "bid": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "declarer": {
+      "scope": "deal",
+      "type": "seat?",
+      "initial": "null"
+    },
+    "trump": {
+      "scope": "deal",
+      "type": "suit?",
+      "initial": "null"
+    },
+    "meldPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank in ['J', 'Q', 'K', '10'] ? 10 : (c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 1)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PIN-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "dealer",
+        "rounds": [
+          {
+            "id": "bid",
+            "rule": "PIN-2.1",
+            "calls": [
+              {
+                "id": "pass",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "0"
+                  }
+                ]
+              },
+              {
+                "id": "bid100",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "100"
+                  }
+                ]
+              },
+              {
+                "id": "bid110",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "110"
+                  }
+                ]
+              },
+              {
+                "id": "bid120",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "120"
+                  }
+                ]
+              },
+              {
+                "id": "bid130",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "130"
+                  }
+                ]
+              },
+              {
+                "id": "bid140",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "140"
+                  }
+                ]
+              },
+              {
+                "id": "bid150",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "150"
+                  }
+                ]
+              },
+              {
+                "id": "bid160",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "160"
+                  }
+                ]
+              },
+              {
+                "id": "bid170",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "170"
+                  }
+                ]
+              },
+              {
+                "id": "bid180",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "180"
+                  }
+                ]
+              },
+              {
+                "id": "bid190",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "190"
+                  }
+                ]
+              },
+              {
+                "id": "bid200",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "200"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "endWhen": "allSeatsHaveBid"
+      }
+    },
+    {
+      "id": "meld",
+      "mechanic": "meld.declare",
+      "rule": "PIN-3.1",
+      "params": {
+        "declarer": "deal.declarer",
+        "dummy": "partner(deal.declarer)",
+        "melds": [
+          "pinochle",
+          "doublePinochle",
+          "marriage",
+          "doubleMarriage",
+          "set",
+          "run"
+        ],
+        "meldRule": "PIN-3.2",
+        "effects": [
+          {
+            "set": "deal.meldPoints[team(deal.declarer)]",
+            "to": "meldTotal()",
+            "rule": "PIN-3.2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "PIN-4.2"
+        },
+        "firstLeader": "deal.declarer",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PIN-4.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardValue(c))",
+            "rule": "PIN-5.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "team(deal.declarer)"
+          },
+          {
+            "if": "deal.meldPoints[t] + deal.trickPoints[t] >= 106",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "deal.bid[deal.declarer]",
+                "rule": "PIN-6.1"
+              }
+            ]
+          },
+          {
+            "if": "handCount(t) == 0",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "150",
+                "rule": "PIN-6.2"
+              }
+            ]
+          },
+          {
+            "let": "lt",
+            "be": "team(lastTrick.winner)"
+          },
+          {
+            "add": "match.score[lt]",
+            "value": "25",
+            "rule": "PIN-6.3"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "PIN-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true,
+    "auctionBox": true
+  },
+  "ai": {
+    "profile": "trick.auction",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "pin.l1-auction",
+      "pin.l2-melds",
+      "pin.l3-dummy-play"
+    ]
+  }
+}

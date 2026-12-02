@@ -1,0 +1,214 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "president.standard",
+  "game": "president",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.president.name",
+    "default": "President"
+  },
+  "summary": {
+    "key": "game.president.summary",
+    "default": "A climbing shedding game: the whole deck is dealt out, and players in turn lead a single card or a set of equal rank, or beat the previous play with a higher set of the same size, or pass. The last player to play leads the next round, and the first to get rid of all their cards wins."
+  },
+  "classification": {
+    "pagat": "climbing/president",
+    "objective": "climbing-shedding",
+    "tags": [
+      "climbing",
+      "shedding",
+      "sets"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: President",
+      "url": "https://www.pagat.com/climbing/president.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "A",
+      "K",
+      "Q",
+      "J",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "PRE-1.1",
+      "text": {
+        "key": "rule.pre.1.1",
+        "default": "A standard 52-card pack is used; suits are irrelevant and the cards rank, from high to low, two, ace, king, queen, jack, ten, nine, eight, seven, six, five, four, three. All the cards are dealt out, so some players may have one more than others."
+      }
+    },
+    {
+      "id": "PRE-2.1",
+      "text": {
+        "key": "rule.pre.2.1",
+        "default": "The player to the dealer's left leads any single card or any set of cards of equal rank. Each player in turn may pass, or play a higher single card, or a higher set containing the same number of cards."
+      }
+    },
+    {
+      "id": "PRE-2.2",
+      "text": {
+        "key": "rule.pre.2.2",
+        "default": "Passing is always allowed and does not prevent playing on a later turn. Play continues until a play is passed by everyone else; the cards played are set aside and the last player to play leads the next round."
+      }
+    },
+    {
+      "id": "PRE-3.1",
+      "text": {
+        "key": "rule.pre.3.1",
+        "default": "The aim is to get rid of all your cards as soon as possible. The first player to do so wins, and the last player left with cards loses."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "table",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "discarded",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PRE-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "count": 52
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "climbing.round",
+      "rule": "PRE-2.1",
+      "params": {
+        "firstLeader": "leftOfDealer",
+        "order": "clockwise",
+        "lead": {
+          "from": "hand",
+          "to": "table",
+          "rule": "PRE-2.1"
+        },
+        "legal": "higherSingleOrSameSizeSet",
+        "legalRule": "PRE-2.1",
+        "pass": {
+          "alwaysAllowed": true,
+          "rule": "PRE-2.2"
+        },
+        "roundEndsWhen": "allOthersPassed",
+        "onRoundEnd": [
+          {
+            "move": {
+              "from": "table",
+              "to": "discarded",
+              "cards": "all"
+            }
+          }
+        ],
+        "nextLeader": "lastPlayerToPlay",
+        "endDealWhen": "handEmpty",
+        "endDealRule": "PRE-3.1"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "w",
+            "be": "winner()"
+          },
+          {
+            "add": "match.score[w]",
+            "value": "1",
+            "rule": "PRE-3.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "seats().exists(s, handCount(s) == 0)",
+    "rank": "ascending(handCount)",
+    "ties": "impossible",
+    "rule": "PRE-3.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "climbing",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "pre.l1-sets",
+      "pre.l2-beating"
+    ]
+  }
+}

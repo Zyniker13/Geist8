@@ -1,0 +1,50 @@
+{
+  "format": "parlor.overlay/1",
+  "id": "durak.transfer",
+  "kind": "variant",
+  "extends": "durak.standard@^1.0",
+  "version": "1.0.0",
+  "name": { "key": "game.durak.transfer.name", "default": "Durak (Transfer)" },
+  "sources": [
+    { "id": "pagat-perevodnoy", "title": "Pagat: Perevodnoy Durak", "url": "https://www.pagat.com/beating/perevodnoy_durak.html", "role": "primary" }
+  ],
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/phases/byId/play/params/defend",
+      "value": {
+        "legal": "higherSameSuit",
+        "legalRule": "DUK-2.2",
+        "transfer": {
+          "enabled": true,
+          "when": "equalRankToFirstAttack",
+          "play": "oneCardOfEqualRank",
+          "become": "attacker",
+          "against": "nextInTurn",
+          "carryOver": "unbeatenAttackCards",
+          "cannotTransferIf": "newDefenderCannotBeatOff",
+          "rule": "DUK-T.1"
+        },
+        "cannotBeat": {
+          "drawToRefill": { "from": "stock", "target": 6, "rule": "DUK-2.3" },
+          "elseTake": { "to": "hand", "rule": "DUK-2.4" }
+        }
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/phases/byId/play/params/onTableClear",
+      "value": { "swapRoles": true, "replenishOrder": "attackersThenDefender", "rule": "DUK-T.2" }
+    },
+    {
+      "op": "append",
+      "path": "/rules",
+      "value": { "id": "DUK-T.1", "text": { "key": "rule.duk.t.1", "default": "Instead of beating or taking an attack, a defender who holds a card of the same rank as the first attack card may transfer it: they play that equal card, become the attacker, and attack the next player in turn with the equal cards on the table. The new defender may do the same, and so on. A card that has already been beaten can no longer be transferred; once an attack is transferred the defender must either beat it off or take it. A transfer is not allowed if the new defender would not hold enough cards to beat the attack off." } }
+    },
+    {
+      "op": "append",
+      "path": "/rules",
+      "value": { "id": "DUK-T.2", "text": { "key": "rule.duk.t.2", "default": "After a transferred attack, when the hands are replenished the original attacker draws first, then the other attackers in clockwise order, and finally the defender." } }
+    }
+  ]
+}

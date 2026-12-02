@@ -1,0 +1,263 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "five-hundred-rummy.standard",
+  "game": "five-hundred-rummy",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.five-hundred-rummy.name",
+    "default": "500 Rummy"
+  },
+  "summary": {
+    "key": "game.five-hundred-rummy.summary",
+    "default": "Thirteen cards each; build melds and pick up the discard pile when it completes one; the first to five hundred points wins."
+  },
+  "classification": {
+    "pagat": "outplay/melding/500-rummy",
+    "objective": "meld",
+    "tags": [
+      "melding",
+      "draw-discard",
+      "discard-pickup"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: 500 Rummy",
+      "url": "https://www.pagat.com/rummy/500rum.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2,
+      3
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 250,
+      "max": 1000,
+      "default": 500,
+      "label": {
+        "key": "opt.500.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "R5-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "R5-1.1",
+      "text": {
+        "key": "rule.r5.1.1",
+        "default": "Each player receives thirteen cards; the remaining deck is the stock and one card is turned to start the discard pile."
+      }
+    },
+    {
+      "id": "R5-2.1",
+      "text": {
+        "key": "rule.r5.2.1",
+        "default": "A meld is a set of three or four cards of the same rank, or a run of three or more cards of the same suit in sequence."
+      }
+    },
+    {
+      "id": "R5-2.2",
+      "text": {
+        "key": "rule.r5.2.2",
+        "default": "Aces are low in runs; the ace cannot follow the king."
+      }
+    },
+    {
+      "id": "R5-3.1",
+      "text": {
+        "key": "rule.r5.3.1",
+        "default": "On a turn a player draws the top of the stock, or the whole discard pile if it completes a meld with cards in their hand, then discards one card."
+      }
+    },
+    {
+      "id": "R5-3.2",
+      "text": {
+        "key": "rule.r5.3.2",
+        "default": "A player may lay down any melds from their hand at any time."
+      }
+    },
+    {
+      "id": "R5-4.1",
+      "text": {
+        "key": "rule.r5.4.1",
+        "default": "When the stock is exhausted the deal ends; each player scores the total point value of their melds."
+      }
+    },
+    {
+      "id": "R5-4.2",
+      "text": {
+        "key": "rule.r5.4.2",
+        "default": "Melds are scored by their cards: face cards count ten, aces count one, and the rest count their rank."
+      }
+    },
+    {
+      "id": "R5-5.1",
+      "text": {
+        "key": "rule.r5.5.1",
+        "default": "The first player to reach the target wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "rank"
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "discard",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "meld",
+      "scope": "seat",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank in ['J', 'Q', 'K'] ? 10 : (c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 1)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "R5-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 13
+          }
+        ],
+        "turnOver": {
+          "from": "stock",
+          "to": "discard",
+          "count": 1
+        }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": {
+          "from": "stock",
+          "orDiscard": "discard",
+          "pickupPile": true
+        },
+        "discard": {
+          "to": "discard",
+          "count": 1
+        },
+        "melds": [
+          "set",
+          "run"
+        ],
+        "meldRule": "R5-2.1",
+        "stockExhausted": {
+          "endDeal": true,
+          "rule": "R5-4.1"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "s",
+            "be": "seats()"
+          },
+          {
+            "for": "p in s",
+            "do": [
+              {
+                "add": "match.score[p]",
+                "value": "melds(p).sum(m, m.cards.sum(c, cardValue(c)))",
+                "rule": "R5-4.2"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "R5-5.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "meld.500",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "r5.l1-melds",
+      "r5.l2-discard-pickup",
+      "r5.l3-scoring"
+    ]
+  }
+}

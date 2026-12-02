@@ -1,0 +1,197 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "spite-and-malice.standard",
+  "game": "spite-and-malice",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.spite-and-malice.name",
+    "default": "Spite and Malice"
+  },
+  "summary": {
+    "key": "game.spite-and-malice.summary",
+    "default": "Two players each keep a private stock, tableau and foundation; in turn a player draws and builds down, moving cards up to the foundation, and the first to clear all fifty-two cards to their foundation wins. Kings are wild."
+  },
+  "classification": {
+    "pagat": "patience/spitemal",
+    "objective": "build-foundations",
+    "tags": [
+      "competitive-patience",
+      "two-player",
+      "foundations",
+      "wild-kings"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Spite and Malice",
+      "url": "https://www.pagat.com/patience/spitemal.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "copies": 2
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "SM-1.1",
+      "text": {
+        "key": "rule.sm.1.1",
+        "default": "Two full decks (one hundred and four cards) are dealt out, fifty-two face down to each player's private stock; each player also has a private tableau and a private foundation, both empty at the start."
+      }
+    },
+    {
+      "id": "SM-2.1",
+      "text": {
+        "key": "rule.sm.2.1",
+        "default": "On a turn a player draws the top card of their stock and places it on their tableau, or moves a card from their tableau to their foundation."
+      }
+    },
+    {
+      "id": "SM-2.2",
+      "text": {
+        "key": "rule.sm.2.2",
+        "default": "A card may be placed on the tableau only if it is one rank lower than the card it covers, in any suit; a king is wild and may be placed on any card."
+      }
+    },
+    {
+      "id": "SM-2.3",
+      "text": {
+        "key": "rule.sm.2.3",
+        "default": "A card may be placed on the foundation only if it is one rank higher than the card already there; the foundation is built up from the ace, so the first card must be an ace."
+      }
+    },
+    {
+      "id": "SM-3.1",
+      "text": {
+        "key": "rule.sm.3.1",
+        "default": "The first player to move all fifty-two of their cards to their foundation wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "stock",
+      "scope": "seat",
+      "visibility": "owner"
+    },
+    {
+      "id": "tableau",
+      "scope": "seat",
+      "visibility": "owner",
+      "ordered": true
+    },
+    {
+      "id": "foundation",
+      "scope": "seat",
+      "visibility": "owner",
+      "ordered": true
+    }
+  ],
+  "vars": {},
+  "defs": {
+    "canStack(a: card, b: card) -> bool": "a.rank == 'K' || rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1",
+    "canFound(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SM-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "stock",
+            "each": 52,
+            "faceDown": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "patience.turn",
+      "params": {
+        "firstPlayer": "first",
+        "order": "clockwise",
+        "moves": [
+          {
+            "from": "stock",
+            "to": "tableau",
+            "single": true,
+            "rule": "SM-2.1"
+          },
+          {
+            "from": "tableau",
+            "to": "tableau",
+            "legal": "canStack",
+            "rule": "SM-2.2"
+          },
+          {
+            "from": "tableau",
+            "to": "foundation",
+            "legal": "canFound",
+            "rule": "SM-2.3"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "seats().exists(s, foundation(s).count() == 52)",
+    "rank": "descending(foundation)",
+    "ties": "impossible",
+    "rule": "SM-3.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "spite-and-malice",
+    "scoreSheet": [
+      "foundation",
+      "tableau"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.spite-and-malice",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "sm.l1-draw-and-build",
+      "sm.l2-wild-kings"
+    ]
+  }
+}

@@ -1,0 +1,469 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pinochle.double-deck",
+  "game": "pinochle",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.pinochle.double-deck.name",
+    "default": "Double-Deck Pinochle"
+  },
+  "summary": {
+    "key": "game.pinochle.double-deck.summary",
+    "default": "A partnership auction game on an 80-card deck: the highest bidder calls trump and leads, every player melds, and the team scores from declared melds and the aces, tens and kings it takes in tricks."
+  },
+  "classification": {
+    "pagat": "marriage/pindd",
+    "objective": "meld-trick",
+    "tags": [
+      "melding",
+      "trick-taking",
+      "partnership",
+      "auction"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Double Deck Pinochle",
+      "url": "https://www.pagat.com/marriage/pindd.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "euchre-24",
+    "copies": 4,
+    "remove": [
+      "9C",
+      "9D",
+      "9H",
+      "9S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "10",
+      "K",
+      "Q",
+      "J"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 500,
+      "max": 1000,
+      "default": 500,
+      "label": {
+        "key": "opt.pinochle.double-deck.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "PDD-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "PDD-1.1",
+      "text": {
+        "key": "rule.pdd.1.1",
+        "default": "The deck is 80 cards: the ace, ten, king, queen and jack of each suit, with four identical copies of each card. All cards are dealt, twenty to each player."
+      }
+    },
+    {
+      "id": "PDD-2.1",
+      "text": {
+        "key": "rule.pdd.2.1",
+        "default": "The player to the left of the dealer bids first and bidding goes clockwise. The opening bid is at least 50; bids may rise by ones up to 60 and by fives above that. A player who passes cannot re-enter, and if the first three players pass the dealer must bid 50."
+      }
+    },
+    {
+      "id": "PDD-2.2",
+      "text": {
+        "key": "rule.pdd.2.2",
+        "default": "The highest bidder wins the deal, calls trump and leads the first trick. The bidder must hold a king and queen of the trump suit; if they do not, the hand is not played and the bidding side loses their bid."
+      }
+    },
+    {
+      "id": "PDD-3.1",
+      "text": {
+        "key": "rule.pdd.3.1",
+        "default": "Once trump is called, every player lays their meld face up before play. A combination must lie entirely within one player's hand, and a card may count in melds of different types but not in more than one meld of the same type."
+      }
+    },
+    {
+      "id": "PDD-3.2",
+      "text": {
+        "key": "rule.pdd.3.2",
+        "default": "Meld values scale by how many copies are shown: a trump run (ace, ten, king, queen, jack) is 15, 150, 225 or 300; a royal marriage (king and queen of trump) is 4, 8, 12 or 16; a marriage in another suit is 2, 4, 6 or 8; a pinochle (jack of diamonds and queen of spades) is 4, 30, 60 or 90; and a round of aces, kings, queens or jacks is 10, 8, 6 or 4 per single, doubled to the fourth copy."
+      }
+    },
+    {
+      "id": "PDD-4.1",
+      "text": {
+        "key": "rule.pdd.4.1",
+        "default": "The winner of the bid leads the first trick and the winner of each trick leads the next; play continues until all twenty tricks are taken."
+      }
+    },
+    {
+      "id": "PDD-4.2",
+      "text": {
+        "key": "rule.pdd.4.2",
+        "default": "A player must follow the led suit if they can; the highest card of the led suit wins the trick unless a trump is played, in which case the highest trump wins."
+      }
+    },
+    {
+      "id": "PDD-5.1",
+      "text": {
+        "key": "rule.pdd.5.1",
+        "default": "In tricks each ace, ten and king is worth one point and every other card is worth none; the team that takes the last trick scores two extra points. There are fifty points available in tricks."
+      }
+    },
+    {
+      "id": "PDD-6.1",
+      "text": {
+        "key": "rule.pdd.6.1",
+        "default": "At the end of the deal the bidding team scores its bid if its meld and trick points together reach the bid; otherwise it loses the amount of the bid."
+      }
+    },
+    {
+      "id": "PDD-7.1",
+      "text": {
+        "key": "rule.pdd.7.1",
+        "default": "The first team to reach the target score wins the game; if both sides reach it on the same hand, the bidding side wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "bid": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "declarer": {
+      "scope": "deal",
+      "type": "seat?",
+      "initial": "null"
+    },
+    "trump": {
+      "scope": "deal",
+      "type": "suit?",
+      "initial": "null"
+    },
+    "meldPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank in ['A', '10', 'K'] ? 1 : 0"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PDD-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 20
+          }
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "leftOfDealer",
+        "rounds": [
+          {
+            "id": "bid",
+            "rule": "PDD-2.1",
+            "calls": [
+              {
+                "id": "pass",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "0"
+                  }
+                ]
+              },
+              {
+                "id": "bid50",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "50"
+                  }
+                ]
+              },
+              {
+                "id": "bid55",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "55"
+                  }
+                ]
+              },
+              {
+                "id": "bid60",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "60"
+                  }
+                ]
+              },
+              {
+                "id": "bid65",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "65"
+                  }
+                ]
+              },
+              {
+                "id": "bid70",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "70"
+                  }
+                ]
+              },
+              {
+                "id": "bid75",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "75"
+                  }
+                ]
+              },
+              {
+                "id": "bid80",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "80"
+                  }
+                ]
+              },
+              {
+                "id": "bid85",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "85"
+                  }
+                ]
+              },
+              {
+                "id": "bid90",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "90"
+                  }
+                ]
+              },
+              {
+                "id": "bid95",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "95"
+                  }
+                ]
+              },
+              {
+                "id": "bid100",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "100"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "endWhen": "threeHavePassed"
+      }
+    },
+    {
+      "id": "meld",
+      "mechanic": "meld.declare",
+      "rule": "PDD-3.1",
+      "params": {
+        "declarer": "deal.declarer",
+        "melds": [
+          "run",
+          "royalMarriage",
+          "marriage",
+          "pinochle",
+          "rounds"
+        ],
+        "meldRule": "PDD-3.2",
+        "effects": [
+          {
+            "set": "deal.meldPoints[team(deal.declarer)]",
+            "to": "meldTotal()",
+            "rule": "PDD-3.2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "PDD-4.2"
+        },
+        "firstLeader": "deal.declarer",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PDD-4.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardValue(c))",
+            "rule": "PDD-5.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "team(deal.declarer)"
+          },
+          {
+            "if": "deal.meldPoints[t] + deal.trickPoints[t] >= deal.bid[deal.declarer]",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "deal.bid[deal.declarer]",
+                "rule": "PDD-6.1"
+              }
+            ]
+          },
+          {
+            "if": "deal.meldPoints[t] + deal.trickPoints[t] < deal.bid[deal.declarer]",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "-deal.bid[deal.declarer]",
+                "rule": "PDD-6.1"
+              }
+            ]
+          },
+          {
+            "let": "lt",
+            "be": "team(lastTrick.winner)"
+          },
+          {
+            "add": "match.score[lt]",
+            "value": "2",
+            "rule": "PDD-5.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "playOff",
+    "rule": "PDD-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true,
+    "auctionBox": true
+  },
+  "ai": {
+    "profile": "trick.auction",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "pdd.l1-auction",
+      "pdd.l2-melds",
+      "pdd.l3-trump-call"
+    ]
+  }
+}
