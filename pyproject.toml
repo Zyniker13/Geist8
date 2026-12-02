@@ -1,0 +1,31 @@
+[project]
+name = "parlor-rules-lab"
+version = "0.1.0"
+description = "A reference interpreter that plays any ruleset in Parlor's format with seeded random players, plus a playtester and schema-extension proposals."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "jsonschema>=4.23",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "mypy>=1.14",
+    "types-jsonschema>=4.23",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["parlorlab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
