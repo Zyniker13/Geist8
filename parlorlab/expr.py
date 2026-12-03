@@ -409,6 +409,9 @@ def _member(base: Any, name: str, ctx: EvalContext) -> Any:
             return base[-1]
         if name == "id":
             return base
+        # A contract string "3NT" also exposes .strain (the suit/NT part).
+        if name == "strain" and base and base[-1].isupper() and base[-1] in "HCDSNT":
+            return base[1:] if base[0].isdigit() else base
         raise ExprError(f"unknown card member {name!r}")
     if isinstance(base, dict):
         if name in base:
@@ -438,7 +441,19 @@ class _VarView:
             return state.options.get(name)
         # resolve via the var declaration's scope (prefix is display sugar)
         scope = state.var_scope.get(name, "match")
-        return state.vars[scope].get(name, {})
+        table = state.vars[scope].get(name, {})
+        # A scalar var (declared "int"/"bool"/etc.) lives under key 0; a
+        # map var (score tables) keeps its per-team/seat keys.
+        declared = state.var_type.get(name, "")
+        if (
+            declared
+            and not declared.endswith("?")
+            and "map" not in declared
+            and isinstance(table, dict)
+            and set(table) <= {0}
+        ):
+            return table.get(0)
+        return table
 
     def __getitem__(self, key: Any) -> Any:
         """seat.dealPoints[s] / team.score[t] style indexed reads."""
@@ -459,6 +474,11 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
     - explicit binder: `z.sum(c, cardValue(c))` — the first arg is the binder
       name; the second is an expression evaluated with that name bound.
     """
+    # Namespaced helper objects (bridge.score(...), scopa.prime(...)) route
+    # through their attribute: the arg nodes are evaluated as a plain call.
+    if not isinstance(base, (list, tuple)) and hasattr(base, "call_method"):
+        args_vals = [evaluate(a, ctx) for a in args]
+        return base.call_method(name, args_vals)
     if isinstance(base, (list, tuple)):
         if len(args) == 2 and args[0][0] == "name":
             binder, body = args[0][1], args[1]

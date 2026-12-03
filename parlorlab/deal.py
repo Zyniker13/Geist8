@@ -27,6 +27,7 @@ def shuffle_fresh_deck(state: GameState, rng: random.Random) -> GameState:
     zones = state.zones
     # A new deal cycle resets the table: every zone other than the deal source
     # starts empty (played/taken/discards are gathered back into the deck).
+    # The shared trick zone is emptied with the rest of the table.
     for zid in zones.ids:
         if zid == source:
             continue

@@ -130,6 +130,8 @@ class GameState:
     # seat index for scoped vars, 0 for match/deal-level (single instance).
     vars: Mapping[str, Mapping[str, Mapping[Any, Any]]]
     rng_state: tuple[Any, ...]
+    # Declared type per var name (from the ruleset), for scalar unboxing.
+    var_type: Mapping[str, str] = field(default_factory=dict)
     # Engine bookkeeping for the current phase cycle:
     dealer: Seat = 0
     deal_index: int = 0

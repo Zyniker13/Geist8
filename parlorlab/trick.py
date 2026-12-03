@@ -87,7 +87,7 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
             leader_seat = None
     if leader_seat is None:
         leader_seat = state.dealer  # fall back: dealer leads
-    turn_seat = _next_to_play(state, params)
+    turn_seat = _next_to_play(state, params, leader_seat if not trick else None)
     if turn_seat is None:
         return []
     hand = state.zones.cards_of("hand", turn_seat)
@@ -95,10 +95,20 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
     return [{"seat": turn_seat, "play": c} for c in allowed]
 
 
-def _next_to_play(state: GameState, params: dict[str, Any]) -> Seat | None:
+def _next_to_play(
+    state: GameState, params: dict[str, Any], leader: Seat | None = None
+) -> Seat | None:
+    if not state.trick and leader is not None:
+        # Opening lead of a trick goes to the leader (firstLeader / winner).
+        if len(state.zones.cards_of("hand", leader)) > 0:
+            return leader
     active = _active_seats(state, params)
     played = {s for s, _ in state.trick}
-    for seat in active:
+    # Rotation is clockwise from the leader (or dealer before the first lead),
+    # not the lowest seat number: seat order matters.
+    start = state.trick[0][0] if state.trick else (leader if leader is not None else state.dealer)
+    order = [s for s in active if s >= start] + [s for s in active if s < start]
+    for seat in order:
         if seat not in played and len(state.zones.cards_of("hand", seat)) > 0:
             return seat
     return None
@@ -225,6 +235,16 @@ def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameSt
     return state
 
 
+def _team_of_seat(state: GameState, seat: Seat) -> int:
+    from .context import build_ctx
+
+    try:
+        state2, ctx = build_ctx(state)
+        return int(ctx.lookup("team")(seat) if callable(ctx.lookup("team")) else ctx.lookup("team"))
+    except Exception:
+        return seat % 2
+
+
 def _current_phase_of(state: GameState) -> dict[str, Any]:
     from .engine import _current_phase
 
@@ -244,6 +264,10 @@ def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
         ctx2 = EvalContext(lookup=base, functions=ctx.functions)
         state = run_effects(state, on_end, ctx2)
     num = state.trick_number + 1
+    won = dict(state.mech.get("tricks_won", {}))
+    wt = int(_team_of_seat(state, winner))
+    won[wt] = won.get(wt, 0) + 1
+    state = replace(state, mech={**state.mech, "tricks_won": won})
     state = replace(state, trick=(), trick_number=num)
     state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
     # deal cycle over when all hands are empty (untilHandsEmpty)

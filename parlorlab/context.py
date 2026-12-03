@@ -95,6 +95,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "sum": lambda *vals: sum(int(v) for v in vals),
         "max": lambda *vals: max(vals),
         "contains": lambda lst, v: v in lst,
+        "bridge": _BridgeHelpers(state),
         "count": lambda lst: len(lst),
     }
     return state, EvalContext(lookup=lookup, functions=functions)
@@ -140,6 +141,9 @@ def _holder_of(state: GameState, cid: str) -> Seat | None:
 
 
 def _tricks_won(state: GameState, team: Team) -> int:
+    own = state.mech.get("tricks_won", {}).get(team, 0)
+    if own:
+        return int(own)
     value = state.vars["team"].get("tricksWon", {}).get(team, 0)
     return int(value) if value is not None else 0
 
@@ -225,3 +229,61 @@ def shuffle_rng(state: GameState) -> random.Random:
 
 def advance_rng(state: GameState, rng: random.Random) -> GameState:
     return replace(state, rng_state=rng.getstate())
+
+
+class _BridgeHelpers:
+    """Namespaced bridge scoring helpers (bridge.score, bridge.honors)."""
+
+    def __init__(self, state: Any) -> None:
+        self._state = state
+
+    def call_method(self, name: str, args: list[Any]) -> Any:
+        fn = getattr(self, name, None)
+        if fn is None:
+            raise ValueError(f"unknown bridge helper {name!r}")
+        return fn(*args)
+
+    def score(
+        self, contract: str, declarer_tricks: int, vulnerable: bool, variant: str = "rubber"
+    ) -> dict[str, Any]:
+        """Rubber-style contract scoring: below/above/defenders."""
+        level = int(contract[0]) if contract and contract[0].isdigit() else 0
+        strain = contract[1:] if contract else "C"
+        doubled = self._state.mech.get("doubling", "none")
+        mult = 4 if doubled == "redouble" else 2 if doubled == "double" else 1
+        needs = 6 + level
+        made = declarer_tricks >= needs
+        if made:
+            over = declarer_tricks - needs
+            per = 20 if strain in ("C", "D") else 30
+            base = level * per
+            if strain == "NT":
+                base = 40 + (level - 1) * 30
+            below = base * mult
+            over_points = over * per if mult == 1 else over * (100 if mult == 2 else 200)
+            above = over_points
+            if below >= 100:
+                above += 500 if vulnerable else 300
+            else:
+                above += 50
+            if level == 7:
+                above += 1000 if vulnerable else 500
+            elif level == 6:
+                above += 750 if vulnerable else 500
+            if variant == "chicago":
+                above += 100 if made and level < 4 else 0
+            return {"below": below, "above": above, "total": below + above, "defenders": 0}
+        down = needs - declarer_tricks
+        penalty = down * (100 if vulnerable else 50)
+        if mult > 1:
+            penalty = down * (200 if vulnerable else 100) * (2 if mult == 4 else 1)
+        return {"below": 0, "above": 0, "total": 0, "defenders": penalty}
+
+    def honors(self, hands: Any, strain: str, team: int) -> int:
+        """Honors bonus: 100 for 4, 150 for all 4 A/K/Q/J/10 of the trump suit."""
+        cards = hands[int(team)] if hands else []
+        suit = "" if strain == "NT" else strain
+        honors = [c for c in cards if c[-1] == suit and c[:-1] in ("A", "K", "Q", "J", "10")]
+        if strain == "NT":
+            honors = [c for c in cards if c[:-1] == "A"]
+        return 150 if len(honors) >= 4 else 100 if len(honors) == 4 else 0

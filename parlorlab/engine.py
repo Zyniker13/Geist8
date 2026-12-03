@@ -42,7 +42,9 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     state = advance_rng(state, rng)
     state = apply_deal(state, rng)
     state = replace(state, mech={k: v for k, v in state.mech.items() if k in ("moves",)})
-    state = replace(state, dealer=dealer, deal_index=state.deal_index, phase_index=0)
+    state = replace(
+        state, dealer=dealer, deal_index=state.deal_index, phase_index=0, trick=(), trick_number=0
+    )
     # Skip the deal phase itself; it already ran.
     state = _enter_first_action_phase(state)
     return _check_end(state, after_deal=True)
@@ -127,20 +129,30 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not pass_complete(state):
             return state
-    if phase.get("mechanic") == "auction.rounds":
+    if phase.get("mechanic") in ("auction.rounds", "auction.ladder"):
         from .auction import auction_done
+        from .ladder import ladder_done, ladder_redeal
 
-        if state.mech.get("auction_redeal"):
+        if phase.get("mechanic") == "auction.ladder":
+            if ladder_redeal(state):
+                return _start_deal_cycle(state, rng)
+            if not ladder_done(state):
+                return state
+        elif state.mech.get("auction_redeal"):
             return _start_deal_cycle(state, rng)
-        if not auction_done(state):
+        elif not auction_done(state):
             return state
     if phase.get("mechanic") == "trick-play":
-        if phase.get("params", {}).get("tricks") == "untilHandsEmpty":
+        params = phase.get("params", {})
+        if params.get("tricks") == "untilHandsEmpty":
             from .trick import _active_seats
 
-            active = _active_seats(state, phase.get("params", {}))
+            active = _active_seats(state, params)
             if any(len(state.zones.cards_of("hand", s)) > 0 for s in active):
                 return state  # tricks remain
+        elif isinstance(params.get("tricks"), int):
+            if state.trick_number < params["tricks"]:
+                return state  # fixed number of tricks remains
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -293,6 +305,7 @@ def current_ctx(state: GameState) -> EvalContext:
 from . import (  # noqa: E402,F401  (registers mechanics)
     auction,
     kitty,
+    ladder,
     passing,
     trick,
 )

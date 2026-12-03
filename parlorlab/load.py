@@ -200,6 +200,7 @@ def new_state(
     # vars[scope][name][key] = initial value
     vars_: dict[str, dict[str, dict[Any, Any]]] = {"match": {}, "team": {}, "deal": {}, "seat": {}}
     var_scope: dict[str, str] = {}
+    var_type: dict[str, str] = {}
     for name, spec in doc.get("vars", {}).items():
         scope = spec.get("scope", "match")
         initial = _initial_value(spec.get("initial", "0"))
@@ -223,12 +224,14 @@ def new_state(
             var_scope[name] = "seat"
         else:
             raise LoadError(f"unknown var scope {scope!r}")
+        var_type[name] = str(spec.get("type", "int"))
     state = GameState(
         ruleset_id=str(doc.get("id", "?")),
         num_seats=n,
         num_teams=num_teams,
         zones=Zones(ids=zone_ids, scopes=scopes),
         vars=vars_,
+        var_type=var_type,
         rng_state=(),
         options=options,
         ruleset=doc,
