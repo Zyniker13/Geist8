@@ -63,6 +63,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "teams": lambda: list(range(state.num_teams)),
         "left": _left(state),
         "partner": _partner(state),
+        "team": lambda s: int(s) % state.num_teams if s is not None else 0,
         "opponents": _opponents(state),
         "rankIndex": rank_index,
         "colorOf": _suit_color,
@@ -182,9 +183,15 @@ class _DealView:
 
 
 def _read_var(state: Any, name: str) -> Any:
-    """Read var `name` honoring its declared scope (seatDeal vars are per-seat)."""
+    """Read var `name` honoring its declared scope.
+
+    Single-instance vars (match/deal scope) read as the scalar; per-seat/team
+    vars read as the key->value table so `x[s]` indexing works.
+    """
     scope = state.var_scope.get(name, "match")
     table = state.vars[scope].get(name, {})
+    if scope in ("match", "deal"):
+        return table.get(0)
     return table
 
 

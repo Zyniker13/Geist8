@@ -41,7 +41,7 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     state, dealer = first_dealer(doc, state, rng)
     state = advance_rng(state, rng)
     state = apply_deal(state, rng)
-    state = replace(state, mech={**state.mech, "passed": []})
+    state = replace(state, mech={k: v for k, v in state.mech.items() if k in ("moves",)})
     state = replace(state, dealer=dealer, deal_index=state.deal_index, phase_index=0)
     # Skip the deal phase itself; it already ran.
     state = _enter_first_action_phase(state)
@@ -127,11 +127,20 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not pass_complete(state):
             return state
+    if phase.get("mechanic") == "auction.rounds":
+        from .auction import auction_done
+
+        if state.mech.get("auction_redeal"):
+            return _start_deal_cycle(state, rng)
+        if not auction_done(state):
+            return state
     if phase.get("mechanic") == "trick-play":
-        if phase.get("params", {}).get("tricks") == "untilHandsEmpty" and any(
-            len(state.zones.cards_of("hand", s)) > 0 for s in range(state.num_seats)
-        ):
-            return state  # tricks remain
+        if phase.get("params", {}).get("tricks") == "untilHandsEmpty":
+            from .trick import _active_seats
+
+            active = _active_seats(state, phase.get("params", {}))
+            if any(len(state.zones.cards_of("hand", s)) > 0 for s in active):
+                return state  # tricks remain
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -282,6 +291,8 @@ def current_ctx(state: GameState) -> EvalContext:
 # Mechanics register themselves into _HANDLERS/_APPLIERS on first import of a
 # mechanical module. Imported here to avoid a circular import at module load.
 from . import (  # noqa: E402,F401  (registers mechanics)
+    auction,
+    kitty,
     passing,
     trick,
 )

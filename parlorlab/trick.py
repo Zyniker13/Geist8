@@ -17,13 +17,8 @@ def _suit_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any) -> 
     card_suit = card[-1]
     suit_of = params.get("suitOf")
     if suit_of:
-        state2, ctx2 = build_ctx(state)
-        ctx2.functions.get(str(suit_of).split("(")[0])
-        # The def takes a card; evaluate via a tiny wrapper context.
-        from .expr import EvalContext
-
-        inner = EvalContext(lookup=ctx2.lookup, functions={**ctx2.functions, "c": lambda: card})
-        return str(evaluate(_def_body(state, suit_of), inner))
+        fn = _def_fn(state, str(suit_of))
+        return str(fn(card))
     return card_suit
 
 
@@ -42,17 +37,24 @@ def _def_body(state: GameState, ref: str) -> Any:
 def _strength_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any) -> int:
     strength = params.get("strength")
     if not strength:
-        # natural order strength
         from .context import rank_index
 
         rank = card[:2] if card.startswith("10") else card[0]
         return rank_index("natural", rank)
-    body = _def_body(state, str(strength))
-    from .expr import EvalContext
+    fn = _def_fn(state, str(strength))
+    return int(fn(card))
 
-    state2, ctx2 = build_ctx(state)
-    inner = EvalContext(lookup=ctx2.lookup, functions={**ctx2.functions, "c": lambda: card})
-    return int(evaluate(body, inner))
+
+def _def_fn(state: GameState, ref: str) -> Any:
+    """A callable for a ruleset def, with defs loaded so defs can call defs."""
+
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    name = str(ref).split("(")[0].strip()
+    fn = ctx.functions.get(name)
+    if fn is None:
+        raise MoveError(f"unknown def {name!r}")
+    return fn
 
 
 def _first_leader(state: GameState, params: dict[str, Any]) -> int:

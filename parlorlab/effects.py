@@ -23,7 +23,11 @@ def _run_one(state: GameState, e: Any, ctx: EvalContext) -> GameState:
         return state
     if "let" in e:
         value = _eval(e["be"], ctx)
-        ctx.functions[e["let"]] = _const(value)
+        # let-bindings live in the lookup chain (bare names read the value);
+        # ctx.functions is for callable defs only.
+        outer = ctx.lookup
+        name = e["let"]
+        ctx.lookup = lambda n: value if n == name else outer(n)
         return state
     if "if" in e:
         if _truthy(_eval(e["if"], ctx)):
@@ -139,9 +143,11 @@ def _assign_node(state: GameState, node: Any, value: Any, ctx: EvalContext, add:
     if not indexed or idx_node is None:
         raise ValueError(f"scoped var {name!r} needs an index")
     idx = evaluate(idx_node, ctx)
+    keys = list(idx) if isinstance(idx, (list, tuple)) else [idx]
     table = dict(state.vars[scope].get(name, {}))
-    old = table.get(idx, 0)
-    table[idx] = old + value if add else value
+    for k in keys:
+        old = table.get(k, 0)
+        table[k] = old + value if add else value
     vars_ = dict(state.vars)
     vars_[scope] = {**vars_[scope], name: table}
     return replace(state, vars=vars_)
