@@ -16,6 +16,10 @@ memory (concentration): a seat flips `flip.count` cards from the shared
 grid; equal ranks move the pair to that seat's `taken` zone and the seat
 goes again (CC-2.2); otherwise the turn passes (CC-2.3). Ends when the
 grid is empty (CC-3.1/4.1).
+
+sevens (layout.turn): a card is legal if it is a seven or adjacent in
+rank to a same-suit card already on the layout (SEV-2.1); a seat with no
+legal card passes (SEV-3.1); the first empty hand ends the deal (SEV-4.1).
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from parlorlab.engine import apply, is_finished, legal_moves, new_game
 _CASES = [
     ("war.standard", 3000),
     ("concentration.standard", 3000),
+    ("sevens.standard", 3000),
 ]
 
 
@@ -86,6 +91,15 @@ def test_family4_pile_games_card_conservation() -> None:
             state, done = _play(doc, seed, cap)
             assert done, f"{name} seed {seed} did not finish"
             assert _card_total(doc, state) == 52, f"{name} seed {seed} lost cards"
+
+
+def test_sevens_twenty_games_finish() -> None:
+    doc = _doc("sevens.standard")
+    for seed in range(1, 21):
+        state, done = _play(doc, seed, 3000)
+        assert done, f"sevens seed {seed} did not finish"
+        # 52 cards minus the winners' empty hand: layout plus hands covers all.
+        assert len(state.zones.cards_of("layout", None)) >= 36
 
 
 def test_family4_replay_exact() -> None:

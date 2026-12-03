@@ -111,6 +111,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_mem: GameState = mem_enter(state)
         return entered_mem
+    if mech == "layout.turn":
+        from .layout import layout_enter
+
+        entered_layout: GameState = layout_enter(state)
+        return entered_layout
     return state
 
 
@@ -282,6 +287,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not mem_done(state):
             return state  # the memory loop continues
+    if phase.get("mechanic") == "layout.turn":
+        from .layout import layout_done
+
+        if not layout_done(state):
+            return state  # play/pass moves advance the turn themselves
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
