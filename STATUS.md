@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M1 (interpreter core)
-- **Last done:** euchre plays end to end — auction.rounds (order-up/name-trump/all-pass redeal), exchange.kitty, bower trump via suitOf/strength defs, alone-seat exclusion, team scoring to 10, seeded replay exact (`c3a7939`, CI green; 40 tests).
-- **Next step:** M1 remaining: bridge (auction.ladder, dummy, bridge.score builtin), cribbage (show/meld counting), JSON game-log format + replay tool.
+- **Last done:** bridge plays under auction.ladder — ladder bids C<D<H<S<NT, doubles/redoubles, contract+declarer set (first of winning side to name the strain), all-pass redeal, `bridge.score`/`bridge.honors` helpers, chicago overlay plays 4 deals to a result, replay exact. Engine fixes: trick rotation from the leader (was lowest seat), trick_number reset per deal, trick-play `tricks: N` gate, scalar vars unbox key 0, `playedBy` selector, namespaced `bridge.*` calls (`80ebfaf`, CI green; 46 tests).
+- **Next step:** M1 remaining: dummy reveal/control for bridge trick-play, cribbage (show/peg counting), JSON game-log format + replay tool.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
