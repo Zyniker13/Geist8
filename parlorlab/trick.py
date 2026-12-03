@@ -78,8 +78,13 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
     params = phase.get("params", {})
     trick = state.trick
     leader_seat = state.mech.get("leader")
+    if leader_seat is None and not trick:
+        try:
+            leader_seat = _first_leader(state, params)
+        except Exception:
+            leader_seat = None
     if leader_seat is None:
-        leader_seat = _first_leader(state, params)
+        leader_seat = state.dealer  # fall back: dealer leads
     turn_seat = _next_to_play(state, params)
     if turn_seat is None:
         return []
@@ -176,17 +181,16 @@ def _load_defs(state: GameState, ctx: Any) -> None:
         def make(params: Any = params, body: Any = body, ctx: Any = ctx, state: Any = state) -> Any:
             def fn(*args: Any) -> Any:
                 bind = dict(zip(params, args, strict=False))
-                state2, ctx2 = build_ctx(state)
                 from .expr import EvalContext
 
-                base = ctx2.lookup
+                base = ctx.lookup
 
                 def lookup(n: str) -> Any:
                     if n in bind:
                         return bind[n]
                     return base(n)
 
-                inner = EvalContext(lookup=lookup, functions=ctx2.functions)
+                inner = EvalContext(lookup=lookup, functions=ctx.functions)
                 return evaluate(parse(body), inner)
 
             return fn

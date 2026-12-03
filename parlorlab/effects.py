@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
-from .expr import EvalContext, evaluate
+from .expr import EvalContext, evaluate, evaluate_source
 from .state import Card, GameState, Zones
 
 
@@ -22,11 +22,11 @@ def _run_one(state: GameState, e: Any, ctx: EvalContext) -> GameState:
     if "note" in e and len(e) == 1:
         return state
     if "let" in e:
-        value = evaluate(e["be"], ctx)
+        value = _eval(e["be"], ctx)
         ctx.functions[e["let"]] = _const(value)
         return state
     if "if" in e:
-        if _truthy(evaluate(e["if"], ctx)):
+        if _truthy(_eval(e["if"], ctx)):
             return run_effects(state, e.get("then", []), ctx)
         return run_effects(state, e.get("else", []), ctx)
     if "forEach" in e:
@@ -34,12 +34,19 @@ def _run_one(state: GameState, e: Any, ctx: EvalContext) -> GameState:
     if "for" in e and "in" in e:
         return _for_in(state, e, ctx)
     if "set" in e:
-        return _assign(state, e["set"], evaluate(e["to"], ctx), ctx, add=False)
+        return _assign(state, e["set"], _eval(e["to"], ctx), ctx, add=False)
     if "add" in e:
-        return _assign(state, e["add"], evaluate(e.get("value", 0), ctx), ctx, add=True)
+        return _assign(state, e["add"], _eval(e.get("value", 0), ctx), ctx, add=True)
     if "move" in e:
         return _move(state, e["move"], ctx)
     return state
+
+
+def _eval(src: Any, ctx: EvalContext) -> Any:
+    """Effect values are DSL source strings (or pre-parsed nodes)."""
+    if isinstance(src, tuple):
+        return evaluate(src, ctx)
+    return evaluate_source(str(src), ctx)
 
 
 def _const(value: Any) -> Any:
@@ -55,20 +62,29 @@ def _truthy(v: Any) -> bool:
 
 def _for_each(state: GameState, e: Mapping[str, Any], ctx: EvalContext) -> GameState:
     what = e["forEach"]
+    # The binder name is what follows "forEach": either a target word ("seat",
+    # "team") with the conventional loop name 's'/'t', or the loop name itself
+    # ("s", "t") as briscola writes it.
     if what == "seat":
-        seats = range(state.num_seats)
+        seats, name = range(state.num_seats), "s"
     elif what == "team":
-        seats = range(state.num_teams)
+        seats, name = range(state.num_teams), "t"
     else:
-        raise ValueError(f"unknown forEach target {what!r}")
+        # what IS the binder name; decide the domain by name
+        if what in ("s", "seat_", "p"):
+            seats, name = range(state.num_seats), what
+        elif what in ("t", "team_", "grp"):
+            seats, name = range(state.num_teams), what
+        else:
+            raise ValueError(f"unknown forEach target {what!r}")
     for i in seats:
-        inner = _bind(ctx, what, i)
+        inner = _bind(ctx, name, i)
         state = run_effects(state, list(e.get("do", [])), inner)
     return state
 
 
 def _for_in(state: GameState, e: Mapping[str, Any], ctx: EvalContext) -> GameState:
-    iterable = evaluate(e["in"], ctx)
+    iterable = _eval(e["in"], ctx)
     for item in iterable:
         inner = _bind(ctx, str(e["for"]), item)
         state = run_effects(state, list(e.get("do", [])), inner)
@@ -83,19 +99,35 @@ def _bind(ctx: EvalContext, name: str, value: Any) -> EvalContext:
 
 def _assign(state: GameState, addr: Any, value: Any, ctx: EvalContext, add: bool) -> GameState:
     """set/add to a variable address like match.score[s] or deal.trump."""
-    from .expr import parse
+    from .expr import evaluate_source, parse
 
-    node = addr if isinstance(addr, tuple) else parse(addr)
+    if isinstance(addr, tuple):
+        node = addr
+    else:
+        node = parse(addr)
+    if not isinstance(node, tuple):
+        # string sources parsed lazily elsewhere; fall back to source eval
+        value = evaluate_source(str(addr), ctx)
+        raise ValueError(f"assignment target {addr!r} is not an address")
     return _assign_node(state, node, value, ctx, add)
 
 
 def _assign_node(state: GameState, node: Any, value: Any, ctx: EvalContext, add: bool) -> GameState:
-    if node[0] != "member":
+    # Targets come in two shapes:
+    #   match.x / deal.x        -> ('member', ('name', scope), x)
+    #   match.x[k] / seat.x[s]  -> ('index', ('member', ('name', scope), x), key)
+    idx_node = None
+    if node[0] == "index":
+        node, idx_node = node[1], node[2]
+        indexed = True
+    else:
+        indexed = False
+    if node[0] != "member" or node[1][0] != "name":
         raise ValueError(f"assignment target must be a variable address, got {node!r}")
-    prefix = node[1][1] if node[1][0] == "name" else None
+    prefix = node[1][1]
     name = node[2]
-    if prefix in ("match", "deal"):
-        scope = "match" if prefix == "match" else "deal"
+    scope = state.var_scope.get(name, "match" if prefix == "match" else "deal")
+    if scope in ("match", "deal"):
         table = dict(state.vars[scope].get(name, {}))
         key = 0
         old = table.get(key, 0)
@@ -103,22 +135,21 @@ def _assign_node(state: GameState, node: Any, value: Any, ctx: EvalContext, add:
         vars_ = dict(state.vars)
         vars_[scope] = {**vars_[scope], name: table}
         return replace(state, vars=vars_)
-    if prefix in ("seat", "team"):
-        # index expr inside [...]: seat/team vars store per-seat/team tables
-        scope = "seat" if prefix == "seat" else "team"
-        idx = _index_value(state, node, ctx)
-        table = dict(state.vars[scope].get(name, {}))
-        old = table.get(idx, 0)
-        table[idx] = old + value if add else value
-        vars_ = dict(state.vars)
-        vars_[scope] = {**vars_[scope], name: table}
-        return replace(state, vars=vars_)
-    raise ValueError(f"unknown assignment prefix {prefix!r}")
+    # seat/team scoped: needs the index (the [...e...] in the address)
+    if not indexed or idx_node is None:
+        raise ValueError(f"scoped var {name!r} needs an index")
+    idx = evaluate(idx_node, ctx)
+    table = dict(state.vars[scope].get(name, {}))
+    old = table.get(idx, 0)
+    table[idx] = old + value if add else value
+    vars_ = dict(state.vars)
+    vars_[scope] = {**vars_[scope], name: table}
+    return replace(state, vars=vars_)
 
 
 def _index_value(state: GameState, node: Any, ctx: EvalContext) -> Any:
-    """Extract the seat/team key from an ('index', base, idx) node."""
-    idx_node = node[1][2]
+    """Evaluate the index of an ('index', base, idx) node (node = member part)."""
+    idx_node = node[2]
     return evaluate(idx_node, ctx)
 
 

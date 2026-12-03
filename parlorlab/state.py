@@ -143,6 +143,9 @@ class GameState:
     ruleset: Mapping[str, Any] = field(default_factory=dict)
     # Free-form per-mechanic scratch (e.g. current auction state), immutable.
     mech: Mapping[str, Any] = field(default_factory=dict)
+    # var name -> storage scope ("match"/"team"/"deal"/"seat"); the DSL prefix
+    # (match./deal./seat./team.) is display sugar, resolved through this map.
+    var_scope: Mapping[str, str] = field(default_factory=dict)
 
 
 def score_of(state: GameState, name: str, seat: Seat) -> Any:

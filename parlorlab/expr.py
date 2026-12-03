@@ -282,6 +282,9 @@ def evaluate(node: Node, ctx: EvalContext) -> Any:
             return base[i]
         if isinstance(base, dict):
             return base.get(idx)
+        if hasattr(base, "__getitem__"):
+            # _VarView-style indexed reads (seat.x[s]); missing keys read None
+            return base[idx]
         raise ExprError(f"cannot index {type(base).__name__}")
     if kind == "call":
         callee = node[1]
@@ -427,17 +430,14 @@ class _VarView:
 
     def read(self, name: str) -> Any:
         state = self._state
-        if self._prefix in ("match", "deal"):
-            scope = "match" if self._prefix == "match" else "deal"
-            table = state.vars[scope].get(name, {})
-            return table.get(0)
         if self._prefix == "trick":
             if name == "number":
                 return state.trick_number
             raise ExprError(f"unknown trick member {name!r}")
         if self._prefix == "options":
             return state.options.get(name)
-        scope = "seat" if self._prefix == "seat" else "team"
+        # resolve via the var declaration's scope (prefix is display sugar)
+        scope = state.var_scope.get(name, "match")
         return state.vars[scope].get(name, {})
 
     def __getitem__(self, key: Any) -> Any:

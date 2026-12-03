@@ -24,7 +24,28 @@ def shuffle_fresh_deck(state: GameState, rng: random.Random) -> GameState:
     cards = tuple(deck_cards(doc["deck"]))
     order = list(cards)
     rng.shuffle(order)
-    zones = state.zones.put(source, None, Zone(tuple(order), (False,) * len(order)))
+    zones = state.zones
+    # A new deal cycle resets the table: every zone other than the deal source
+    # starts empty (played/taken/discards are gathered back into the deck).
+    for zid in zones.ids:
+        if zid == source:
+            continue
+        zone = zones.get(zid, None)
+        if zone.cards:
+            zones = zones.put(zid, None, Zone((), ()))
+    # columned/seat-owned zones clear per owner too
+    for zid in zones.ids:
+        if zid == source:
+            continue
+        for owner in range(state.num_seats):
+            z = zones.get(zid, owner)
+            if z.cards:
+                zones = zones.put(zid, owner, Zone((), ()))
+        for owner in range(max(state.num_teams, 1)):
+            z = zones.get(zid, owner)
+            if z.cards:
+                zones = zones.put(zid, owner, Zone((), ()))
+    zones = zones.put(source, None, Zone(tuple(order), (False,) * len(order)))
     return replace(state, zones=zones)
 
 

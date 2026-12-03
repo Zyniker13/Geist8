@@ -131,11 +131,11 @@ def _opponents(state: GameState) -> Any:
     return fn
 
 
-def _holder_of(state: GameState, cid: str) -> Seat:
+def _holder_of(state: GameState, cid: str) -> Seat | None:
     for s in range(state.num_seats):
         if cid in state.zones.cards_of("hand", s):
             return s
-    raise ValueError(f"card {cid} is in no hand")
+    return None  # card is not in any hand (played or taken)
 
 
 def _tricks_won(state: GameState, team: Team) -> int:
@@ -162,7 +162,7 @@ def _last_dealt(state: GameState) -> Card | None:
 
 
 class _DealView:
-    """deal.x reads: deal-scoped vars plus the built-in deal.index."""
+    """deal.x reads: resolve the var's true storage scope, plus deal.index."""
 
     def __init__(self, state: Any) -> None:
         self._state = state
@@ -170,8 +170,7 @@ class _DealView:
     def read(self, name: str) -> Any:
         if name == "index":
             return self._state.deal_index
-        table = self._state.vars["deal"].get(name, {})
-        return table.get(0)
+        return _read_var(self._state, name)
 
     @property
     def index(self) -> int:
@@ -179,13 +178,26 @@ class _DealView:
         return value
 
     def __getitem__(self, key: Any) -> Any:
-        table = self._state.vars["deal"].get(str(key), {})
-        return table.get(0)
+        return self.read(str(key))
+
+
+def _read_var(state: Any, name: str) -> Any:
+    """Read var `name` honoring its declared scope (seatDeal vars are per-seat)."""
+    scope = state.var_scope.get(name, "match")
+    table = state.vars[scope].get(name, {})
+    return table
 
 
 class _TrickView:
     def __init__(self, state: GameState) -> None:
         self._state = state
+
+    def read(self, name: str) -> Any:
+        if name == "number":
+            return self._state.trick_number
+        if name == "winner":
+            return self._state.mech.get("trick_winner")
+        raise ValueError(f"unknown trick member {name!r}")
 
     @property
     def number(self) -> int:
@@ -194,9 +206,6 @@ class _TrickView:
     @property
     def winner(self) -> Any:
         return self._state.mech.get("trick_winner")
-
-    def sum(self, *args: Any) -> int:
-        raise NotImplementedError("trick.sum needs the cardValue def; handled by engine")
 
 
 def shuffle_rng(state: GameState) -> random.Random:

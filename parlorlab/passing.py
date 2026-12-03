@@ -52,16 +52,17 @@ def legal_pass_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, 
     from .expr import evaluate_source
 
     count = int(evaluate_source(str(count_expr), ctx))
+    passed = set(state.mech.get("passed", []))
     moves: list[dict[str, Any]] = []
     for seat in range(state.num_seats):
+        if seat in passed:
+            continue  # this seat has already passed; don't offer a second pass
         hand = list(state.zones.cards_of("hand", seat))
         if len(hand) < count:
             raise MoveError(f"seat {seat} has too few cards to pass")
-        # cards are ordered; passing "the first `count`" would be a fixed policy —
-        # the pass is a player choice, so enumerate combinations is too big; we
-        # expose one move per (seat, card) pair selection via chosen subsets.
-        # For the reference interpreter, players pick the first `count` cards
-        # sorted by rank-suit — seeded playtester refines this later.
+        # The pass is a player choice. For the reference interpreter, players
+        # pick the lowest `count` cards sorted by rank-suit — seeded playtester
+        # policies refine this later.
         chosen = sorted(hand)[:count]
         target = _targets(state, params, seat)
         moves.append({"seat": seat, "pass": chosen, "to": target})
@@ -89,6 +90,8 @@ def apply_pass(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
     for c in chosen:
         zones = zones.put("hand", target, zones.get("hand", target).add(c, True))
     state = replace(state, zones=zones)
+    passed = list(state.mech.get("passed", [])) + [seat]
+    state = replace(state, mech={**state.mech, "passed": passed})
     state = replace(
         state, log=state.log + ({"event": "pass", "seat": seat, "to": target, "cards": chosen},)
     )

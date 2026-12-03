@@ -41,6 +41,7 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     state, dealer = first_dealer(doc, state, rng)
     state = advance_rng(state, rng)
     state = apply_deal(state, rng)
+    state = replace(state, mech={**state.mech, "passed": []})
     state = replace(state, dealer=dealer, deal_index=state.deal_index, phase_index=0)
     # Skip the deal phase itself; it already ran.
     state = _enter_first_action_phase(state)
@@ -57,6 +58,12 @@ def _enter_first_action_phase(state: GameState) -> GameState:
     idx = state.phase_index
     while idx < len(phases) and phases[idx].get("mechanic") in ("deal",):
         idx += 1
+    # A hold deal (passOffset 0) has no passing; skip the pass phase.
+    if idx < len(phases) and phases[idx].get("mechanic") == "exchange.pass":
+        from .passing import _pass_offset
+
+        if _pass_offset(state, phases[idx].get("params", {})) == 0:
+            idx += 1
     return replace(state, phase_index=idx)
 
 
@@ -77,6 +84,8 @@ def legal_moves(state: GameState) -> list[dict[str, Any]]:
         return []
     phase = _current_phase(state)
     mech = phase.get("mechanic") or ""
+    if mech == "score":
+        return [{}]  # score phases run automatically; one no-choice move
     handler_fn = _HANDLERS.get(mech)
     if handler_fn is None:
         raise RulesError(f"mechanic {mech!r} not implemented yet")
@@ -90,18 +99,39 @@ def apply(state: GameState, move: dict[str, Any], rng: random.Random | None = No
         raise MoveError("game is finished")
     if move not in legal_moves(state):
         raise MoveError(f"move not legal: {move!r}")
+    rng = rng or _rng_from(state)
     mech = _current_phase(state).get("mechanic") or ""
+    if mech == "score":
+        state = _run_score_phase(state, rng)
+        return _after_cycle(state, rng)
     handler = _APPLIERS[mech]
-    rng = rng or random.Random()
     state = handler(state, move, rng)
     return _advance(state, rng)
+
+
+def _rng_from(state: GameState) -> random.Random:
+    """The seeded RNG carried in the state, so replays reproduce exactly."""
+    from .context import shuffle_rng
+
+    return shuffle_rng(state)
 
 
 def _advance(state: GameState, rng: random.Random) -> GameState:
     """Move the engine forward: next phase / next deal / end check."""
     state = advance_rng(state, rng)
     phase = _current_phase(state)
-    phase.get("mechanic")
+    # Multi-seat phases are simultaneous: stay in the phase until every seat
+    # has acted (exchange.pass tracks that in mech["passed"]).
+    if phase.get("mechanic") == "exchange.pass":
+        from .passing import pass_complete
+
+        if not pass_complete(state):
+            return state
+    if phase.get("mechanic") == "trick-play":
+        if phase.get("params", {}).get("tricks") == "untilHandsEmpty" and any(
+            len(state.zones.cards_of("hand", s)) > 0 for s in range(state.num_seats)
+        ):
+            return state  # tricks remain
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -118,16 +148,31 @@ def _after_cycle(state: GameState, rng: random.Random) -> GameState:
     state = _check_end(state, after_deal=True)
     if state.finished:
         return state
+    state = replace(state, deal_index=state.deal_index + 1)
     return _start_deal_cycle(state, rng)
 
 
 def _run_score_phase(state: GameState, rng: random.Random) -> GameState:
-    """If the last phase was score-like and hasn't run, run its effects.
-
-    (The phase driver runs score phases automatically; mechanics like trick-play
-    that end mid-phase route here via the phase list.)
-    """
+    """Find the score phase in the cycle and run its effects exactly once."""
+    for phase in _phases(state):
+        if phase.get("mechanic") != "score":
+            continue
+        if state.mech.get("scored_deal") == state.deal_index:
+            return state
+        params = phase.get("params", {})
+        effects = list(params.get("effects", []))
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        state = run_effects(state, effects, ctx)
+        state = replace(state, mech={**state.mech, "scored_deal": state.deal_index})
+        state = replace(state, log=state.log + ({"event": "score", "deal": state.deal_index},))
     return state
+
+
+def _load_defs(state: GameState, ctx: EvalContext) -> None:
+    from .trick import _load_defs as _load
+
+    _load(state, ctx)
 
 
 def _check_end(state: GameState, after_deal: bool) -> GameState:

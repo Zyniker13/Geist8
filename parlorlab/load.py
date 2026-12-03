@@ -199,21 +199,28 @@ def new_state(
     options.update(overrides or {})
     # vars[scope][name][key] = initial value
     vars_: dict[str, dict[str, dict[Any, Any]]] = {"match": {}, "team": {}, "deal": {}, "seat": {}}
+    var_scope: dict[str, str] = {}
     for name, spec in doc.get("vars", {}).items():
         scope = spec.get("scope", "match")
         initial = _initial_value(spec.get("initial", "0"))
         if scope == "match":
             vars_["match"][name] = {0: initial}
+            var_scope[name] = "match"
         elif scope == "teamMatch":
             vars_["team"][name] = {t: initial for t in range(num_teams)}
+            var_scope[name] = "team"
         elif scope == "seatMatch":
             vars_["seat"][name] = {s: initial for s in range(n)}
+            var_scope[name] = "seat"
         elif scope == "deal":
             vars_["deal"][name] = {0: initial}
+            var_scope[name] = "deal"
         elif scope == "teamDeal":
             vars_["team"][name] = {t: initial for t in range(num_teams)}
+            var_scope[name] = "team"
         elif scope == "seatDeal":
             vars_["seat"][name] = {s: initial for s in range(n)}
+            var_scope[name] = "seat"
         else:
             raise LoadError(f"unknown var scope {scope!r}")
     state = GameState(
@@ -225,6 +232,7 @@ def new_state(
         rng_state=(),
         options=options,
         ruleset=doc,
+        var_scope=var_scope,
     )
     return state
 
