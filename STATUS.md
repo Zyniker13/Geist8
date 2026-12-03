@@ -1,9 +1,9 @@
 # Status
 
-- **Current milestone:** M2 family 2 (shedding/rummy) complete — next family 3 (fishing/capture: scopa, cassino) — M1 done (`88d32a1`), M2 family 1 done.
-- **Last done:** president/old-maid/go-fish end to end (`9a7e87e`, 84 tests, CI pending): three new mechanics — climbing.round (president: beat-or-pass, first empty hand scores), passing.turn (old maid: show-and-pair), fishing.turn (go fish: ask/take/draw, sets, refill); continuous end-checks now let a pending score phase run before finishing; winner() falls back to the last trick's winner; all three 100/100 seeded games finish, exact replay holds. Rummy trio + crazy-eights pushed green (`0c4b146`).
+- **Current milestone:** M2 family 3 (fishing/capture: scopa, cassino) done — next family 4 (patience/rest: klondike, freecell, spider, golf, sevens, russian-bank, spite-and-malice, war, beggar-my-neighbor, concentration, durak) — M1, family 1, family 2 done.
+- **Last done:** scopa/cassino end to end (`bfe7040`, 87 tests, CI pending): new fishing.capture mechanic (play one card, capture equal value or set-sum, sweep, refill, leftover to last capturer); loader tolerates the catalogue's extra trailing paren in captureValue chains (trick._balance_parens); expr max/min folds with filter, contains, scopa.prime + cassino big/little-casino helpers, pile/table/stock lookups; empty-handed seats skipped so odd refills can't stall; both 100/100 seeded, exact replay + card conservation tested.
 - **Trick family (done):** hearts(+house), euchre, whist, pitch, belote, manille, briscola, oh-hell, pinochle (std + double-deck), bridge, skat finish; spades documented in `docs/SUPPORT.md` (plays legally, never finishes under symmetric naive play — decision 0002).
-- **Next step:** M2 family 3 (fishing/capture): scopa, cassino — new capture mechanics; e2e + replay tests; SUPPORT.md entries for anything that won't run. Then M2 family 4 (patience/rest).
+- **Next step:** M2 family 4 (patience/rest): survey the 12 remaining rulesets' mechanics, build what's shared (patience tableau? war loop? memory pairs?), then e2e + replay tests per game; SUPPORT.md entries for anything that won't run.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -12,6 +12,7 @@
 
 ## Log
 
+- 2026-12-03: scopa/cassino e2e via new fishing.capture mechanic (`bfe7040`); _balance_parens loader tolerance for catalogue captureValue; expr max/min folds + scopa/cassino helpers; empty-hand skip; 87 tests.
 - 2026-12-03: president/old-maid/go-fish e2e via climbing.round / passing.turn / fishing.turn (`9a7e87e`); continuous end-check defers to pending score phase; winner() trick fallback; 84 tests.
 - 2026-12-03: rummy/gin/five-hundred e2e via new melding.turn mechanic (`0c4b146`); isGin/loser()/melds() builtins; list .cards in expr; 80 tests.
 - 2026-12-03: crazy-eights e2e via new shedding.turn mechanic (`aebd4fa`); sum() list fix; stock recycle; 73 tests. CI confirmed green (`b25a0f9`).
