@@ -118,3 +118,23 @@ def test_bridge_replay_is_exact() -> None:
     log_a = json.dumps(list(_play(doc, seed=3)[0].log), sort_keys=True)
     log_b = json.dumps(list(_play(doc, seed=3)[0].log), sort_keys=True)
     assert log_a == log_b
+
+
+def test_bridge_dummy_controlled_by_declarer() -> None:
+    """After the opening lead, dummy's plays carry the declarer as actor."""
+    doc = _rubber()
+    state = new_game(doc, seed=2)
+    ms = legal_moves(state)
+    state = apply(state, next(m for m in ms if m["call"] == "bid"))
+    for _ in range(3):
+        ms = legal_moves(state)
+        state = apply(state, next(m for m in ms if m["call"] == "pass"))
+    ms = legal_moves(state)
+    declarer = state.vars["deal"]["declarer"][0]
+    state = apply(state, ms[0])  # opening lead: left of declarer
+    ms = legal_moves(state)
+    dummy = (declarer + 2) % 4
+    assert all(m["seat"] == declarer and m["dummy"] == dummy for m in ms)
+    state = apply(state, ms[0])
+    entry = state.log[-1]
+    assert entry["seat"] == dummy and entry.get("playedBy") == declarer

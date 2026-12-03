@@ -76,6 +76,22 @@ def _active_seats(state: GameState, params: dict[str, Any]) -> list[Seat]:
     return [int(s) for s in value]
 
 
+def _dummy_spec(state: GameState, params: dict[str, Any]) -> dict[str, Any] | None:
+    spec = params.get("dummy")
+    if not spec:
+        return None
+    state2, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    seat = evaluate_source(str(spec.get("seat", "")), ctx)
+    controller = evaluate_source(str(spec.get("controlledBy", "")), ctx)
+    return {"seat": int(seat), "controller": int(controller)}
+
+
+def _dummy_open(state: GameState, spec: dict[str, Any]) -> bool:
+    """Reveal/control starts after the opening lead (revealAfter)."""
+    return len(state.log) > 0 and any(e.get("event") == "play" for e in state.log)
+
+
 def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
     params = phase.get("params", {})
     trick = state.trick
@@ -92,6 +108,11 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
         return []
     hand = state.zones.cards_of("hand", turn_seat)
     allowed = _legal_cards(state, params, hand, turn_seat, trick)
+    dummy = _dummy_spec(state, params)
+    if dummy and turn_seat == dummy["seat"] and _dummy_open(state, dummy):
+        # The dummy's cards are played by its controller: moves carry the
+        # controller as 'seat' plus 'dummy' = the exposed seat.
+        return [{"seat": dummy["controller"], "dummy": turn_seat, "play": c} for c in allowed]
     return [{"seat": turn_seat, "play": c} for c in allowed]
 
 
@@ -213,7 +234,8 @@ def _load_defs(state: GameState, ctx: Any) -> None:
 def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
     phase = _current_phase_of(state)
     params = phase.get("params", {})
-    seat = int(move["seat"])
+    controller = int(move["seat"])
+    seat = int(move.get("dummy", controller))
     card = str(move["play"])
     zones: Any = state.zones
     zones = zones.put("trick", None, zones.get("trick").add(card, True))
@@ -229,7 +251,10 @@ def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameSt
         base = ctx.lookup
         ctx2 = EvalContext(lookup=lambda n: card if n == "c" else base(n), functions=ctx.functions)
         state = run_effects(state, on_card, ctx2)
-    state = replace(state, log=state.log + ({"event": "play", "seat": seat, "card": card},))
+    entry: dict[str, Any] = {"event": "play", "seat": seat, "card": card}
+    if seat != controller:
+        entry["playedBy"] = controller
+    state = replace(state, log=state.log + (entry,))
     if _next_to_play(state, params) is None:
         state = _finish_trick(state, params)
     return state
