@@ -433,6 +433,9 @@ def _member(base: Any, name: str, ctx: EvalContext) -> Any:
         if name in base:
             return base[name]
         raise ExprError(f"unknown member {name!r}")
+    if isinstance(base, (list, tuple)) and name == "cards":
+        # A meld object is represented as its list of cards; .cards unwraps it.
+        return list(base)
     if isinstance(base, _VarView):
         return base.read(name)
     if hasattr(base, "read"):

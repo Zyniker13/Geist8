@@ -79,6 +79,17 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "int": lambda v: int(v),
         "holderOf": lambda cid: _holder_of(state, cid),
         "meldTotal": lambda: int(state.mech.get("meld_total", 0)),
+        "isGin": lambda s: bool(
+            state.mech.get("meld_kind") == "gin" and state.mech.get("winner") == int(s)
+        ),
+        # melds(seat): the seat's meld zone, as a list of card lists (one
+        # per laid meld is not tracked, so the whole zone is one meld).
+        "melds": lambda s: [list(state.zones.cards_of("meld", int(s)))],
+        # loser(): gin's score rule needs the non-winner of a two-seat deal.
+        "loser": lambda: state.mech.get(
+            "loser",
+            (int(state.mech["winner"]) + 1) % state.num_seats if "winner" in state.mech else None,
+        ),
         "hand": lambda s: list(state.zones.cards_of("hand", int(s))),
         "handCount": lambda s: len(state.zones.cards_of("hand", int(s))),
         "zone": lambda zid, owner=None: list(
@@ -94,7 +105,6 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "playedBy": lambda s: [c for seat, c in state.trick if seat == int(s)],
         "tricksWon": lambda t: _tricks_won(state, int(t)),
         "winner": lambda: state.mech.get("winner"),
-        "loser": lambda: state.mech.get("loser"),
         "foundations": lambda: _foundations_cards(state),
         "lastDealt": lambda: _last_dealt(state),
         "nextActive": lambda s: int(s),

@@ -71,6 +71,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_shed: GameState = shed_enter(state)
         return entered_shed
+    if mech == "melding.turn":
+        from .melding import on_phase_enter as melding_enter
+
+        entered_meld: GameState = melding_enter(state)
+        return entered_meld
     return state
 
 
@@ -192,6 +197,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not shed_done(state):
             return state  # the shed loop continues
+    if phase.get("mechanic") == "melding.turn":
+        from .melding import meld_done
+
+        if not meld_done(state):
+            return state  # the meld loop continues
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -369,6 +379,7 @@ from . import (  # noqa: E402,F401  (registers mechanics)
     discards,
     kitty,
     ladder,
+    melding,
     passing,
     show,
     starter,
