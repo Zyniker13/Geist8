@@ -139,6 +139,8 @@ class GameState:
     # Game log entries so far (JSON-serialisable dicts).
     log: tuple[dict[str, Any], ...] = ()
     finished: bool = False
+    options: Mapping[str, Any] = field(default_factory=dict)
+    ruleset: Mapping[str, Any] = field(default_factory=dict)
     # Free-form per-mechanic scratch (e.g. current auction state), immutable.
     mech: Mapping[str, Any] = field(default_factory=dict)
 
