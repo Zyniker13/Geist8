@@ -281,6 +281,22 @@ def evaluate(node: Node, ctx: EvalContext) -> Any:
                 raise ExprError(f"index {i} out of range (len {len(base)})")
             return base[i]
         if isinstance(base, dict):
+            if isinstance(idx, list):
+                # deal.x[opponents(t)] style: sum across the listed keys.
+                # A table keyed by team whose index list is seats resolves
+                # each seat to its team key first.
+                total = 0
+                for k in idx:
+                    if k not in base and isinstance(k, int):
+                        # Seat list against a team-keyed table: fold to team.
+                        try:
+                            teams = ctx.lookup("teams")
+                            if teams:
+                                k = k % len(teams())
+                        except Exception:
+                            pass
+                    total += _as_int(base.get(k, 0))
+                return total
             return base.get(idx)
         if hasattr(base, "__getitem__"):
             # _VarView-style indexed reads (seat.x[s]); missing keys read None
@@ -503,14 +519,26 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
                 return len(base)
             if name == "sum":
                 return sum(_as_int(item) for item in base)
-        raise ExprError(f"unknown list method {name!r} with {len(args)} args")
+    # List-like views (trick) also support folds over their cards.
+    items: list[Any] | None = None
+    if not isinstance(base, (list, tuple)):
+        items = base.as_items() if hasattr(base, "as_items") else None
+    if items is not None:
+        if len(args) == 2 and args[0][0] == "name":
+            binder, body = args[0][1], args[1]
+            return _fold(items, name, binder, body, ctx)
+        if not args and name == "sum":
+            return sum(_as_int(item) for item in items)
+        raise ExprError(f"unknown view method {name!r} with {len(args)} args")
     raise ExprError(f"cannot call method {name!r} on {type(base).__name__}")
 
 
 def _fold(base: Any, name: str, binder: str, body: Node, ctx: EvalContext) -> Any:
     def bound(v: Any) -> EvalContext:
+        item = v[1] if isinstance(v, tuple) and len(v) == 2 and isinstance(v[1], str) else v
         return EvalContext(
-            lookup=lambda n: v if n == binder else ctx.lookup(n), functions=ctx.functions
+            lookup=lambda n: item if n == binder else ctx.lookup(n),
+            functions=ctx.functions,
         )
 
     if name == "map":

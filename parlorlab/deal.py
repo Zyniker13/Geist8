@@ -104,6 +104,68 @@ def _draw_top(zones: Zones, source: str) -> tuple[Zones, Card]:
     return zones.put(source, None, zone_after), taken[0]
 
 
+class _DealtTracker:
+    """Records the last card placed into a non-stock zone during a deal."""
+
+    def __init__(self) -> None:
+        self.last: Card | None = None
+
+    def note(self, card: Card) -> None:
+        self.last = card
+
+
+def _deal_packet(
+    zones: Zones,
+    packet: dict[str, Any],
+    state: GameState,
+    face_up: bool,
+    tracker: _DealtTracker,
+) -> Zones:
+    """Deal one packet (the body of apply_deal's per-packet loop), noting
+    every card placed so `lastDealt()` resolves."""
+    target = packet["to"]
+    scope = zones.scopes.get(target, "shared")
+    if "columns" in packet or "distribution" in packet:
+        return _deal_columns(zones, packet, target, scope)
+    if "each" in packet:
+        per = int(packet["each"])
+        if scope == "seat":
+            for _i in range(per):
+                for s in range(state.num_seats):
+                    zones, card = _draw_top(zones, "stock")
+                    tracker.note(card)
+                    zones = zones.put(target, s, zones.get(target, s).add(card, face_up))
+        else:
+            for _i in range(per):  # 'each' on a shared zone means that many total
+                zones, card = _draw_top(zones, "stock")
+                tracker.note(card)
+                zones = zones.put(target, None, zones.get(target, None).add(card, face_up))
+    elif "count" in packet:
+        count = int(packet["count"])
+        if scope == "seat":
+            # Dealt round-robin until every seat has `count` or the stock is empty.
+            hands: dict[Seat, list[Card]] = {s: [] for s in range(state.num_seats)}
+            s = 0
+            while any(len(h) < count for h in hands.values()) and len(zones.get("stock").cards) > 0:
+                if len(hands[s]) < count:
+                    zones, card = _draw_top(zones, "stock")
+                    tracker.note(card)
+                    hands[s].append(card)
+                s = (s + 1) % state.num_seats
+            for s2, cards in hands.items():
+                for c in cards:
+                    tracker.note(c)
+                    zones = zones.put(target, s2, zones.get(target, s2).add(c, face_up))
+        else:
+            for _i in range(count):
+                if len(zones.get("stock").cards) == 0:
+                    break
+                zones, card = _draw_top(zones, "stock")
+                tracker.note(card)
+                zones = zones.put(target, None, zones.get(target, None).add(card, face_up))
+    return zones
+
+
 def apply_deal(state: GameState, rng: random.Random) -> GameState:
     """Run the deal phase: shuffle, then distribute packets in the rules' order."""
     doc = state.ruleset
@@ -114,55 +176,20 @@ def apply_deal(state: GameState, rng: random.Random) -> GameState:
             break
     state = shuffle_fresh_deck(state, rng)
     zones = state.zones
+    tracker = _DealtTracker()
     for packet in params.get("packets", []):
-        target = packet["to"]
-        scope = zones.scopes.get(target, "shared")
-        face_down = bool(packet.get("faceDown"))
-        face_up = not face_down
-        if "columns" in packet or "distribution" in packet:
-            zones = _deal_columns(zones, packet, target, scope)
-        elif "each" in packet:
-            per = int(packet["each"])
-            if scope == "seat":
-                for _i in range(per):
-                    for s in range(state.num_seats):
-                        zones, card = _draw_top(zones, "stock")
-                        zones = zones.put(target, s, zones.get(target, s).add(card, face_up))
-            else:
-                for _i in range(per):  # 'each' on a shared zone means that many total
-                    zones, card = _draw_top(zones, "stock")
-                    zones = zones.put(target, None, zones.get(target, None).add(card, face_up))
-        elif "count" in packet:
-            count = int(packet["count"])
-            if scope == "seat":
-                # Dealt round-robin until every seat has `count` or the stock is empty.
-                hands: dict[Seat, list[Card]] = {s: [] for s in range(state.num_seats)}
-                s = 0
-                while (
-                    any(len(h) < count for h in hands.values())
-                    and len(zones.get("stock").cards) > 0
-                ):
-                    if len(hands[s]) < count:
-                        zones, card = _draw_top(zones, "stock")
-                        hands[s].append(card)
-                    s = (s + 1) % state.num_seats
-                for s2, cards in hands.items():
-                    for c in cards:
-                        zones = zones.put(target, s2, zones.get(target, s2).add(c, face_up))
-            else:
-                for _i in range(count):
-                    if len(zones.get("stock").cards) == 0:
-                        break
-                    zones, card = _draw_top(zones, "stock")
-                    zones = zones.put(target, None, zones.get(target, None).add(card, face_up))
+        face_up = not bool(packet.get("faceDown"))
+        zones = _deal_packet(zones, packet, state, face_up, tracker)
     turn = params.get("turnOver")
     if turn:
         n = int(turn.get("count", 1))
         for _i in range(n):
             zones, card = _draw_top(zones, turn["from"])
+            tracker.note(card)
             zones = zones.put(turn["to"], None, zones.get(turn["to"], None).add(card, True))
     then = params.get("then", [])
-    state = replace(state, zones=zones)
+    mech = {**state.mech, "lastDealt": tracker.last} if tracker.last else state.mech
+    state = replace(state, zones=zones, mech=mech)
     if then:
         from .context import build_ctx
         from .effects import run_effects

@@ -37,6 +37,9 @@ def _run_one(state: GameState, e: Any, ctx: EvalContext) -> GameState:
         return _for_each(state, e, ctx)
     if "for" in e and "in" in e:
         return _for_in(state, e, ctx)
+    if "for" in e and isinstance(e["for"], str) and " in " in e["for"]:
+        binder, _, src = e["for"].partition(" in ")
+        return _for_in(state, {"for": binder, "in": src, "do": e.get("do", [])}, ctx)
     if "set" in e:
         return _assign(state, e["set"], _eval(e["to"], ctx), ctx, add=False)
     if "add" in e:

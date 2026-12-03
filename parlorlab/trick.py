@@ -295,11 +295,76 @@ def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
     state = replace(state, mech={**state.mech, "tricks_won": won})
     state = replace(state, trick=(), trick_number=num)
     state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
+    # drawAfterTrick: the winner (then the loser) draws from the stock.
+    draw_spec = params.get("drawAfterTrick")
+    if draw_spec:
+        state = _draw_after_trick(state, draw_spec, winner)
     # deal cycle over when all hands are empty (untilHandsEmpty)
     if params.get("tricks") == "untilHandsEmpty":
         if all(len(state.zones.cards_of("hand", s)) == 0 for s in range(state.num_seats)):
             state = replace(state, phase_index=len(state.ruleset["phases"]))  # leave phase
     return state
+
+
+def _draw_after_trick(state: GameState, spec: dict[str, Any], winner: Seat) -> GameState:
+    """Winner-then-loser draw from the stock (briscola BRI-2.4/2.5)."""
+    order = spec.get("order", "winnerThenLoser")
+    from_zone = str(spec.get("from", "stock"))
+    count = int(spec.get("count", 1))
+    losers: list[Seat] = [s for s in range(state.num_seats) if s != winner]
+    loser = losers[0] if len(losers) == 1 else winner  # 2-seat default
+    takers: list[Seat] = []
+    if order == "winnerThenLoser":
+        takers = [winner, loser]
+    elif order == "loserThenWinner":
+        takers = [loser, winner]
+    for seat in takers:
+        for _i in range(count):
+            stock = state.zones.cards_of(from_zone)
+            if not stock:
+                empty_spec = params_on_stock_empty(state)
+                if empty_spec:
+                    draw = empty_spec.get("draw", {})
+                    from2 = str(draw.get("from", "trumpCard"))
+                    to_seat_expr = draw.get("toSeat", winner)
+                    to_seat = loser if to_seat_expr == "loserOfLastTrick" else int(to_seat_expr)
+                    cards = state.zones.cards_of(from2)
+                    if cards:
+                        card = cards[-1]
+                        zones = state.zones.get(from2).take_top(1)[0]
+                        state = _replace_zones(state, from2, zones)
+                        state = _give_card(state, to_seat, card)
+                break
+            zones_after, taken = state.zones.get(from_zone).take_top(1)
+            entries = dict(state.zones.entries)
+            entries[(from_zone, None)] = zones_after
+            from dataclasses import replace as _rep
+
+            state = _rep(state, zones=_rep(state.zones, entries=entries))
+            state = _give_card(state, seat, taken[0])
+    return state
+
+
+def params_on_stock_empty(state: GameState) -> dict[str, Any]:
+    phase = state.ruleset["phases"][state.phase_index]
+    return phase.get("params", {}).get("onStockEmpty", {}) or {}
+
+
+def _replace_zones(state: GameState, zone_id: str, zone_after: Any) -> GameState:
+    from dataclasses import replace as _rep
+
+    entries = dict(state.zones.entries)
+    entries[(zone_id, None)] = zone_after
+    return _rep(state, zones=_rep(state.zones, entries=entries))
+
+
+def _give_card(state: GameState, seat: Seat, card: Any) -> GameState:
+    from dataclasses import replace as _rep
+
+    hand = state.zones.get("hand", seat)
+    entries = dict(state.zones.entries)
+    entries[("hand", seat)] = hand.add(card, True)
+    return _rep(state, zones=_rep(state.zones, entries=entries))
 
 
 def _trick_winner(state: GameState, params: dict[str, Any]) -> Seat:

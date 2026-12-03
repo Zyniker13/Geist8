@@ -41,7 +41,10 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     state, dealer = first_dealer(doc, state, rng)
     state = advance_rng(state, rng)
     state = apply_deal(state, rng)
-    state = replace(state, mech={k: v for k, v in state.mech.items() if k in ("moves",)})
+    state = replace(
+        state,
+        mech={k: v for k, v in state.mech.items() if k in ("moves", "lastDealt")},
+    )
     state = replace(
         state, dealer=dealer, deal_index=state.deal_index, phase_index=0, trick=(), trick_number=0
     )
@@ -255,6 +258,11 @@ def _end_when(state: GameState) -> bool:
     _load_defs(state, ctx)
     if isinstance(when, bool):
         return when
+    if str(when) == "dealDone":
+        # Catalogue keyword: the game ends when its deals are exhausted
+        # (e.g. briscola plays the whole 40-card deck down).
+        stock = state.zones.cards_of("stock")
+        return not stock
     try:
         result: bool = bool(evaluate_source(str(when), ctx))
         return result

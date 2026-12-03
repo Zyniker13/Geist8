@@ -124,12 +124,15 @@ def _partner(state: GameState) -> Any:
 
 
 def _opponents(state: GameState) -> Any:
-    def fn(seat: Any) -> list[int]:
+    def fn(seat: Any) -> Any:
         s = int(seat)
         if state.num_teams == state.num_seats:
-            return [i for i in range(state.num_seats) if i != s]
-        my_team = s % state.num_teams
-        return [i for i in range(state.num_seats) if i % state.num_teams != my_team]
+            out = [i for i in range(state.num_seats) if i != s]
+        else:
+            my_team = s % state.num_teams
+            out = [i for i in range(state.num_seats) if i % state.num_teams != my_team]
+        # One opponent means "the opponent" — rules index vars with it.
+        return out[0] if len(out) == 1 else out
 
     return fn
 
@@ -218,6 +221,10 @@ class _TrickView:
     @property
     def winner(self) -> Any:
         return self._state.mech.get("trick_winner")
+
+    def as_items(self) -> list[tuple[Any, Any]]:
+        """The trick's (seat, card) pairs, in play order — supports folds."""
+        return list(self._state.trick)
 
 
 def shuffle_rng(state: GameState) -> random.Random:
