@@ -2,7 +2,8 @@
 
 - **Current milestone:** M1 (interpreter core)
 - **Last done:** bridge plays under auction.ladder — ladder bids C<D<H<S<NT, doubles/redoubles, contract+declarer set (first of winning side to name the strain), all-pass redeal, `bridge.score`/`bridge.honors` helpers, chicago overlay plays 4 deals to a result, replay exact. Engine fixes: trick rotation from the leader (was lowest seat), trick_number reset per deal, trick-play `tricks: N` gate, scalar vars unbox key 0, `playedBy` selector, namespaced `bridge.*` calls (`80ebfaf`, CI green; 46 tests).
-- **Next step:** M1 remaining: dummy reveal/control for bridge trick-play, cribbage (show/peg counting), JSON game-log format + replay tool.
+- **Last done:** bridge dummy control — after the opening lead the dummy's legal moves carry the declarer as actor with `dummy` seat, log keeps `playedBy` (`148ede1`, CI green; 47 tests).
+- **Next step:** M1 remaining: cribbage (show/peg counting), JSON game-log file format + replay tool.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
