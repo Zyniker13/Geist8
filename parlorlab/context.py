@@ -101,7 +101,9 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "top": lambda zid, owner=None: (
             state.zones.get(zid, None).cards[-1] if state.zones.get(zid, None).cards else None
         ),
-        "sum": lambda *vals: sum(int(v) for v in vals),
+        "sum": lambda *vals: sum(
+            sum(int(x) for x in v) if isinstance(v, (list, tuple)) else int(v) for v in vals
+        ),
         "max": lambda *vals: max(vals),
         "contains": lambda lst, v: v in lst,
         "bridge": _BridgeHelpers(state),

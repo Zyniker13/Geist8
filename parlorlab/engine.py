@@ -66,6 +66,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered: GameState = on_phase_enter(state)
         return entered
+    if mech == "shedding.turn":
+        from .shedding import on_phase_enter as shed_enter
+
+        entered_shed: GameState = shed_enter(state)
+        return entered_shed
     return state
 
 
@@ -182,6 +187,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
         elif isinstance(params.get("tricks"), int):
             if state.trick_number < params["tricks"]:
                 return state  # fixed number of tricks remains
+    if phase.get("mechanic") == "shedding.turn":
+        from .shedding import shed_done
+
+        if not shed_done(state):
+            return state  # the shed loop continues
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
