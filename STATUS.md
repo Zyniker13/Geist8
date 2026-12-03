@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M1 (interpreter core)
-- **Last done:** M0 green (CI); M1 in progress — expr evaluator, state values, ruleset/overlay loading all tested & pushed (`c27de28`, `83abab0`).
-- **Next step:** M1 remaining: deal + seat/dealer setup, phase stepping, `legal_moves`/`apply` for the 4 example games (hearts, euchre, bridge, cribbage), JSON game log + replay.
+- **Last done:** deal mechanic (packets/columns/turnOver/then-moves), effect executor, expression context — pushed `a7571a4`, CI green.
+- **Next step:** M1 remaining: phase engine + `legal_moves`/`apply` for trick-play (the 4 example games), JSON game log + replay determinism.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
