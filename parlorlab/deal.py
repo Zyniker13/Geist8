@@ -1,0 +1,181 @@
+"""Deal mechanic: packets, turnOver, first-dealer selection, round-robin order."""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+from .state import Card, GameState, Seat, Zone, Zones, deck_cards
+
+
+def shuffle_fresh_deck(state: GameState, rng: random.Random) -> GameState:
+    """Put the full deck, face down, into the deal source zone ('stock' by default).
+
+    Called at the start of each deal cycle; the deck order comes from rng.
+    """
+    doc = state.ruleset
+    source = "stock"
+    for p in doc["phases"]:
+        if p.get("mechanic") == "deal":
+            source = p.get("params", {}).get("source", "stock")
+            break
+    cards = tuple(deck_cards(doc["deck"]))
+    order = list(cards)
+    rng.shuffle(order)
+    zones = state.zones.put(source, None, Zone(tuple(order), (False,) * len(order)))
+    return replace(state, zones=zones)
+
+
+def first_dealer(
+    doc: Mapping[str, Any], state: GameState, rng: random.Random
+) -> tuple[GameState, Seat]:
+    """Resolve setup.firstDealer. Needs a dealt stock for cut-based methods."""
+    how = doc.get("setup", {}).get("firstDealer", "first")
+    n = state.num_seats
+    dealer: int
+    if how in ("first", "randomCut"):
+        dealer = rng.randrange(n)
+    elif how in ("highCut", "lowCut", "firstJack"):
+        # One card round the table, face up; high/first-jack picks the dealer.
+        stock = state.zones.get("stock")
+        if len(stock.cards) < n:
+            dealer = rng.randrange(n)
+        else:
+            picks: list[tuple[Seat, Card]] = []
+            zones = state.zones
+            for s in range(n):
+                stock_after, taken = zones.get("stock").take_top(1)
+                zones = zones.put("stock", None, stock_after)
+                picks.append((s, taken[0]))
+            if how == "highCut":
+                dealer = max(picks, key=lambda sp: _rank_value(sp[1]))[0]
+            elif how == "lowCut":
+                dealer = min(picks, key=lambda sp: _rank_value(sp[1]))[0]
+            else:  # firstJack: deal one at a time until a jack appears
+                dealer = next((s for s, c in picks if _rank(c) == "J"), rng.randrange(n))
+            # Return dealt cards to the bottom of the stock.
+            for _s, c in picks:
+                zones = zones.put("stock", None, zones.get("stock").add_bottom(c, False))
+            state = replace(state, zones=zones)
+    else:
+        dealer = rng.randrange(n)
+    return state, dealer % n
+
+
+def _rank(card: Card) -> str:
+    return card[:2] if card.startswith("10") else card[0]
+
+
+def _rank_value(card: Card) -> int:
+    r = _rank(card)
+    order = {"A": 14, "K": 13, "Q": 12, "J": 11, "10": 10}
+    try:
+        return order.get(r, int(r))
+    except ValueError:
+        return 0
+
+
+def _draw_top(zones: Zones, source: str) -> tuple[Zones, Card]:
+    zone_after, taken = zones.get(source).take_top(1)
+    return zones.put(source, None, zone_after), taken[0]
+
+
+def apply_deal(state: GameState, rng: random.Random) -> GameState:
+    """Run the deal phase: shuffle, then distribute packets in the rules' order."""
+    doc = state.ruleset
+    params: dict[str, Any] = {}
+    for p in doc["phases"]:
+        if p.get("mechanic") == "deal":
+            params = p.get("params", {})
+            break
+    state = shuffle_fresh_deck(state, rng)
+    zones = state.zones
+    for packet in params.get("packets", []):
+        target = packet["to"]
+        scope = zones.scopes.get(target, "shared")
+        face_down = bool(packet.get("faceDown"))
+        face_up = not face_down
+        if "columns" in packet or "distribution" in packet:
+            zones = _deal_columns(zones, packet, target, scope)
+        elif "each" in packet:
+            per = int(packet["each"])
+            if scope == "seat":
+                for _i in range(per):
+                    for s in range(state.num_seats):
+                        zones, card = _draw_top(zones, "stock")
+                        zones = zones.put(target, s, zones.get(target, s).add(card, face_up))
+            else:
+                for _i in range(per):  # 'each' on a shared zone means that many total
+                    zones, card = _draw_top(zones, "stock")
+                    zones = zones.put(target, None, zones.get(target, None).add(card, face_up))
+        elif "count" in packet:
+            count = int(packet["count"])
+            if scope == "seat":
+                # Dealt round-robin until every seat has `count` or the stock is empty.
+                hands: dict[Seat, list[Card]] = {s: [] for s in range(state.num_seats)}
+                s = 0
+                while (
+                    any(len(h) < count for h in hands.values())
+                    and len(zones.get("stock").cards) > 0
+                ):
+                    if len(hands[s]) < count:
+                        zones, card = _draw_top(zones, "stock")
+                        hands[s].append(card)
+                    s = (s + 1) % state.num_seats
+                for s2, cards in hands.items():
+                    for c in cards:
+                        zones = zones.put(target, s2, zones.get(target, s2).add(c, face_up))
+            else:
+                for _i in range(count):
+                    if len(zones.get("stock").cards) == 0:
+                        break
+                    zones, card = _draw_top(zones, "stock")
+                    zones = zones.put(target, None, zones.get(target, None).add(card, face_up))
+    turn = params.get("turnOver")
+    if turn:
+        n = int(turn.get("count", 1))
+        for _i in range(n):
+            zones, card = _draw_top(zones, turn["from"])
+            zones = zones.put(turn["to"], None, zones.get(turn["to"], None).add(card, True))
+    then = params.get("then", [])
+    state = replace(state, zones=zones)
+    if then:
+        from .context import build_ctx
+        from .effects import run_effects
+
+        state, ctx = build_ctx(state)
+        state = run_effects(state, then, ctx)
+    log_entry = {"event": "deal", "seats": state.num_seats}
+    return replace(state, log=state.log + (log_entry,))
+
+
+def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: str) -> Zones:
+    """Solitaire tableau deal: row by row, last card of each column face up.
+
+    A columned zone is keyed by column index as its owner, whether the zone is
+    seat-scoped or shared (klondike's tableau is shared but columned).
+    """
+    cols = int(packet.get("columns", len(str(packet.get("distribution", "")).split("-"))))
+    dist = _column_distribution(packet, cols)
+    top_face_up = bool(packet.get("topFaceUp"))
+    remaining = list(dist)
+    while any(k > 0 for k in remaining):
+        for col in range(len(dist)):
+            if remaining[col] <= 0 or len(zones.get("stock").cards) == 0:
+                continue
+            zones, card = _draw_top(zones, "stock")
+            remaining[col] -= 1
+            face_up = top_face_up and remaining[col] == 0
+            zones = zones.put(target, col, zones.get(target, col).add(card, face_up))
+    return zones
+
+
+def _column_distribution(packet: Mapping[str, Any], cols: int) -> list[int]:
+    if "distribution" in packet:
+        return [int(x) for x in str(packet["distribution"]).split("-")]
+    if packet.get("ascending"):
+        return list(range(1, cols + 1))
+    each = int(packet.get("each", 0))
+    return [each] * cols if each else [0] * cols
