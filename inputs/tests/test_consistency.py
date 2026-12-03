@@ -1,4 +1,5 @@
 """Tests for scripts/consistency.py."""
+
 import copy
 import json
 import subprocess
@@ -24,13 +25,27 @@ def base_ruleset():
         "engine": ">=1.0",
         "name": {"default": "Test"},
         "summary": {"default": "A test game."},
-        "classification": {"pagat": "outplay/trick-taking/test", "objective": "score-points", "tags": ["test"]},
-        "sources": [{"id": "s", "title": "Source", "url": "https://example.com", "role": "primary"}],
+        "classification": {
+            "pagat": "outplay/trick-taking/test",
+            "objective": "score-points",
+            "tags": ["test"],
+        },
+        "sources": [
+            {"id": "s", "title": "Source", "url": "https://example.com", "role": "primary"}
+        ],
         "players": {"counts": [4], "default": 4, "teams": "none"},
         "deck": {"base": "french-52"},
         "orders": {"natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]},
         "options": [
-            {"id": "target", "type": "int", "min": 1, "max": 100, "default": 50, "label": {"default": "Target"}, "rules": ["TST-5.1"]}
+            {
+                "id": "target",
+                "type": "int",
+                "min": 1,
+                "max": 100,
+                "default": 50,
+                "label": {"default": "Target"},
+                "rules": ["TST-5.1"],
+            }
         ],
         "rules": [
             {"id": "TST-1.1", "text": {"default": "Each player receives 13 cards."}},
@@ -49,7 +64,12 @@ def base_ruleset():
         "defs": {},
         "setup": {"firstDealer": "randomCut", "dealerRotation": "left"},
         "phases": [
-            {"id": "deal", "mechanic": "deal", "rule": "TST-1.1", "params": {"packets": [{"to": "hand", "each": 13}]}},
+            {
+                "id": "deal",
+                "mechanic": "deal",
+                "rule": "TST-1.1",
+                "params": {"packets": [{"to": "hand", "each": 13}]},
+            },
             {
                 "id": "play",
                 "mechanic": "trick-play",
@@ -58,17 +78,36 @@ def base_ruleset():
                     "trump": "deal.trump",
                     "order": "natural",
                     "firstLeader": "dealer",
-                    "onTrickEnd": [{"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}}],
+                    "onTrickEnd": [
+                        {
+                            "move": {
+                                "from": "trick",
+                                "to": "taken",
+                                "toSeat": "trick.winner",
+                                "cards": "all",
+                            }
+                        }
+                    ],
                 },
             },
             {
                 "id": "score",
                 "mechanic": "score",
                 "rule": "TST-5.1",
-                "params": {"effects": [{"forEach": "seat", "do": [{"add": "match.score[s]", "value": "1"}]}]},
+                "params": {
+                    "effects": [
+                        {"forEach": "seat", "do": [{"add": "match.score[s]", "value": "1"}]}
+                    ]
+                },
             },
         ],
-        "end": {"check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "descending(match.score)", "ties": "shared", "rule": "TST-5.1"},
+        "end": {
+            "check": "afterDeal",
+            "when": "seats().exists(s, match.score[s] >= options.target)",
+            "rank": "descending(match.score)",
+            "ties": "shared",
+            "rule": "TST-5.1",
+        },
         "display": {"layout": "fourAround"},
         "ai": {"profile": "generic", "params": {}},
     }
@@ -134,7 +173,10 @@ def test_deal_exceeds_deck_size():
 
 def test_deal_count_packet_exceeds_deck():
     doc = base_ruleset()
-    doc["phases"][0]["params"]["packets"] = [{"to": "hand", "each": 13}, {"to": "trick", "count": 1}]
+    doc["phases"][0]["params"]["packets"] = [
+        {"to": "hand", "each": 13},
+        {"to": "trick", "count": 1},
+    ]
     assert any("deals 53 cards" in e for e in errors_for(doc))
 
 
@@ -207,7 +249,9 @@ def test_players_default_not_in_counts():
 
 def test_move_effect_zone_checked():
     doc = base_ruleset()
-    doc["phases"][1]["params"]["onTrickEnd"] = [{"move": {"from": "trick", "to": "void", "cards": "all"}}]
+    doc["phases"][1]["params"]["onTrickEnd"] = [
+        {"move": {"from": "trick", "to": "void", "cards": "all"}}
+    ]
     assert any("unknown zone 'void'" in e for e in errors_for(doc))
 
 
@@ -224,7 +268,9 @@ def test_nested_effect_rule_checked():
 
 def test_overlay_bad_extends():
     errors = []
-    consistency.check_overlay({"format": "parlor.overlay/1", "kind": "variant", "extends": "nope"}, errors, {})
+    consistency.check_overlay(
+        {"format": "parlor.overlay/1", "kind": "variant", "extends": "nope"}, errors, {}
+    )
     assert any("not '<id>@<version-constraint>'" in e for e in errors)
 
 
@@ -232,7 +278,9 @@ def test_overlay_version_mismatch():
     base = {"id": "test.game", "version": "1.0.0"}
     errors = []
     consistency.check_overlay(
-        {"format": "parlor.overlay/1", "kind": "variant", "extends": "test.game@^2.0"}, errors, {"test.game": base}
+        {"format": "parlor.overlay/1", "kind": "variant", "extends": "test.game@^2.0"},
+        errors,
+        {"test.game": base},
     )
     assert any("base version is 1.0.0" in e for e in errors)
 
@@ -241,7 +289,9 @@ def test_overlay_version_ok():
     base = {"id": "test.game", "version": "1.2.3"}
     errors = []
     consistency.check_overlay(
-        {"format": "parlor.overlay/1", "kind": "variant", "extends": "test.game@^1.0"}, errors, {"test.game": base}
+        {"format": "parlor.overlay/1", "kind": "variant", "extends": "test.game@^1.0"},
+        errors,
+        {"test.game": base},
     )
     assert errors == []
 
@@ -249,7 +299,12 @@ def test_overlay_version_ok():
 def test_overlay_bad_patch_op():
     errors = []
     consistency.check_overlay(
-        {"format": "parlor.overlay/1", "kind": "variant", "extends": "test.game@^1.0", "patch": [{"op": "upsert", "path": "/x"}]},
+        {
+            "format": "parlor.overlay/1",
+            "kind": "variant",
+            "extends": "test.game@^1.0",
+            "patch": [{"op": "upsert", "path": "/x"}],
+        },
         errors,
         {},
     )
@@ -260,7 +315,12 @@ def test_overlay_house_option_not_in_base():
     base = {"id": "test.game", "version": "1.0.0", "options": [{"id": "target"}]}
     errors = []
     consistency.check_overlay(
-        {"format": "parlor.overlay/1", "kind": "house", "extends": "test.game@^1.0", "options": {"nope": True}},
+        {
+            "format": "parlor.overlay/1",
+            "kind": "house",
+            "extends": "test.game@^1.0",
+            "options": {"nope": True},
+        },
         errors,
         {"test.game": base},
     )
@@ -309,11 +369,17 @@ def test_check_sh_fails_on_bad_file(tmp_path, monkeypatch):
     bad = base_ruleset()
     bad["phases"][0]["rule"] = "TST-9.9"
     (tmp_path / "examples" / "bad.json").write_text(json.dumps(bad))
-    (tmp_path / "scripts" / "consistency.py").write_text((ROOT / "scripts" / "consistency.py").read_text())
+    (tmp_path / "scripts" / "consistency.py").write_text(
+        (ROOT / "scripts" / "consistency.py").read_text()
+    )
     (tmp_path / "scripts" / "check.sh").write_text((ROOT / "scripts" / "check.sh").read_text())
-    (tmp_path / "schema" / "ruleset.schema.json").write_text((ROOT / "schema" / "ruleset.schema.json").read_text())
+    (tmp_path / "schema" / "ruleset.schema.json").write_text(
+        (ROOT / "schema" / "ruleset.schema.json").read_text()
+    )
     if (ROOT / ".venv").is_dir():
         (tmp_path / ".venv").symlink_to(ROOT / ".venv")
-    r = subprocess.run(["sh", str(tmp_path / "scripts" / "check.sh")], capture_output=True, text=True)
+    r = subprocess.run(
+        ["sh", str(tmp_path / "scripts" / "check.sh")], capture_output=True, text=True
+    )
     assert r.returncode == 1
     assert "unknown rule 'TST-9.9'" in r.stdout

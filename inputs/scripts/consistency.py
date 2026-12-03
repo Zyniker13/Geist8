@@ -11,6 +11,7 @@ Validates every file in examples/ and rulesets/ (when present):
 
 Exit code 0 when everything passes, 1 otherwise. One line per error.
 """
+
 import json
 import re
 import sys
@@ -26,7 +27,10 @@ SCHEMA_PATH = ROOT / "schema" / "ruleset.schema.json"
 
 # Built-in base decks: name -> (ranks, suits).
 BASE_DECKS = {
-    "french-52": (["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], ["C", "D", "H", "S"]),
+    "french-52": (
+        ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"],
+        ["C", "D", "H", "S"],
+    ),
     "euchre-24": (["9", "10", "J", "Q", "K", "A"], ["C", "D", "H", "S"]),
 }
 
@@ -121,7 +125,12 @@ def check_ruleset(doc, errors):
     # Unique ids.
     rule_ids = [r["id"] for r in doc.get("rules", [])]
     option_ids = [o["id"] for o in doc.get("options", [])]
-    for kind, ids in (("zone", zone_ids), ("rule", rule_ids), ("option", option_ids), ("phase", phase_ids)):
+    for kind, ids in (
+        ("zone", zone_ids),
+        ("rule", rule_ids),
+        ("option", option_ids),
+        ("phase", phase_ids),
+    ):
         seen = set()
         for i in ids:
             if i in seen:
