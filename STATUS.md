@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M1 (interpreter core)
-- **Last done:** deal mechanic (packets/columns/turnOver/then-moves), effect executor, expression context — pushed `a7571a4`, CI green.
-- **Next step:** M1 remaining: phase engine + `legal_moves`/`apply` for trick-play (the 4 example games), JSON game log + replay determinism.
+- **Last done:** phase engine skeleton (new_game/legal_moves/apply/advance), trick-play + exchange.pass mechanics; hearts deals, passes left, first move tests — pushed `5c44792`.
+- **Next step:** M1 remaining: full trick-play loop (trick winner, follow rules, onCardPlayed/onTrickEnd), score phase runner, JSON game log + replay determinism.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
