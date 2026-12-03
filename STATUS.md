@@ -1,9 +1,8 @@
 # Status
 
-- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf done; beggar documented (SUPPORT.md + decision 0004); next beating.turn (durak), then the solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice). M1, families 1–3 done.
-- **Last done:** golf (draw.turn) e2e (95 tests): draw stock or top discard, swap keeps the layout full (drawn card enters, named card goes to the discard, 52-card conservation), knock ends the deal, score phase adds pip values, after 9 deals lowest total wins; 100-seed finish with a knock-after-12 policy (pure first-legal livelocks: a discard swap is always legal and first-legal never knocks); exact replay.
-- **Trick family (done):** hearts(+house), euchre, whist, pitch, belote, manille, briscola, oh-hell, pinochle (std + double-deck), bridge, skat finish; spades documented in `docs/SUPPORT.md` (plays legally, never finishes under symmetric naive play — decision 0002).
-- **Next step:** durak (beating.turn), then the solitaire turns; each: read the ruleset, implement, seed-sweep + replay test, check.sh, push.
+- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf, durak done; beggar documented (SUPPORT.md + decision 0004); next the solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice). M1, families 1–3 done.
+- **Last done:** durak (beating.turn) e2e (104 tests): attack/defend with higherSameSuit, take sweeps the pile to the defender's hand (trump stays on the table), clear swaps roles and discards the beaten pile, throw-ins attacker-only with maxPerRank+6-card cap, refill to 6 from stock after each round, first hand empty ends the deal, score adds hand penalty, target 10 ends the game; 500/500 finish at 2p, 10/10 at 3–6p, exact replay; deal turnOver now turns what remains when the stock is short (6p case).
+- **Next step:** solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice): read each ruleset, implement, seed-sweep + replay test, check.sh, push.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +10,9 @@
 - Nothing yet.
 
 ## Log
+- durak (beating.turn) plays end to end: take sweeps to hand, clear swaps
+  roles, throw-ins attacker-only, trump card stays on the table, deal
+  ends on first empty hand; 500/500 finish (2p) and 3–6p finish; 104 tests.
 - 250be71 golf (draw.turn) plays end to end: swap keeps the layout full, knock
   ends the deal, 9-deal match scores and ranks; 95 tests green.
 

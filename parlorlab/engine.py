@@ -71,6 +71,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_shed: GameState = shed_enter(state)
         return entered_shed
+    if mech == "beating.turn":
+        from .beating import _on_phase_enter as beating_enter
+
+        entered_beat: GameState = beating_enter(state)
+        return entered_beat
     if mech == "melding.turn":
         from .melding import on_phase_enter as melding_enter
 
@@ -137,6 +142,7 @@ def _register_mechanics() -> None:
 
     for name in (
         "auction",
+        "beating",
         "capture",
         "climbing",
         "countplay",
@@ -282,6 +288,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not shed_done(state):
             return state  # the shed loop continues
+    if phase.get("mechanic") == "beating.turn":
+        from .beating import beating_done
+
+        if not beating_done(state):
+            return state  # the attack/defend loop continues
     if phase.get("mechanic") == "melding.turn":
         from .melding import meld_done
 

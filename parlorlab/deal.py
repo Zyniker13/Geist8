@@ -183,6 +183,9 @@ def apply_deal(state: GameState, rng: random.Random) -> GameState:
     turn = params.get("turnOver")
     if turn:
         n = int(turn.get("count", 1))
+        # The turnOver is a courtesy flip (e.g. durak's trump): when the
+        # deck is too small to turn the full count, turn what remains.
+        n = min(n, len(zones.get(turn["from"]).cards))
         for _i in range(n):
             zones, card = _draw_top(zones, turn["from"])
             tracker.note(card)

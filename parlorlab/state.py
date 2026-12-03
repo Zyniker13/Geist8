@@ -83,6 +83,9 @@ class Zone:
             remaining_faces.pop(i)
         return Zone(tuple(remaining), tuple(remaining_faces))
 
+    def clear(self) -> Zone:
+        return Zone((), ())
+
     def with_face(self, card: Card, face_up: bool) -> Zone:
         i = self.cards.index(card)
         return replace(self, faces=self.faces[:i] + (face_up,) + self.faces[i + 1 :])
