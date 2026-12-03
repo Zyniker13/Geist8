@@ -1,9 +1,9 @@
 # Status
 
-- **Current milestone:** M2 family 2 (shedding/rummy) — crazy-eights + rummy trio done; president/old-maid/go-fish next — M1 done (`88d32a1`), M2 family 1 done.
-- **Last done:** rummy trio plays end to end (`0c4b146`, 80 tests, CI pending): new `melding.turn` mechanic (draw stock/discard, meld sets+runs, go out whole-hand or knock, stock exhaustion ends the deal at lowest deadwood); gin got `isGin`/`loser()`, five hundred got `melds()` + list `.cards`; winner set when the deal ends; cardValue cached (~9x faster); all three 100/100 seeded games finish, exact replay holds. CI green on all prior pushes (`6dae357`…`b25a0f9`).
+- **Current milestone:** M2 family 2 (shedding/rummy) complete — next family 3 (fishing/capture: scopa, cassino) — M1 done (`88d32a1`), M2 family 1 done.
+- **Last done:** president/old-maid/go-fish end to end (`9a7e87e`, 84 tests, CI pending): three new mechanics — climbing.round (president: beat-or-pass, first empty hand scores), passing.turn (old maid: show-and-pair), fishing.turn (go fish: ask/take/draw, sets, refill); continuous end-checks now let a pending score phase run before finishing; winner() falls back to the last trick's winner; all three 100/100 seeded games finish, exact replay holds. Rummy trio + crazy-eights pushed green (`0c4b146`).
 - **Trick family (done):** hearts(+house), euchre, whist, pitch, belote, manille, briscola, oh-hell, pinochle (std + double-deck), bridge, skat finish; spades documented in `docs/SUPPORT.md` (plays legally, never finishes under symmetric naive play — decision 0002).
-- **Next step:** family 2 remainder — president (`climbing.round`), old-maid (`passing.turn`), go-fish (`fishing.turn`): one new mechanic each; e2e + replay tests; SUPPORT.md entries for anything that won't run. Then M2 family 3 (scopa, cassino).
+- **Next step:** M2 family 3 (fishing/capture): scopa, cassino — new capture mechanics; e2e + replay tests; SUPPORT.md entries for anything that won't run. Then M2 family 4 (patience/rest).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -12,6 +12,7 @@
 
 ## Log
 
+- 2026-12-03: president/old-maid/go-fish e2e via climbing.round / passing.turn / fishing.turn (`9a7e87e`); continuous end-check defers to pending score phase; winner() trick fallback; 84 tests.
 - 2026-12-03: rummy/gin/five-hundred e2e via new melding.turn mechanic (`0c4b146`); isGin/loser()/melds() builtins; list .cards in expr; 80 tests.
 - 2026-12-03: crazy-eights e2e via new shedding.turn mechanic (`aebd4fa`); sum() list fix; stock recycle; 73 tests. CI confirmed green (`b25a0f9`).
 - 2026-12-03: oh-hell 100-game finish + spades SUPPORT.md entry (`6dae357`, STATUS `b381daf`); 70 tests. 100-finish bar met for every trick ruleset except spades (documented).
