@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M1 (interpreter core)
-- **Last done:** phase engine skeleton (new_game/legal_moves/apply/advance), trick-play + exchange.pass mechanics; hearts deals, passes left, first move tests — pushed `5c44792`.
-- **Next step:** M1 remaining: full trick-play loop (trick winner, follow rules, onCardPlayed/onTrickEnd), score phase runner, JSON game log + replay determinism.
+- **Last done:** hearts plays end to end — deal, pass, 13 tricks/deal, trick winner, hearts-broken rule, shooting-the-moon effects, score, end at 100+, seeded replay exact (`e182b41`, CI green; 36 tests).
+- **Next step:** M1 remaining: euchre + bridge trick-play variants (trump via suitOf def, dummy, auction.ladder), cribbage, JSON game-log file format + replay tool.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
