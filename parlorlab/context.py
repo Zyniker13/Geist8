@@ -6,7 +6,7 @@ import random
 from dataclasses import replace
 from typing import Any
 
-from .expr import EvalContext, _VarView
+from .expr import EvalContext, ExprError, _VarView
 from .state import Card, GameState, Seat, Team
 
 
@@ -19,10 +19,13 @@ _RANK_ORDER = {"A": 14, "K": 13, "Q": 12, "J": 11, "10": 10}
 
 def rank_index(order: str, rank: str) -> int:
     ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+    suits = ["C", "D", "H", "S"]
     if order != "natural":
         raise ValueError(f"unknown order {order!r}")
     try:
-        return ranks.index(rank)
+        # Suit letters follow the same low-to-high convention the catalogue
+        # uses for jack ordering (C < D < H < S).
+        return suits.index(rank) if rank in suits else ranks.index(rank)
     except ValueError as e:
         raise ValueError(f"unknown rank {rank!r}") from e
 
@@ -41,6 +44,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
     lookup_names: dict[str, Any] = {
         "dealer": state.dealer,
         "deal_index": state.deal_index,
+        "leftOfDealer": (state.dealer + 1) % state.num_seats,
     }
 
     def lookup(name: str) -> Any:
@@ -56,6 +60,10 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
             return _VarView(state, name)
         if name == "trick":
             return _TrickView(state)
+        if name == "lastTrick":
+            return _LastTrickView(state)
+        if name == "skat":
+            return _ZoneView(state, "skat")
         raise KeyError(f"unknown name {name!r}")
 
     functions: dict[str, Any] = {
@@ -70,6 +78,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "isRed": lambda suit: _suit_color(suit) == "R",
         "int": lambda v: int(v),
         "holderOf": lambda cid: _holder_of(state, cid),
+        "meldTotal": lambda: int(state.mech.get("meld_total", 0)),
         "hand": lambda s: list(state.zones.cards_of("hand", int(s))),
         "handCount": lambda s: len(state.zones.cards_of("hand", int(s))),
         "zone": lambda zid, owner=None: list(
@@ -201,6 +210,32 @@ def _read_var(state: Any, name: str) -> Any:
     if scope in ("match", "deal"):
         return table.get(0)
     return table
+
+
+class _LastTrickView:
+    """lastTrick.winner — the winner of the most recently completed trick."""
+
+    def __init__(self, state: GameState) -> None:
+        self._state = state
+
+    def read(self, name: str) -> Any:
+        if name == "winner":
+            value = self._state.mech.get("last_trick_winner")
+            if value is None:
+                raise ExprError("no completed trick yet")
+            return value
+        raise ExprError(f"unknown lastTrick member {name!r}")
+
+
+class _ZoneView:
+    """A named shared zone usable in folds: skat.sum(c, expr)."""
+
+    def __init__(self, state: GameState, zone: str) -> None:
+        self._state = state
+        self._zone = zone
+
+    def as_items(self) -> list[tuple[int, str]]:
+        return [(i, c) for i, c in enumerate(self._state.zones.cards_of(self._zone, None))]
 
 
 class _TrickView:

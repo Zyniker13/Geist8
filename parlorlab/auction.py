@@ -153,6 +153,27 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
 def _close_auction(state: Any, params: dict[str, Any]) -> Any:
     # leave the auction phase; the engine advances to the next phase
     state = replace(state, mech={**state.mech, "auction_done": True})
+    # After a numeric-bid auction, the highest bidder is the declarer
+    # ("the highest bid wins the deal and its bidder becomes the declarer").
+    # Only when the ruleset declares a deal.declarer var and no call set it.
+    if "declarer" in state.var_scope and state.vars["deal"].get("declarer", {}).get(0) is None:
+        bids = state.vars["seat"].get("bid", {})
+        best_seat, best_bid = None, 0
+        for entry in state.log:
+            if entry.get("event") == "call" and entry.get("call", "").startswith("bid"):
+                seat, amount = entry["seat"], int(entry["call"][3:])
+                if amount >= best_bid:
+                    best_seat, best_bid = seat, amount
+        if best_seat is None and bids:
+            ranked = sorted(bids.items(), key=lambda kv: (int(kv[1]), kv[0]), reverse=True)
+            if ranked and ranked[0][1] > 0:
+                best_seat = ranked[0][0]
+        if best_seat is not None:
+            deal_vars = dict(state.vars["deal"])
+            deal_vars["declarer"] = {0: best_seat}
+            vars_ = dict(state.vars)
+            vars_["deal"] = deal_vars
+            state = replace(state, vars=vars_)
     return state
 
 

@@ -45,6 +45,11 @@ def _strength_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any)
     return int(fn(card))
 
 
+def _strength_of_card(state: GameState, card: Card, params: dict[str, Any]) -> int:
+    """Strength wrapper usable without a live expression context."""
+    return _strength_of(state, card, params, None)
+
+
 def _def_fn(state: GameState, ref: str) -> Any:
     """A callable for a ruleset def, with defs loaded so defs can call defs."""
 
@@ -53,8 +58,24 @@ def _def_fn(state: GameState, ref: str) -> Any:
     name = str(ref).split("(")[0].strip()
     fn = ctx.functions.get(name)
     if fn is None:
+        # Reserved name with no def: rank within the dealt deck's own ranks
+        # (order-preserving against the base deck, e.g. the euchre pack
+        # 9,10,J,Q,K,A — so within-suit 10 beats 9 but A is still top).
+        if name == "strength":
+            ranks = _deck_rank_order(state)
+            if ranks is not None:
+                return lambda c: ranks.index(c[:-1] if c.startswith("10") else c[0])
         raise MoveError(f"unknown def {name!r}")
     return fn
+
+
+def _deck_rank_order(state: GameState) -> list[str] | None:
+    from .state import BASE_DECKS
+
+    deck = dict(state.ruleset.get("deck", {})) if isinstance(state.ruleset, dict) else {}
+    base = deck.get("base")
+    ranks = BASE_DECKS.get(str(base), (None, None))[0] if base else None
+    return list(ranks) if ranks else None
 
 
 def _first_leader(state: GameState, params: dict[str, Any]) -> int:
@@ -293,6 +314,10 @@ def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
     wt = int(_team_of_seat(state, winner))
     won[wt] = won.get(wt, 0) + 1
     state = replace(state, mech={**state.mech, "tricks_won": won})
+    state = replace(
+        state,
+        mech={**state.mech, "last_trick_winner": winner, "trick_winner": winner},
+    )
     state = replace(state, trick=(), trick_number=num)
     state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
     # drawAfterTrick: the winner (then the loser) draws from the stock.

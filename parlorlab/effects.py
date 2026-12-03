@@ -137,7 +137,9 @@ def _assign_node(state: GameState, node: Any, value: Any, ctx: EvalContext, add:
     if scope in ("match", "deal"):
         table = dict(state.vars[scope].get(name, {}))
         key = 0
-        old = table.get(key, 0)
+        old = table.get(key)
+        if old is None:
+            old = 0
         table[key] = old + value if add else value
         vars_ = dict(state.vars)
         vars_[scope] = {**vars_[scope], name: table}
@@ -149,7 +151,9 @@ def _assign_node(state: GameState, node: Any, value: Any, ctx: EvalContext, add:
     keys = list(idx) if isinstance(idx, (list, tuple)) else [idx]
     table = dict(state.vars[scope].get(name, {}))
     for k in keys:
-        old = table.get(k, 0)
+        old = table.get(k)
+        if old is None:
+            old = 0
         table[k] = old + value if add else value
     vars_ = dict(state.vars)
     vars_[scope] = {**vars_[scope], name: table}

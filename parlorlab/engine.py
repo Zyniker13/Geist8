@@ -163,7 +163,7 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
         from .ladder import ladder_done, ladder_redeal
 
         if phase.get("mechanic") == "auction.ladder":
-            if ladder_redeal(state):
+            if ladder_redeal(state) or state.mech.get("ladder_void"):
                 return _start_deal_cycle(state, rng)
             if not ladder_done(state):
                 return state
@@ -328,6 +328,16 @@ def handler(mech: str) -> Any:
     return wrap
 
 
+def legal(mech: str) -> Any:
+    """Register the legal-move generator for a mechanic (optional override)."""
+
+    def wrap(fn: Any) -> Any:
+        _HANDLERS[mech] = fn
+        return fn
+
+    return wrap
+
+
 def applier(mech: str) -> Any:
     def wrap(fn: Any) -> Any:
         _APPLIERS[mech] = fn
@@ -354,3 +364,4 @@ from . import (  # noqa: E402,F401  (registers mechanics)
     starter,
     trick,
 )
+from . import meld as _meld  # noqa: E402,F401  (registers meld.declare)

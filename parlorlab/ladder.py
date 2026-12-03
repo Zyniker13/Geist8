@@ -35,7 +35,12 @@ def _strains(state: Any, params: dict[str, Any]) -> list[str]:
 
 
 def _ladder_ranks(state: Any, params: dict[str, Any]) -> list[tuple[int, str]]:
-    levels = params.get("ladder", {}).get("levels", [1, 7])
+    ladder = params.get("ladder", {})
+    levels = ladder.get("levels", [1, 7])
+    if levels and isinstance(levels[0], str):
+        # Discrete named contracts (skat-style: C, D, H, S, grand, null) —
+        # each listed level is one rung, ordered as given.
+        return [(i, str(name)) for i, name in enumerate(levels)]
     strains = _strains(state, params)
     lo, hi = int(levels[0]), int(levels[-1])
     return [(lvl, s) for lvl in range(lo, hi + 1) for s in strains]
@@ -199,6 +204,10 @@ def _all_pass(state: Any, params: dict[str, Any]) -> Any:
     state = replace(state, log=state.log + ({"event": "allPass", "action": action},))
     if action in ("redealSameDealer", "redealNextDealer"):
         state = replace(state, mech={**state.mech, "ladder_redeal": True, "ladder_done": True})
+    elif action == "void":
+        # "void": the deal is thrown in; continue as if no contract was
+        # made — the deal cycles without a declarer and scores nothing.
+        state = replace(state, mech={**state.mech, "ladder_done": True, "ladder_void": True})
     else:
         state = replace(state, mech={**state.mech, "ladder_done": True})
     return state
