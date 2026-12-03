@@ -116,7 +116,46 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_layout: GameState = layout_enter(state)
         return entered_layout
+    if mech == "draw.turn":
+        from .draw import draw_enter
+
+        entered_draw: GameState = draw_enter(state)
+        return entered_draw
     return state
+
+
+def _register_mechanics() -> None:
+    """Import every mechanic module once so its handlers register.
+
+    Mechanic modules register at import time; the enter path pulls war and
+    memory in, but a ruleset that lands straight on a later mechanic (golf
+    lands on draw.turn) would otherwise hit legal_moves() before its module
+    has ever been imported. A function-level import runs after this module
+    is fully initialized, so the circular import is harmless.
+    """
+    import importlib
+
+    for name in (
+        "auction",
+        "capture",
+        "climbing",
+        "countplay",
+        "discards",
+        "draw",
+        "fishing",
+        "kitty",
+        "layout",
+        "meld",
+        "melding",
+        "memory",
+        "oldmaid",
+        "passing",
+        "show",
+        "starter",
+        "trick",
+        "war",
+    ):
+        importlib.import_module(f".{name}", __package__)
 
 
 def _enter_first_action_phase(state: GameState) -> GameState:
@@ -147,6 +186,7 @@ def is_finished(state: GameState) -> bool:
 
 def legal_moves(state: GameState) -> list[dict[str, Any]]:
     """The moves any seat may make in the current phase (seat included)."""
+    _register_mechanics()
     if state.finished:
         return []
     phase = _current_phase(state)
@@ -161,6 +201,7 @@ def legal_moves(state: GameState) -> list[dict[str, Any]]:
 
 
 def apply(state: GameState, move: dict[str, Any], rng: random.Random | None = None) -> GameState:
+    _register_mechanics()
     """Apply a legal move, returning the new state. Pure: no mutation."""
     if state.finished:
         raise MoveError("game is finished")
@@ -292,6 +333,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not layout_done(state):
             return state  # play/pass moves advance the turn themselves
+    if phase.get("mechanic") == "draw.turn":
+        from .draw import draw_done
+
+        if not draw_done(state):
+            return state  # the deal runs until a knock
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)

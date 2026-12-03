@@ -24,9 +24,15 @@ def _run_one(state: GameState, e: Any, ctx: EvalContext) -> GameState:
     if "let" in e:
         value = _eval(e["be"], ctx)
         # let-bindings live in the lookup chain (bare names read the value);
-        # ctx.functions is for callable defs only.
-        outer = ctx.lookup
+        # ctx.functions is for callable defs only. A let has no body of its
+        # own, so the binding must stay visible to the SIBLING effects that
+        # follow — rebind on the shared ctx object (a later `for` binder
+        # chains on top of it, so scoping stays correct). A repeated let of
+        # the same name simply overwrites, which is the DSL's shadowing
+        # semantics. Golf previously scored every seat 0 because the for
+        # binder wrapped a snapshot lookup that no longer saw `s`.
         name = e["let"]
+        outer = ctx.lookup
         ctx.lookup = lambda n: value if n == name else outer(n)
         return state
     if "if" in e:
@@ -40,6 +46,9 @@ def _run_one(state: GameState, e: Any, ctx: EvalContext) -> GameState:
     if "for" in e and isinstance(e["for"], str) and " in " in e["for"]:
         binder, _, src = e["for"].partition(" in ")
         return _for_in(state, {"for": binder, "in": src, "do": e.get("do", [])}, ctx)
+    if "for" in e and isinstance(e["for"], str) and "in" in e:
+        # {for: p, in: s, do: [...]} — two keys instead of the joined form.
+        return _for_in(state, e, ctx)
     if "set" in e:
         return _assign(state, e["set"], _eval(e["to"], ctx), ctx, add=False)
     if "add" in e:

@@ -92,6 +92,8 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         ),
         "hand": lambda s: list(state.zones.cards_of("hand", int(s))),
         "handCount": lambda s: len(state.zones.cards_of("hand", int(s))),
+        # layout(seat): the seat's face-down layout zone (golf GLF-4.1).
+        "layout": lambda s: list(state.zones.cards_of("layout", int(s))),
         "zone": lambda zid, owner=None: list(
             state.zones.cards_of(zid, int(owner) if owner is not None else None)
         ),
