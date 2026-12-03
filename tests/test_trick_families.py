@@ -16,6 +16,7 @@ _CASES = [
     ("belote.standard", "seat"),
     ("manille.standard", "seat"),
     ("briscola.standard", "seat"),
+    ("oh-hell.standard", "seat"),
 ]
 
 
@@ -109,3 +110,35 @@ def test_five_seeded_runs_finish() -> None:
             doc = _doc(name)
             state, _moves = _play(doc, seed=seed)
             assert is_finished(state), f"{name} seed {seed} never finished"
+
+
+def test_oh_hell_hundred_games_finish() -> None:
+    # Oh Hell finishes deterministically under first-legal play (bids are
+    # all zero and every ducked trick is exact): M2's 100-game bar.
+    doc = _doc("oh-hell.standard")
+    moves_seen = []
+    for seed in range(1, 101):
+        state, moves = _play(doc, seed=seed, cap=4000)
+        assert is_finished(state), f"oh-hell seed {seed} never finished"
+        moves_seen.append(moves)
+    assert min(moves_seen) > 0 and max(moves_seen) <= 1000
+
+
+def test_spades_plays_legally_end_to_end() -> None:
+    # Spades scores rule-exactly but cannot reach its 100-point target
+    # under symmetric naive play (bag-accrual treadmill); see
+    # docs/SUPPORT.md. Assert legal play through deal cycles and scoring
+    # instead of a finish.
+    doc = _doc("spades.standard")
+    state = new_game(doc, seed=1)
+    moves = 0
+    while moves < 3000:
+        ms = legal_moves(state)
+        assert ms, f"stuck at move {moves}"
+        state = apply(state, ms[0])
+        moves += 1
+        if state.finished:
+            break
+    scores = sum(1 for e in state.log if e.get("event") == "score")
+    assert moves == 3000, "spades stalled before 25 deals"
+    assert scores >= 20, f"only {scores} scoring cycles in 3000 moves"
