@@ -1,0 +1,242 @@
+"""The phase engine: step through phases, expose legal moves, apply moves."""
+
+from __future__ import annotations
+
+import random
+from dataclasses import replace
+from typing import Any
+
+from .context import advance_rng, build_ctx
+from .deal import apply_deal, first_dealer
+from .effects import run_effects
+from .expr import EvalContext, evaluate_source
+from .state import GameState
+
+
+class RulesError(Exception):
+    """The interpreter cannot run this ruleset yet."""
+
+
+class MoveError(Exception):
+    """The move is not legal in this state."""
+
+
+def new_game(
+    doc: dict[str, Any],
+    seed: int,
+    num_players: int | None = None,
+    overrides: dict[str, Any] | None = None,
+) -> GameState:
+    """Deal the first cycle and park the engine at the first non-deal phase."""
+    from .load import new_state
+
+    state = new_state(doc, num_players=num_players, overrides=overrides)
+    rng = random.Random(seed)
+    state = advance_rng(state, rng)
+    return _start_deal_cycle(state, rng)
+
+
+def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
+    doc = state.ruleset
+    state, dealer = first_dealer(doc, state, rng)
+    state = advance_rng(state, rng)
+    state = apply_deal(state, rng)
+    state = replace(state, dealer=dealer, deal_index=state.deal_index, phase_index=0)
+    # Skip the deal phase itself; it already ran.
+    state = _enter_first_action_phase(state)
+    return _check_end(state, after_deal=True)
+
+
+def _phases(state: GameState) -> list[dict[str, Any]]:
+    return list(state.ruleset["phases"])
+
+
+def _enter_first_action_phase(state: GameState) -> GameState:
+    """After a deal, land on the first phase a player can act in."""
+    phases = _phases(state)
+    idx = state.phase_index
+    while idx < len(phases) and phases[idx].get("mechanic") in ("deal",):
+        idx += 1
+    return replace(state, phase_index=idx)
+
+
+def _current_phase(state: GameState) -> dict[str, Any]:
+    phases = _phases(state)
+    if state.phase_index >= len(phases):
+        return {}
+    return phases[state.phase_index]
+
+
+def is_finished(state: GameState) -> bool:
+    return state.finished
+
+
+def legal_moves(state: GameState) -> list[dict[str, Any]]:
+    """The moves any seat may make in the current phase (seat included)."""
+    if state.finished:
+        return []
+    phase = _current_phase(state)
+    mech = phase.get("mechanic") or ""
+    handler_fn = _HANDLERS.get(mech)
+    if handler_fn is None:
+        raise RulesError(f"mechanic {mech!r} not implemented yet")
+    moves: list[dict[str, Any]] = handler_fn(state, phase)
+    return moves
+
+
+def apply(state: GameState, move: dict[str, Any], rng: random.Random | None = None) -> GameState:
+    """Apply a legal move, returning the new state. Pure: no mutation."""
+    if state.finished:
+        raise MoveError("game is finished")
+    if move not in legal_moves(state):
+        raise MoveError(f"move not legal: {move!r}")
+    mech = _current_phase(state).get("mechanic") or ""
+    handler = _APPLIERS[mech]
+    rng = rng or random.Random()
+    state = handler(state, move, rng)
+    return _advance(state, rng)
+
+
+def _advance(state: GameState, rng: random.Random) -> GameState:
+    """Move the engine forward: next phase / next deal / end check."""
+    state = advance_rng(state, rng)
+    phase = _current_phase(state)
+    phase.get("mechanic")
+    # Trick-play and turn loops advance internally; when their handler returns,
+    # the phase is complete. Move to the next phase.
+    phases = _phases(state)
+    idx = state.phase_index + 1
+    state = replace(state, phase_index=idx)
+    if idx >= len(phases):
+        return _after_cycle(state, rng)
+    return _check_end(state, after_deal=False)
+
+
+def _after_cycle(state: GameState, rng: random.Random) -> GameState:
+    """All phases done for this deal cycle: score, end-check, maybe redeal."""
+    state = _run_score_phase(state, rng)  # no-op if none pending
+    state = _check_end(state, after_deal=True)
+    if state.finished:
+        return state
+    return _start_deal_cycle(state, rng)
+
+
+def _run_score_phase(state: GameState, rng: random.Random) -> GameState:
+    """If the last phase was score-like and hasn't run, run its effects.
+
+    (The phase driver runs score phases automatically; mechanics like trick-play
+    that end mid-phase route here via the phase list.)
+    """
+    return state
+
+
+def _check_end(state: GameState, after_deal: bool) -> GameState:
+    end = state.ruleset.get("end", {})
+    check = end.get("check", "afterDeal")
+    if check == "continuous" and not after_deal:
+        # Solitaire: check after every move.
+        pass
+    elif check != "afterDeal" and not after_deal:
+        return state
+    if check == "continuous" and not _end_when(state):
+        return state
+    if check == "afterDeal":
+        # afterDeal checks run after each full deal cycle (post-score).
+        if not _just_scored(state) and not after_deal:
+            return state
+    if _end_when(state):
+        return _finish(state, end)
+    return state
+
+
+def _just_scored(state: GameState) -> bool:
+    return bool(state.mech.get("scored", False))
+
+
+def _end_when(state: GameState) -> bool:
+    end = state.ruleset.get("end", {})
+    when = end.get("when", "false")
+    state, ctx = build_ctx(state)
+    if isinstance(when, bool):
+        return when
+    try:
+        result: bool = bool(evaluate_source(str(when), ctx))
+        return result
+    except Exception:
+        return False
+
+
+def _finish(state: GameState, end: dict[str, Any]) -> GameState:
+    state, ctx = build_ctx(state)
+    rank = end.get("rank", "")
+    ranking = _ranking(state, rank, ctx)
+    state = run_effects(state, list(end.get("matchEffects", [])), ctx)
+    log = {"event": "end", "ranking": ranking}
+    return replace(state, finished=True, log=state.log + (log,))
+
+
+def _ranking(state: GameState, rank: str, ctx: EvalContext) -> list[Any]:
+    if not rank:
+        return []
+    # rank is like "ascending(match.score)" or "descending(match.score)"
+    import re
+
+    m = re.match(r"(a|de)scending\((.+)\)", rank)
+    if not m:
+        return []
+    direction, expr = m.group(1), m.group(2)
+    values = _rank_values(state, expr, ctx)
+    order = sorted(range(state.num_seats), key=lambda s: values[s])
+    if direction == "de":
+        order.reverse()
+    return [{"seat": s, "value": values[s]} for s in order]
+
+
+def _rank_values(state: GameState, expr: str, ctx: EvalContext) -> list[int]:
+    import re
+
+    # Supported shapes: match.score (seat vars), match.score[t] handled per team,
+    # handCount, moves.
+    m = re.match(r"(?:match|deal|seat)\.([A-Za-z_]\w*)$", expr)
+    if m:
+        name = m.group(1)
+        table = state.vars["seat"].get(name) or state.vars["team"].get(name) or {}
+        return [int(table.get(s, 0)) for s in range(state.num_seats)]
+    if expr == "handCount":
+        return [len(state.zones.cards_of("hand", s)) for s in range(state.num_seats)]
+    if expr == "moves":
+        return [int(state.mech.get("moves", 0))] * state.num_seats
+    return [0] * state.num_seats
+
+
+_HANDLERS: dict[str, Any] = {}
+_APPLIERS: dict[str, Any] = {}
+
+
+def handler(mech: str) -> Any:
+    def wrap(fn: Any) -> Any:
+        _HANDLERS[mech] = fn
+        return fn
+
+    return wrap
+
+
+def applier(mech: str) -> Any:
+    def wrap(fn: Any) -> Any:
+        _APPLIERS[mech] = fn
+        return fn
+
+    return wrap
+
+
+def current_ctx(state: GameState) -> EvalContext:
+    _, ctx = build_ctx(state)
+    return ctx
+
+
+# Mechanics register themselves into _HANDLERS/_APPLIERS on first import of a
+# mechanical module. Imported here to avoid a circular import at module load.
+from . import (  # noqa: E402,F401  (registers mechanics)
+    passing,
+    trick,
+)

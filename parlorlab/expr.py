@@ -411,7 +411,45 @@ def _member(base: Any, name: str, ctx: EvalContext) -> Any:
         if name in base:
             return base[name]
         raise ExprError(f"unknown member {name!r}")
+    if isinstance(base, _VarView):
+        return base.read(name)
+    if hasattr(base, "read"):
+        return base.read(name)
     raise ExprError(f"cannot read member {name!r} of {type(base).__name__}")
+
+
+class _VarView:
+    """Reads match.x / deal.x / seat.x / team.x against the state's var tables."""
+
+    def __init__(self, state: Any, prefix: str) -> None:
+        self._state = state
+        self._prefix = prefix
+
+    def read(self, name: str) -> Any:
+        state = self._state
+        if self._prefix in ("match", "deal"):
+            scope = "match" if self._prefix == "match" else "deal"
+            table = state.vars[scope].get(name, {})
+            return table.get(0)
+        if self._prefix == "trick":
+            if name == "number":
+                return state.trick_number
+            raise ExprError(f"unknown trick member {name!r}")
+        if self._prefix == "options":
+            return state.options.get(name)
+        scope = "seat" if self._prefix == "seat" else "team"
+        return state.vars[scope].get(name, {})
+
+    def __getitem__(self, key: Any) -> Any:
+        """seat.dealPoints[s] / team.score[t] style indexed reads."""
+        state = self._state
+        if self._prefix in ("match", "deal"):
+            scope = "match" if self._prefix == "match" else "deal"
+            table = state.vars[scope].get(str(key), {})
+            return table.get(0)
+        scope = "seat" if self._prefix == "seat" else "team"
+        table = state.vars[scope].get(str(key), {})
+        return table.get(int(key))
 
 
 def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:

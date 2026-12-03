@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
-from .expr import EvalContext
+from .expr import EvalContext, _VarView
 from .state import Card, GameState, Seat, Team
 
 
@@ -48,8 +47,12 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         if name in lookup_names:
             return lookup_names[name]
         if name == "options":
-            return dict(state.options)
-        if name in ("match", "deal", "seat", "team"):
+            return _VarView(state, "options")
+        if name == "match":
+            return _VarView(state, "match")
+        if name == "deal":
+            return _DealView(state)
+        if name in ("seat", "team"):
             return _VarView(state, name)
         if name == "trick":
             return _TrickView(state)
@@ -158,60 +161,26 @@ def _last_dealt(state: GameState) -> Card | None:
     return state.mech.get("lastDealt")
 
 
-class _VarView:
-    """Resolves match.x / deal.x / seat.x / team.x reads (and [key] indexing)."""
+class _DealView:
+    """deal.x reads: deal-scoped vars plus the built-in deal.index."""
 
-    def __init__(self, state: GameState, prefix: str) -> None:
+    def __init__(self, state: Any) -> None:
         self._state = state
-        self._prefix = prefix
+
+    def read(self, name: str) -> Any:
+        if name == "index":
+            return self._state.deal_index
+        table = self._state.vars["deal"].get(name, {})
+        return table.get(0)
+
+    @property
+    def index(self) -> int:
+        value: int = int(self._state.deal_index)
+        return value
 
     def __getitem__(self, key: Any) -> Any:
-        state = self._state
-        if self._prefix in ("match", "deal"):
-            scope = "match" if self._prefix == "match" else "deal"
-            table = state.vars[scope].get(str(key), {})
-            return table.get(0)
-        scope = "seat" if self._prefix == "seat" else "team"
-        table = state.vars[scope].get(str(key), {})
-        return _Indexable(table)
-
-    def __getattr__(self, name: str) -> Any:
-        state = self._state
-        if self._prefix in ("match", "deal"):
-            scope = "match" if self._prefix == "match" else "deal"
-            table = state.vars[scope].get(name, {})
-            return _Single(table.get(0))
-        scope = "seat" if self._prefix == "seat" else "team"
-        table = state.vars[scope].get(name, {})
-        return _Indexable(table)
-
-    def __call__(self, key: Any) -> Any:
-        return self[key]
-
-
-class _Indexable:
-    def __init__(self, table: Mapping[Any, Any]) -> None:
-        self._table = table
-
-    def __getitem__(self, key: Any) -> Any:
-        return self._table.get(int(key))
-
-    def __call__(self, key: Any) -> Any:
-        return self._table.get(int(key))
-
-
-class _Single:
-    def __init__(self, value: Any) -> None:
-        self._value = value
-
-    def __call__(self) -> Any:
-        return self._value
-
-    def __bool__(self) -> bool:
-        return bool(self._value is not None and self._value is not False)
-
-    def __eq__(self, other: Any) -> bool:
-        return bool(self._value == other)
+        table = self._state.vars["deal"].get(str(key), {})
+        return table.get(0)
 
 
 class _TrickView:

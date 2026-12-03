@@ -1,0 +1,286 @@
+"""Trick-play mechanic: one of the interpreter's core phases."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from .context import build_ctx
+from .effects import run_effects
+from .engine import MoveError, applier, handler
+from .expr import evaluate, evaluate_source
+from .state import Card, GameState, Seat
+
+
+def _suit_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any) -> str:
+    """Effective suit, honoring a suitOf def (euchre's left bower)."""
+    card_suit = card[-1]
+    suit_of = params.get("suitOf")
+    if suit_of:
+        state2, ctx2 = build_ctx(state)
+        ctx2.functions.get(str(suit_of).split("(")[0])
+        # The def takes a card; evaluate via a tiny wrapper context.
+        from .expr import EvalContext
+
+        inner = EvalContext(lookup=ctx2.lookup, functions={**ctx2.functions, "c": lambda: card})
+        return str(evaluate(_def_body(state, suit_of), inner))
+    return card_suit
+
+
+def _def_body(state: GameState, ref: str) -> Any:
+    """Parse a def reference like 'suitOf' into a call node body we can eval."""
+    from .expr import parse
+
+    name = str(ref).split("(")[0].strip()
+    defs = state.ruleset.get("defs", {})
+    for key, body in defs.items():
+        if key.split("(")[0].strip() == name:
+            return parse(body)
+    raise MoveError(f"unknown def {name!r}")
+
+
+def _strength_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any) -> int:
+    strength = params.get("strength")
+    if not strength:
+        # natural order strength
+        from .context import rank_index
+
+        rank = card[:2] if card.startswith("10") else card[0]
+        return rank_index("natural", rank)
+    body = _def_body(state, str(strength))
+    from .expr import EvalContext
+
+    state2, ctx2 = build_ctx(state)
+    inner = EvalContext(lookup=ctx2.lookup, functions={**ctx2.functions, "c": lambda: card})
+    return int(evaluate(body, inner))
+
+
+def _first_leader(state: GameState, params: dict[str, Any]) -> int:
+    expr = params.get("firstLeader")
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    return int(evaluate_source(str(expr), ctx))
+    expr = params.get("firstLeader")
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    return int(evaluate_source(str(expr), ctx))
+
+
+def _active_seats(state: GameState, params: dict[str, Any]) -> list[Seat]:
+    expr = params.get("activeSeats", "seats()")
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    value = evaluate_source(str(expr), ctx)
+    return [int(s) for s in value]
+
+
+def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
+    params = phase.get("params", {})
+    trick = state.trick
+    leader_seat = state.mech.get("leader")
+    if leader_seat is None:
+        leader_seat = _first_leader(state, params)
+    turn_seat = _next_to_play(state, params)
+    if turn_seat is None:
+        return []
+    hand = state.zones.cards_of("hand", turn_seat)
+    allowed = _legal_cards(state, params, hand, turn_seat, trick)
+    return [{"seat": turn_seat, "play": c} for c in allowed]
+
+
+def _next_to_play(state: GameState, params: dict[str, Any]) -> Seat | None:
+    active = _active_seats(state, params)
+    played = {s for s, _ in state.trick}
+    for seat in active:
+        if seat not in played and len(state.zones.cards_of("hand", seat)) > 0:
+            return seat
+    return None
+
+
+def _legal_cards(
+    state: GameState,
+    params: dict[str, Any],
+    hand: tuple[Card, ...],
+    seat: Seat,
+    trick: tuple[tuple[Seat, Card], ...],
+) -> list[Card]:
+    follow = params.get("follow", {})
+    if trick:
+        led = trick[0][1][-1]
+        suit_of = params.get("suitOf")
+        if suit_of:
+            ctx = None
+            led_cards = [c for _s, c in trick]
+            led = _suit_of(state, led_cards[0], params, ctx)
+        matching = [c for c in hand if _suit_of(state, c, params, None) == led]
+        if follow.get("mustFollow") and matching:
+            return list(matching)
+    lead = not trick
+    allowed = list(hand)
+    for spec_key in ("leadAllowed", "playAllowed"):
+        spec = params.get(spec_key)
+        if spec:
+            expr = spec.get("expr")
+            if expr:
+                allowed = [c for c in allowed if _play_expr(state, params, expr, c, seat, trick)]
+    if lead and not allowed:
+        allowed = list(hand)  # "otherwise": any — nothing legal by expr, allow all
+    return allowed
+
+
+def _play_expr(
+    state: GameState,
+    params: dict[str, Any],
+    expr: str,
+    card: Card,
+    seat: Seat,
+    trick: tuple[tuple[Seat, Card], ...],
+) -> bool:
+    from .expr import EvalContext
+
+    state, ctx = build_ctx(state)
+    inner_lookup = dict(card=card, seat=seat)
+    base = ctx.lookup
+
+    def lookup(name: str) -> Any:
+        if name in inner_lookup:
+            return inner_lookup[name]
+        return base(name)
+
+    ctx2 = EvalContext(lookup=lookup, functions=ctx.functions)
+    # defs used by the expr (penalty(c)) are in ctx.functions already if resolved;
+    # ensure rule defs are loaded
+    _load_defs(state, ctx2)
+    try:
+        result: bool = bool(evaluate_source(str(expr), ctx2))
+        return result
+    except Exception:
+        return True
+
+
+def _load_defs(state: GameState, ctx: Any) -> None:
+    import re
+
+    from .expr import parse
+
+    defs = state.ruleset.get("defs", {})
+    for key, body in defs.items():
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*\(", key)
+        if not m:
+            continue
+        name = m.group(1)
+        params = re.findall(r"(\w+):\s*\w+", key)
+        if name in ctx.functions:
+            continue
+
+        def make(params: Any = params, body: Any = body, ctx: Any = ctx, state: Any = state) -> Any:
+            def fn(*args: Any) -> Any:
+                bind = dict(zip(params, args, strict=False))
+                state2, ctx2 = build_ctx(state)
+                from .expr import EvalContext
+
+                base = ctx2.lookup
+
+                def lookup(n: str) -> Any:
+                    if n in bind:
+                        return bind[n]
+                    return base(n)
+
+                inner = EvalContext(lookup=lookup, functions=ctx2.functions)
+                return evaluate(parse(body), inner)
+
+            return fn
+
+        ctx.functions[name] = make()
+
+
+def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    phase = _current_phase_of(state)
+    params = phase.get("params", {})
+    seat = int(move["seat"])
+    card = str(move["play"])
+    zones: Any = state.zones
+    zones = zones.put("trick", None, zones.get("trick").add(card, True))
+    hand = zones.get("hand", seat)
+    zones = zones.put("hand", seat, hand.remove_all((card,)))
+    state = replace(state, zones=zones, trick=state.trick + ((seat, card),))
+    on_card = params.get("onCardPlayed", [])
+    if on_card:
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        from .expr import EvalContext
+
+        base = ctx.lookup
+        ctx2 = EvalContext(lookup=lambda n: card if n == "c" else base(n), functions=ctx.functions)
+        state = run_effects(state, on_card, ctx2)
+    state = replace(state, log=state.log + ({"event": "play", "seat": seat, "card": card},))
+    if _next_to_play(state, params) is None:
+        state = _finish_trick(state, params)
+    return state
+
+
+def _current_phase_of(state: GameState) -> dict[str, Any]:
+    from .engine import _current_phase
+
+    return _current_phase(state)
+
+
+def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
+    winner = _trick_winner(state, params)
+    on_end = params.get("onTrickEnd", [])
+    state = replace(state, mech={**state.mech, "trick_winner": winner, "leader": winner})
+    if on_end:
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        from .expr import EvalContext
+
+        base = ctx.lookup
+        ctx2 = EvalContext(lookup=base, functions=ctx.functions)
+        state = run_effects(state, on_end, ctx2)
+    num = state.trick_number + 1
+    state = replace(state, trick=(), trick_number=num)
+    state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
+    # deal cycle over when all hands are empty (untilHandsEmpty)
+    if params.get("tricks") == "untilHandsEmpty":
+        if all(len(state.zones.cards_of("hand", s)) == 0 for s in range(state.num_seats)):
+            state = replace(state, phase_index=len(state.ruleset["phases"]))  # leave phase
+    return state
+
+
+def _trick_winner(state: GameState, params: dict[str, Any]) -> Seat:
+    params.get("winner", "highestOfLedSuit")
+    trump_expr = params.get("trump", "none")
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    trump: str | None
+    if trump_expr == "none":
+        trump = None
+    else:
+        value = evaluate_source(str(trump_expr), ctx)
+        trump = str(value) if value else None
+    led = _suit_of(state, state.trick[0][1], params, None)
+    best_seat, best_card = state.trick[0]
+    for seat, card in state.trick[1:]:
+        eff = _suit_of(state, card, params, None)
+        if (
+            trump
+            and eff == trump
+            and (led != trump or _suit_of(state, best_card, params, None) == trump)
+        ):
+            if _suit_of(state, best_card, params, None) != trump:
+                best_seat, best_card = seat, card
+                continue
+            if _strength_of(state, card, params, None) > _strength_of(
+                state, best_card, params, None
+            ):
+                best_seat, best_card = seat, card
+        elif eff == led and _suit_of(state, best_card, params, None) != trump:
+            if _strength_of(state, card, params, None) > _strength_of(
+                state, best_card, params, None
+            ):
+                best_seat, best_card = seat, card
+    return best_seat
+
+
+handler("trick-play")(legal_trick_moves)
+applier("trick-play")(apply_trick_move)
