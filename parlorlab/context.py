@@ -95,6 +95,9 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "zone": lambda zid, owner=None: list(
             state.zones.cards_of(zid, int(owner) if owner is not None else None)
         ),
+        "pile": lambda s: list(state.zones.cards_of("pile", int(s))),
+        "table": lambda: list(state.zones.cards_of("table", None)),
+        "stock": lambda: list(state.zones.cards_of("stock", None)),
         "zoneCount": lambda zid, owner=None: len(
             state.zones.cards_of(zid, int(owner) if owner is not None else None)
         ),
@@ -117,10 +120,15 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "sum": lambda *vals: sum(
             sum(int(x) for x in v) if isinstance(v, (list, tuple)) else int(v) for v in vals
         ),
-        "max": lambda *vals: max(vals),
+        "max": lambda *vals: max(
+            max((int(x) for x in v), default=0) if isinstance(v, (list, tuple)) else int(v)
+            for v in vals
+        ),
         "contains": lambda lst, v: v in lst,
         "bridge": _BridgeHelpers(state),
         "cribbage": _CribbageHelpers(state),
+        "scopa": _ScopaHelpers(state),
+        "cassino": _CassinoHelpers(state),
         "count": lambda lst: len(lst),
     }
     return state, EvalContext(lookup=lookup, functions=functions)
@@ -305,6 +313,45 @@ class _CribbageHelpers:
             is_crib = args[2] if len(args) > 2 else False
             return hand_score(list(args[0]), starter, bool(is_crib))
         raise ValueError(f"unknown cribbage helper {name!r}")
+
+
+class _ScopaHelpers:
+    """Namespaced scopa helpers (scopa.prime: denari-prime of a pile)."""
+
+    def __init__(self, state: Any) -> None:
+        self._state = state
+
+    def call_method(self, name: str, args: list[Any]) -> Any:
+        if name != "prime":
+            raise ValueError(f"unknown scopa helper {name!r}")
+        cards = list(args[0] or ())
+        from .trick import _def_fn
+
+        fn = _def_fn(self._state, "primeValue")
+        total = sum(int(fn(c)) for c in cards)
+        return 1 if total > 55 else 0  # prime = strictly more than half of 108
+
+
+class _CassinoHelpers:
+    """Namespaced cassino helpers (big/little casino pairs in a pile)."""
+
+    def __init__(self, state: Any) -> None:
+        self._state = state
+
+    def call_method(self, name: str, args: list[Any]) -> Any:
+        if name not in ("bigCasino", "littleCasino"):
+            raise ValueError(f"unknown cassino helper {name!r}")
+        pile = [str(x) for x in args[0] or ()]
+        if name == "bigCasino":
+            # K and Q of the SAME suit (CAS-4.1).
+            return any(c[:1] == "K" and ("Q" + c[1:]) in pile for c in pile)
+        # littleCasino: K and Q of DIFFERENT suits (CAS-4.2).
+        for c in pile:
+            if c[:1] == "K":
+                other = any(q[:1] == "Q" and q[1:] != c[1:] for q in pile)
+                if other:
+                    return True
+        return False
 
 
 class _BridgeHelpers:

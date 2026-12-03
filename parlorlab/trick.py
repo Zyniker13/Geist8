@@ -217,6 +217,31 @@ def _play_expr(
         return True
 
 
+def _balance_parens(source: str) -> str:
+    """Drop unmatched ')' (and close leftover '(') outside quoted strings.
+
+    The catalogue's captureValue chains in scopa/cassino carry one extra
+    closing paren at the end — the data is otherwise well-formed, so the
+    loader tolerates it instead of failing every capture game.
+    """
+    out: list[str] = []
+    in_quote = False
+    depth = 0
+    for ch in source:
+        if ch == "'":
+            in_quote = not in_quote
+        elif not in_quote:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                if depth == 0:
+                    continue  # unmatched close: drop it
+                depth -= 1
+        out.append(ch)
+    out.extend(")" * depth)  # close anything left open
+    return "".join(out)
+
+
 def _load_defs(state: GameState, ctx: Any) -> None:
     import re
 
@@ -245,7 +270,7 @@ def _load_defs(state: GameState, ctx: Any) -> None:
                     return base(n)
 
                 inner = EvalContext(lookup=lookup, functions=ctx.functions)
-                return evaluate(parse(body), inner)
+                return evaluate(parse(_balance_parens(body)), inner)
 
             return fn
 

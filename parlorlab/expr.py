@@ -499,9 +499,10 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
         args_vals = [evaluate(a, ctx) for a in args]
         return base.call_method(name, args_vals)
     if isinstance(base, (list, tuple)):
-        if len(args) == 2 and args[0][0] == "name":
+        if len(args) >= 2 and args[0][0] == "name":
             binder, body = args[0][1], args[1]
-            return _fold(base, name, binder, body, ctx)
+            filt = args[2] if len(args) == 3 else None
+            return _fold(base, name, binder, body, ctx, filt)
         if len(args) == 1:
             if isinstance(args[0], tuple):
                 fn = evaluate(args[0], ctx)
@@ -517,9 +518,19 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
                 return sum(_as_int(fn(item)) for item in base)
             if name == "count":
                 return sum(1 for item in base if _truthy(fn(item)))
+            if name == "contains":
+                return fn in base
+            if name == "max":
+                vals = [_as_int(fn(item)) for item in base]
+                return max(vals) if vals else 0
+            if name == "min":
+                vals = [_as_int(fn(item)) for item in base]
+                return min(vals) if vals else 0
         if not args:
             if name == "count":
                 return len(base)
+            if name == "contains":
+                return False
             if name == "sum":
                 return sum(_as_int(item) for item in base)
     # List-like views (trick) also support folds over their cards.
@@ -529,14 +540,17 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
     if items is not None:
         if len(args) == 2 and args[0][0] == "name":
             binder, body = args[0][1], args[1]
-            return _fold(items, name, binder, body, ctx)
+            filt_i = args[2] if len(args) == 3 else None
+            return _fold(items, name, binder, body, ctx, filt_i)
         if not args and name == "sum":
             return sum(_as_int(item) for item in items)
         raise ExprError(f"unknown view method {name!r} with {len(args)} args")
     raise ExprError(f"cannot call method {name!r} on {type(base).__name__}")
 
 
-def _fold(base: Any, name: str, binder: str, body: Node, ctx: EvalContext) -> Any:
+def _fold(
+    base: Any, name: str, binder: str, body: Node, ctx: EvalContext, filt: Node | None = None
+) -> Any:
     def bound(v: Any) -> EvalContext:
         item = v[1] if isinstance(v, tuple) and len(v) == 2 and isinstance(v[1], str) else v
         return EvalContext(
@@ -544,14 +558,24 @@ def _fold(base: Any, name: str, binder: str, body: Node, ctx: EvalContext) -> An
             functions=ctx.functions,
         )
 
+    def keep(item: Any) -> bool:
+        return filt is None or _truthy(evaluate(filt, bound(item)))
+
+    items = [item for item in base if keep(item)]
     if name == "map":
-        return [evaluate(body, bound(item)) for item in base]
+        return [evaluate(body, bound(item)) for item in items]
     if name == "filter":
-        return [item for item in base if _truthy(evaluate(body, bound(item)))]
+        return [item for item in items if _truthy(evaluate(body, bound(item)))]
     if name == "exists":
-        return any(_truthy(evaluate(body, bound(item))) for item in base)
+        return any(_truthy(evaluate(body, bound(item))) for item in items)
     if name == "count":
-        return sum(1 for item in base if _truthy(evaluate(body, bound(item))))
+        return sum(1 for item in items if _truthy(evaluate(body, bound(item))))
     if name == "sum":
-        return sum(_as_int(evaluate(body, bound(item))) for item in base)
+        return sum(_as_int(evaluate(body, bound(item))) for item in items)
+    if name == "max":
+        vals = [_as_int(evaluate(body, bound(item))) for item in items]
+        return max(vals) if vals else 0
+    if name == "min":
+        vals = [_as_int(evaluate(body, bound(item))) for item in items]
+        return min(vals) if vals else 0
     raise ExprError(f"unknown list method {name!r}")

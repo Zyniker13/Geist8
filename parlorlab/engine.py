@@ -91,6 +91,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_fish: GameState = fish_enter(state)
         return entered_fish
+    if mech == "fishing.capture":
+        from .capture import on_phase_enter as cap_enter
+
+        entered_cap: GameState = cap_enter(state)
+        return entered_cap
     return state
 
 
@@ -236,6 +241,13 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not fishing_done(state):
             return state  # the fishing loop continues
+    if phase.get("mechanic") == "fishing.capture":
+        from .capture import capture_done, finish_deal
+
+        if capture_done(state):
+            state = finish_deal(state)  # leftover collection, then fall through
+        else:
+            return state  # the capture loop continues
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -416,6 +428,7 @@ def current_ctx(state: GameState) -> EvalContext:
 # mechanical module. Imported here to avoid a circular import at module load.
 from . import (  # noqa: E402,F401  (registers mechanics)
     auction,
+    capture,
     climbing,
     countplay,
     discards,
