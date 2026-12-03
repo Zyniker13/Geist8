@@ -104,7 +104,10 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         ],
         "playedBy": lambda s: [c for seat, c in state.trick if seat == int(s)],
         "tricksWon": lambda t: _tricks_won(state, int(t)),
-        "winner": lambda: state.mech.get("winner"),
+        "winner": lambda: state.mech.get(
+            "winner",
+            state.mech.get("last_trick_winner"),
+        ),
         "foundations": lambda: _foundations_cards(state),
         "lastDealt": lambda: _last_dealt(state),
         "nextActive": lambda s: int(s),

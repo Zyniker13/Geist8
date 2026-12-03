@@ -76,6 +76,21 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_meld: GameState = melding_enter(state)
         return entered_meld
+    if mech == "climbing.round":
+        from .climbing import on_phase_enter as climb_enter
+
+        entered_climb: GameState = climb_enter(state)
+        return entered_climb
+    if mech == "passing.turn":
+        from .oldmaid import on_phase_enter as om_enter
+
+        entered_om: GameState = om_enter(state)
+        return entered_om
+    if mech == "fishing.turn":
+        from .fishing import on_phase_enter as fish_enter
+
+        entered_fish: GameState = fish_enter(state)
+        return entered_fish
     return state
 
 
@@ -133,6 +148,10 @@ def apply(state: GameState, move: dict[str, Any], rng: random.Random | None = No
         return _after_cycle(state, rng)
     handler = _APPLIERS[mech]
     state = handler(state, move, rng)
+    if mech == "climbing.round":
+        from .climbing import advance as climb_advance
+
+        state = climb_advance(state, rng)
     return _advance(state, rng)
 
 
@@ -202,6 +221,21 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not meld_done(state):
             return state  # the meld loop continues
+    if phase.get("mechanic") == "climbing.round":
+        from .climbing import climb_done
+
+        if not climb_done(state):
+            return state  # the climbing loop continues
+    if phase.get("mechanic") == "passing.turn":
+        from .oldmaid import oldmaid_done
+
+        if not oldmaid_done(state):
+            return state  # the old-maid loop continues
+    if phase.get("mechanic") == "fishing.turn":
+        from .fishing import fishing_done
+
+        if not fishing_done(state):
+            return state  # the fishing loop continues
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -256,6 +290,13 @@ def _check_end(state: GameState, after_deal: bool) -> GameState:
         return state
     if check == "continuous" and not _end_when(state):
         return state
+    if check == "continuous" and not after_deal:
+        # The end condition holds mid-cycle, but the deal's score phase
+        # (if any, and not yet run for this deal) must still execute so
+        # the final score is recorded before the game is finished.
+        pending = any(p.get("mechanic") == "score" for p in _phases(state)[state.phase_index :])
+        if pending and state.mech.get("scored_deal") != state.deal_index:
+            return state
     if check == "afterDeal":
         # afterDeal checks run after each full deal cycle (post-score).
         if not _just_scored(state) and not after_deal:
@@ -375,11 +416,14 @@ def current_ctx(state: GameState) -> EvalContext:
 # mechanical module. Imported here to avoid a circular import at module load.
 from . import (  # noqa: E402,F401  (registers mechanics)
     auction,
+    climbing,
     countplay,
     discards,
+    fishing,
     kitty,
     ladder,
     melding,
+    oldmaid,
     passing,
     show,
     starter,
