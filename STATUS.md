@@ -1,9 +1,9 @@
 # Status
 
-- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens done; beggar documented (SUPPORT.md + decision 0004); next draw.turn (golf), beating.turn (durak), solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice). M1, families 1–3 done.
-- **Last done:** war.round + memory.turn e2e (91 tests): war reveals rotate like trick-play, per-seat war payments (3 down + 1 up, WR-2.3), cannotPay forfeit, rank order A-high, ties keep the pile, unresolved tie with empty hands resolves to end the deal (WR-4.1); concentration flips the first unflipped card, match takes the pair and goes again; war swept 40 seeds and concentration 100, all finishing with 52-card conservation + exact replay.
+- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf done; beggar documented (SUPPORT.md + decision 0004); next beating.turn (durak), then the solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice). M1, families 1–3 done.
+- **Last done:** golf (draw.turn) e2e (95 tests): draw stock or top discard, swap keeps the layout full (drawn card enters, named card goes to the discard, 52-card conservation), knock ends the deal, score phase adds pip values, after 9 deals lowest total wins; 100-seed finish with a knock-after-12 policy (pure first-legal livelocks: a discard swap is always legal and first-legal never knocks); exact replay.
 - **Trick family (done):** hearts(+house), euchre, whist, pitch, belote, manille, briscola, oh-hell, pinochle (std + double-deck), bridge, skat finish; spades documented in `docs/SUPPORT.md` (plays legally, never finishes under symmetric naive play — decision 0002).
-- **Next step:** family 4 continues with golf (draw.turn) and durak (beating.turn), then the solitaire turns; each: read the ruleset, implement, seed-sweep + replay test, check.sh, push.
+- **Next step:** durak (beating.turn), then the solitaire turns; each: read the ruleset, implement, seed-sweep + replay test, check.sh, push.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,8 @@
 - Nothing yet.
 
 ## Log
+- 250be71 golf (draw.turn) plays end to end: swap keeps the layout full, knock
+  ends the deal, 9-deal match scores and ranks; 95 tests green.
 
 - 2026-12-03: sevens e2e via layout.turn (92 tests; 20-seed finish, conservation, replay); CI green on war/memory commit.
 - 2026-12-03: beggar documented unfinishable in docs/SUPPORT.md + decision 0004 (5-card deal + 32 stock, only draws on match: 0/10 at 4p); proposed end.stall schema clause.
