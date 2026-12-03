@@ -1,7 +1,7 @@
 # Status
 
-- **Current milestone:** M2 family 3 (fishing/capture: scopa, cassino) done — next family 4 (patience/rest: klondike, freecell, spider, golf, sevens, russian-bank, spite-and-malice, war, beggar-my-neighbor, concentration, durak) — M1, family 1, family 2 done.
-- **Last done:** scopa/cassino end to end (`bfe7040`, 87 tests, CI pending): new fishing.capture mechanic (play one card, capture equal value or set-sum, sweep, refill, leftover to last capturer); loader tolerates the catalogue's extra trailing paren in captureValue chains (trick._balance_parens); expr max/min folds with filter, contains, scopa.prime + cassino big/little-casino helpers, pile/table/stock lookups; empty-handed seats skipped so odd refills can't stall; both 100/100 seeded, exact replay + card conservation tested.
+- **Current milestone:** M2 family 4 (patience/rest) — war + concentration done; next beggar SUPPORT.md entry, then layout.turn (sevens), draw.turn (golf), beating.turn (durak), solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice). M1, families 1–3 done.
+- **Last done:** war.round + memory.turn e2e (91 tests): war reveals rotate like trick-play, per-seat war payments (3 down + 1 up, WR-2.3), cannotPay forfeit, rank order A-high, ties keep the pile, unresolved tie with empty hands resolves to end the deal (WR-4.1); concentration flips the first unflipped card, match takes the pair and goes again; war swept 40 seeds and concentration 100, all finishing with 52-card conservation + exact replay.
 - **Trick family (done):** hearts(+house), euchre, whist, pitch, belote, manille, briscola, oh-hell, pinochle (std + double-deck), bridge, skat finish; spades documented in `docs/SUPPORT.md` (plays legally, never finishes under symmetric naive play — decision 0002).
 - **Next step:** M2 family 4 (patience/rest): survey the 12 remaining rulesets' mechanics, build what's shared (patience tableau? war loop? memory pairs?), then e2e + replay tests per game; SUPPORT.md entries for anything that won't run.
 - **Blocked on:** nothing.
@@ -12,6 +12,7 @@
 
 ## Log
 
+- 2026-12-03: war/concentration e2e via war.round + memory.turn (91 tests); war per-seat payments, A-high ranks, empty-hand tie resolution; 40-seed finish + 52-card conservation.
 - 2026-12-03: scopa/cassino e2e via new fishing.capture mechanic (`bfe7040`); _balance_parens loader tolerance for catalogue captureValue; expr max/min folds + scopa/cassino helpers; empty-hand skip; 87 tests.
 - 2026-12-03: president/old-maid/go-fish e2e via climbing.round / passing.turn / fishing.turn (`9a7e87e`); continuous end-check defers to pending score phase; winner() trick fallback; 84 tests.
 - 2026-12-03: rummy/gin/five-hundred e2e via new melding.turn mechanic (`0c4b146`); isGin/loser()/melds() builtins; list .cards in expr; 80 tests.

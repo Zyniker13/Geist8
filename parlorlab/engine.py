@@ -96,6 +96,21 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_cap: GameState = cap_enter(state)
         return entered_cap
+    if mech == "war.round":
+        from .war import war_enter
+
+        entered_war: GameState = war_enter(state)
+        return entered_war
+    if mech == "beggar.turn":
+        from .war import beg_enter
+
+        entered_beg: GameState = beg_enter(state)
+        return entered_beg
+    if mech == "memory.turn":
+        from .memory import mem_enter
+
+        entered_mem: GameState = mem_enter(state)
+        return entered_mem
     return state
 
 
@@ -248,6 +263,25 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
             state = finish_deal(state)  # leftover collection, then fall through
         else:
             return state  # the capture loop continues
+    if phase.get("mechanic") in ("war.round", "beggar.turn"):
+        from .war import beg_done, beg_pass_back, war_done, war_pass_back, war_resolve
+
+        if phase.get("mechanic") == "war.round":
+            state = war_resolve(state)
+            if state.mech.get("war_pile"):
+                # A pending war payment or unresolved tie: keep looping.
+                return war_pass_back(state)
+            if not war_done(state):
+                return war_pass_back(state)
+        else:
+            if not beg_done(state):
+                return beg_pass_back(state)
+        # done: fall through to the next phase
+    if phase.get("mechanic") == "memory.turn":
+        from .memory import mem_done
+
+        if not mem_done(state):
+            return state  # the memory loop continues
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -436,10 +470,12 @@ from . import (  # noqa: E402,F401  (registers mechanics)
     kitty,
     ladder,
     melding,
+    memory,
     oldmaid,
     passing,
     show,
     starter,
     trick,
+    war,
 )
 from . import meld as _meld  # noqa: E402,F401  (registers meld.declare)
