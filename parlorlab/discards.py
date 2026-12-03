@@ -1,0 +1,76 @@
+"""exchange.discardTo: every seat discards a fixed count from hand to a zone."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from .engine import _current_phase, applier, handler
+
+
+def _count(state: Any, params: dict[str, Any]) -> int:
+    value = params.get("count", 1)
+    state2, ctx = build_ctx_pair(state)
+    from .expr import evaluate_source
+
+    return int(evaluate_source(str(value), ctx))
+
+
+def build_ctx_pair(state: Any) -> tuple[Any, Any]:
+    from .context import build_ctx
+    from .trick import _load_defs
+
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    return state, ctx
+
+
+def discard_complete(state: Any) -> bool:
+    done = state.mech.get("discarded", {})
+    return bool(done) and all(bool(done.get(s)) for s in range(state.num_seats))
+
+
+def legal_discard_moves(state: Any, phase: dict[str, Any]) -> list[dict[str, Any]]:
+    params = phase.get("params", {})
+    n = _count(state, params)
+    done = state.mech.get("discarded", {})
+    moves: list[dict[str, Any]] = []
+    for seat in range(state.num_seats):
+        if done.get(seat):
+            continue
+        hand = list(state.zones.cards_of("hand", seat))
+        if n == 1:
+            moves.extend({"seat": seat, "discard": c} for c in hand)
+        elif n == 2:
+            for i, a in enumerate(hand):
+                for b in hand[i + 1 :]:
+                    moves.append({"seat": seat, "discard": [a, b]})
+        else:
+            from itertools import combinations
+
+            for combo in combinations(hand, n):
+                moves.append({"seat": seat, "discard": list(combo)})
+    return moves
+
+
+def apply_discard_move(state: Any, move: dict[str, Any], rng: Any) -> Any:
+    params = _current_phase(state).get("params", {})
+    seat = int(move["seat"])
+    cards = move["discard"]
+    cards = [cards] if isinstance(cards, str) else list(cards)
+    zones = state.zones
+    hand = zones.get("hand", seat).remove_all(tuple(cards))
+    zones = zones.put("hand", seat, hand)
+    dest = zones.get(params.get("to", "crib"), None)
+    zones = zones.put(params.get("to", "crib"), None, dest.extend(tuple(cards), False))
+    done = dict(state.mech.get("discarded", {}))
+    done[seat] = True
+    state = replace(state, zones=zones, mech={**state.mech, "discarded": done})
+    state = replace(
+        state, log=state.log + ({"event": "discard", "seat": seat, "count": len(cards)},)
+    )
+    return state
+
+
+handler("exchange.discardTo")(legal_discard_moves)
+applier("exchange.discardTo")(apply_discard_move)

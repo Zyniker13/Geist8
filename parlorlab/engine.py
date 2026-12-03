@@ -47,11 +47,23 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     )
     # Skip the deal phase itself; it already ran.
     state = _enter_first_action_phase(state)
+    state = _on_phase_enter(state)
     return _check_end(state, after_deal=True)
 
 
 def _phases(state: GameState) -> list[dict[str, Any]]:
     return list(state.ruleset["phases"])
+
+
+def _on_phase_enter(state: GameState) -> GameState:
+    """Let a mechanic initialize when its phase becomes current."""
+    mech = _current_phase(state).get("mechanic")
+    if mech == "count-play":
+        from .countplay import on_phase_enter
+
+        entered: GameState = on_phase_enter(state)
+        return entered
+    return state
 
 
 def _enter_first_action_phase(state: GameState) -> GameState:
@@ -129,6 +141,20 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not pass_complete(state):
             return state
+    if phase.get("mechanic") == "exchange.discardTo":
+        from .discards import discard_complete
+
+        if not discard_complete(state):
+            return state
+    if phase.get("mechanic") == "count-play":
+        from .countplay import count_play_done
+
+        if not count_play_done(state):
+            return state
+    if phase.get("mechanic") == "show":
+        order = phase.get("params", {}).get("order", [])
+        if int(state.mech.get("shown", 0)) < len(order):
+            return state
     if phase.get("mechanic") in ("auction.rounds", "auction.ladder"):
         from .auction import auction_done
         from .ladder import ladder_done, ladder_redeal
@@ -160,6 +186,7 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
     state = replace(state, phase_index=idx)
     if idx >= len(phases):
         return _after_cycle(state, rng)
+    state = _on_phase_enter(state)
     return _check_end(state, after_deal=False)
 
 
@@ -223,6 +250,9 @@ def _end_when(state: GameState) -> bool:
     end = state.ruleset.get("end", {})
     when = end.get("when", "false")
     state, ctx = build_ctx(state)
+    from .trick import _load_defs
+
+    _load_defs(state, ctx)
     if isinstance(when, bool):
         return when
     try:
@@ -234,6 +264,9 @@ def _end_when(state: GameState) -> bool:
 
 def _finish(state: GameState, end: dict[str, Any]) -> GameState:
     state, ctx = build_ctx(state)
+    from .trick import _load_defs
+
+    _load_defs(state, ctx)
     rank = end.get("rank", "")
     ranking = _ranking(state, rank, ctx)
     state = run_effects(state, list(end.get("matchEffects", [])), ctx)
@@ -304,8 +337,12 @@ def current_ctx(state: GameState) -> EvalContext:
 # mechanical module. Imported here to avoid a circular import at module load.
 from . import (  # noqa: E402,F401  (registers mechanics)
     auction,
+    countplay,
+    discards,
     kitty,
     ladder,
     passing,
+    show,
+    starter,
     trick,
 )

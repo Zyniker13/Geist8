@@ -96,6 +96,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "max": lambda *vals: max(vals),
         "contains": lambda lst, v: v in lst,
         "bridge": _BridgeHelpers(state),
+        "cribbage": _CribbageHelpers(state),
         "count": lambda lst: len(lst),
     }
     return state, EvalContext(lookup=lookup, functions=functions)
@@ -229,6 +230,24 @@ def shuffle_rng(state: GameState) -> random.Random:
 
 def advance_rng(state: GameState, rng: random.Random) -> GameState:
     return replace(state, rng_state=rng.getstate())
+
+
+class _CribbageHelpers:
+    """Namespaced cribbage helpers (cribbage.pegPoints, cribbage.handScore)."""
+
+    def __init__(self, state: Any) -> None:
+        self._state = state
+
+    def call_method(self, name: str, args: list[Any]) -> Any:
+        from .countplay import hand_score, peg_points
+
+        if name == "pegPoints":
+            return peg_points(list(args[0]))
+        if name == "handScore":
+            starter = args[1] if len(args) > 1 else None
+            is_crib = args[2] if len(args) > 2 else False
+            return hand_score(list(args[0]), starter, bool(is_crib))
+        raise ValueError(f"unknown cribbage helper {name!r}")
 
 
 class _BridgeHelpers:
