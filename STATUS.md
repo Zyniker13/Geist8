@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M1 (interpreter core)
-- **Last done:** hearts plays end to end — deal, pass, 13 tricks/deal, trick winner, hearts-broken rule, shooting-the-moon effects, score, end at 100+, seeded replay exact (`e182b41`, CI green; 36 tests).
-- **Next step:** M1 remaining: euchre + bridge trick-play variants (trump via suitOf def, dummy, auction.ladder), cribbage, JSON game-log file format + replay tool.
+- **Last done:** euchre plays end to end — auction.rounds (order-up/name-trump/all-pass redeal), exchange.kitty, bower trump via suitOf/strength defs, alone-seat exclusion, team scoring to 10, seeded replay exact (`c3a7939`, CI green; 40 tests).
+- **Next step:** M1 remaining: bridge (auction.ladder, dummy, bridge.score builtin), cribbage (show/meld counting), JSON game-log format + replay tool.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
