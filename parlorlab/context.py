@@ -11,6 +11,9 @@ from .state import Card, GameState, Seat, Team
 
 
 def _rank(card: Card) -> str:
+    # Jokers (proposal 0001): id "JokerN", rank the literal "Joker", no suit.
+    if card.startswith("Joker"):
+        return "Joker"
     return card[:2] if card.startswith("10") else card[0]
 
 
@@ -22,6 +25,10 @@ def rank_index(order: str, rank: str) -> int:
     suits = ["C", "D", "H", "S"]
     if order != "natural":
         raise ValueError(f"unknown order {order!r}")
+    # Jokers sit above the aces so a strength def can order several of them
+    # by id (Bid Whist's big joker above the little one).
+    if rank == "Joker":
+        return len(ranks) + 1
     try:
         # Suit letters follow the same low-to-high convention the catalogue
         # uses for jack ordering (C < D < H < S).

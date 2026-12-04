@@ -428,6 +428,14 @@ def _arith(op: str, a: Any, b: Any) -> Any:
 
 def _member(base: Any, name: str, ctx: EvalContext) -> Any:
     if isinstance(base, str):
+        # Jokers (proposal 0001): id "JokerN", rank "Joker", no suit.
+        if base.startswith("Joker"):
+            if name == "rank":
+                return "Joker"
+            if name == "suit":
+                return ""
+            if name == "id":
+                return base
         if name == "rank":
             return base[:2] if base.startswith("10") else base[0]
         if name == "suit":

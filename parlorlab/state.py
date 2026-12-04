@@ -44,6 +44,9 @@ def deck_cards(deck: Mapping[str, Any]) -> list[Card]:
                 if cid not in removed:
                     cards.append(cid)
     cards.extend(deck.get("add", []))
+    # Jokers (proposed deck.jokers, proposal 0001): distinct cards appended
+    # after the base copies, ids Joker1..JokerN, rank "Joker", no suit.
+    cards.extend(f"Joker{i}" for i in range(1, int(deck.get("jokers", 0)) + 1))
     return cards
 
 

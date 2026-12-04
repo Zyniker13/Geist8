@@ -24,24 +24,39 @@ RANKS = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
 
 
 def _rank(card: str) -> str:
+    # Jokers (proposal 0001): id "JokerN", rank the literal "Joker", no suit.
+    if card.startswith("Joker"):
+        return "Joker"
     return card[:2] if card.startswith("10") else card[0]
 
 
 def _suit(card: str) -> str:
+    if card.startswith("Joker"):
+        return ""
     return card[-1]
 
 
-_CARD_VALUE_CACHE: dict[str, dict[str, int]] = {}
+def _wild_cards(state: GameState) -> frozenset[str]:
+    """The ruleset's wild ids: jokers (deck.jokers, proposal 0001) plus any
+    ordinary ids named in deck.wilds (Canasta's red threes)."""
+    deck = state.ruleset.get("deck", {}) if isinstance(state.ruleset, dict) else {}
+    wilds: set[str] = set(deck.get("wilds", []) or [])
+    wilds.update(f"Joker{i}" for i in range(1, int(deck.get("jokers", 0) or 0) + 1))
+    return frozenset(wilds)
+
+
+_CARD_VALUE_CACHE: dict[tuple[str, Any], dict[str, int]] = {}
 
 
 def _card_value(state: GameState, card: str) -> int:
     """The ruleset's cardValue def, or the standard rummy values.
 
-    Cached per ruleset: the def is a pure function of the card, so values
-    never change across deals or seats.
+    Cached per ruleset and wildsWorth: the def is a pure function of the
+    card, and the wild premium only varies with wildsWorth.
     """
     rid = state.ruleset_id
-    cache = _CARD_VALUE_CACHE.setdefault(rid, {})
+    worth = state.mech.get("wilds_worth")
+    cache = _CARD_VALUE_CACHE.setdefault((rid, worth), {})
     if card in cache:
         return cache[card]
     _, ctx = build_ctx(state)
@@ -55,12 +70,18 @@ def _card_value(state: GameState, card: str) -> int:
             value = _default_value(card)
     else:
         value = _default_value(card)
+    # A wild's melded value (proposal 0001): wildsWorth from the melding
+    # phase params, else the card's ordinary value.
+    if worth is not None and card in _wild_cards(state):
+        value = int(worth)
     cache[card] = value
     return value
 
 
 def _default_value(card: str) -> int:
     r = _rank(card)
+    if r == "Joker":
+        return 0  # without wildsWorth, a wild is worth the card it stands for
     if r in ("J", "Q", "K"):
         return 10
     if r == "A":
@@ -68,39 +89,83 @@ def _default_value(card: str) -> int:
     return RANKS.index(r) + 1
 
 
-def all_melds(cards: tuple[str, ...], kinds: set[str]) -> list[tuple[str, ...]]:
-    """Every maximal meld in `cards` (sets and/or runs)."""
+def all_melds(
+    cards: tuple[str, ...],
+    kinds: set[str],
+    wilds: frozenset[str] = frozenset(),
+) -> list[tuple[str, ...]]:
+    """Every maximal meld in `cards` (sets and/or runs).
+
+    Wilds (proposal 0001: jokers and deck.wilds ids) substitute for any
+    missing card of a set or run. Every wild may stand for at most one
+    card per meld, and a meld must hold at least one natural card.
+    """
     melds: list[tuple[str, ...]] = []
     if "set" in kinds:
+        # A wild completes the next copy of any rank that already has a
+        # natural representative; a group of rank r then needs
+        # count(natural r) + 1 >= 3 naturals+wild, so any rank present
+        # forms a set with one wild, and larger wild counts extend it.
         by_rank: Counter[str] = Counter(_rank(c) for c in cards)
+        wild = [c for c in cards if c in wilds]
         for r, n in by_rank.items():
-            if n >= 3:
+            if r == "Joker":
+                continue  # jokers stand for other cards; never rank "Joker"
+            need = 3 - n
+            if need <= 0:
                 melds.append(tuple(sorted(c for c in cards if _rank(c) == r)))
+            elif need <= len(wild):
+                base = sorted(c for c in cards if _rank(c) == r)
+                melds.append(tuple(base + wild[:need]))
     if "run" in kinds:
         by_suit: dict[str, list[str]] = {}
         for c in cards:
+            if c in wilds:
+                continue
             by_suit.setdefault(_suit(c), []).append(_rank(c))
+        wild = [c for c in cards if c in wilds]
         for suit, ranks in by_suit.items():
             seq = sorted((r for r in RANKS if r in ranks), key=RANKS.index)
-            cur: list[str] = []
-            for r in seq:
-                if cur and RANKS.index(r) == RANKS.index(cur[-1]) + 1:
-                    cur.append(r)
-                else:
-                    if len(cur) >= 3:
-                        melds.append(tuple(f"{x}{suit}" for x in cur))
-                    cur = [r]
-            if len(cur) >= 3:
-                melds.append(tuple(f"{x}{suit}" for x in cur))
+            # Every maximal natural segment; each can absorb wilds to
+            # bridge gaps or extend either end, within the wild budget.
+            for start in range(len(seq)):
+                for end in range(start + 1, len(seq) + 1):
+                    seg = seq[start:end]
+                    if len(seg) + len(wild) < 3:
+                        continue
+                    lo = RANKS.index(seg[0])
+                    hi = RANKS.index(seg[-1])
+                    gaps = hi - lo + 1 - len(seg)
+                    if gaps > len(wild):
+                        continue
+                    span: list[str] = []
+                    wi = 0
+                    for i in range(lo, hi + 1):
+                        r = RANKS[i]
+                        if r in seg:
+                            span.append(f"{r}{suit}")
+                        elif wi < len(wild):
+                            span.append(wild[wi])
+                            wi += 1
+                    if len(span) >= 3:
+                        melds.append(tuple(span))
     return melds
 
 
 def best_melds(
-    state: GameState, cards: tuple[str, ...], kinds: set[str]
+    state: GameState,
+    cards: tuple[str, ...],
+    kinds: set[str],
+    wilds: frozenset[str] = frozenset(),
 ) -> tuple[tuple[tuple[str, ...], ...], int]:
-    """Greedy disjoint meld cover maximizing melded value; returns (melds, deadwood)."""
+    """Greedy disjoint meld cover maximizing melded value; returns (melds, deadwood).
+
+    A wild that appears in a meld is worth the ruleset's wildsWorth value
+    (Hand and Foot: 50) or the value of the card it stands for when no
+    wildsWorth is given.
+    """
     ranked = sorted(
-        all_melds(cards, kinds),
+        all_melds(cards, kinds, wilds),
         key=lambda m: sum(_card_value(state, c) for c in m),
         reverse=True,
     )
@@ -132,7 +197,11 @@ def on_phase_enter(state: GameState) -> GameState:
     state2, ctx = build_ctx(state)
     _load_defs(state2, ctx)
     first = int(evaluate_source(str(params.get("firstPlayer", "left(dealer, 1)")), ctx))
-    return replace(state, mech={**state.mech, "meld_turn": first, "meld_step": "draw"})
+    worth = params.get("wildsWorth")
+    mech = {**state.mech, "meld_turn": first, "meld_step": "draw"}
+    if worth is not None:
+        mech["wilds_worth"] = int(worth)
+    return replace(state, mech=mech)
 
 
 def _stock_empty(state: GameState, params: dict[str, Any]) -> bool:
@@ -144,6 +213,8 @@ def legal_meld_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str,
     params = _params(state)
     seat = _turn_owner(state)
     hand = tuple(state.zones.cards_of("hand", seat))
+    kinds = set(params.get("melds", []))
+    wilds = _wild_cards(state)
     if state.mech.get("meld_step") == "draw":
         moves: list[dict[str, Any]] = []
         draw = params.get("draw", {})
@@ -152,8 +223,8 @@ def legal_meld_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str,
             # Take the discard when it completes a meld with the hand
             # (deterministic and legal for the naive policy).
             trial = tuple(sorted(hand + (top,)))
-            kinds = set(params.get("melds", []))
-            if all_melds(trial, kinds) and not all_melds(hand, kinds):
+            wilds = _wild_cards(state)
+            if all_melds(trial, kinds, wilds) and not all_melds(hand, kinds, wilds):
                 moves.append({"seat": seat, "draw": str(draw["orDiscard"])})
             elif draw.get("pickupPile") and _discard_pile(state, draw) > 2:
                 # five-hundred rummy: taking the pile is legal, but a naive
@@ -165,8 +236,7 @@ def legal_meld_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str,
         return moves
     # Act step: lay the greedy melds, then discard the highest deadwood card,
     # or knock when the ruleset allows and deadwood is under the limit.
-    kinds = set(params.get("melds", []))
-    melds, deadwood = best_melds(state, hand, kinds)
+    melds, deadwood = best_melds(state, hand, kinds, wilds)
     moves = []
     if melds:
         moves.append({"seat": seat, "meld": [list(m) for m in melds]})
@@ -176,7 +246,7 @@ def legal_meld_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str,
     knock = params.get("knock", {})
     if knock and hand:
         laid = tuple(state.mech.get("meld_last", []))
-        _, dw_after = best_melds(state, tuple(sorted(set(hand) - set(laid))), kinds)
+        _, dw_after = best_melds(state, tuple(sorted(set(hand) - set(laid))), kinds, wilds)
         limit_src = knock.get("maxDeadwood", 0)
         if isinstance(limit_src, str) and limit_src.startswith("options."):
             limit = int(state.options.get(limit_src.split(".", 1)[1], 0))
@@ -190,10 +260,11 @@ def legal_meld_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str,
 def _record_deadwood(state: GameState, params: dict[str, Any]) -> GameState:
     """Refresh every seat's deadwood var from the current meld cover."""
     kinds = set(params.get("melds", []))
+    wilds = _wild_cards(state)
     table: dict[int, int] = {}
     for s in range(state.num_seats):
         h = tuple(state.zones.cards_of("hand", s))
-        _, dw = best_melds(state, h, kinds)
+        _, dw = best_melds(state, h, kinds, wilds)
         table[s] = dw
     return replace(state, vars={**state.vars, "seat": {**state.vars["seat"], "deadwood": table}})
 
