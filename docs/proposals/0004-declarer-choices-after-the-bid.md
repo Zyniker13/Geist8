@@ -118,3 +118,19 @@ is already free-form).
   Rejected: the declarer is not always the last speaker (a call can end
   the round early via `endWhen`); naming the seat explicitly is the
   truthful rule.
+
+## Round-level all-pass (the thrown-in hand)
+
+A third param rounds needed in practice: **`allPass` on the round** (the
+auction params already had one for the whole auction). Schafkopf throws the
+hand in when nobody announces — but a round-level redeal must not fire when
+the round *did* speak. So the round form takes a `calls` list (default
+`["pass"]`): the redeal/end fires only when every call made in that round
+was one of those passive calls. An announce among the calls means the round
+spoke and play follows.
+
+```jsonc
+{"id": "announce", "allPass": {"action": "redeal"}, "calls": [...]}
+```
+
+Existing auctions are unaffected: no `allPass` on the round, no change.
