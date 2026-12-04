@@ -1,0 +1,317 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "tute.proposed",
+  "game": "tute",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.tute.name",
+    "default": "Tute"
+  },
+  "summary": {
+    "key": "game.tute.summary",
+    "default": "A Spanish partnership point-trick game on the 40-card Spanish pack: the last card dealt names the trump suit, the four players take ten tricks, a player who can beat the best card so far must play one, and each side scores the value of the cards it wins plus a ten-point bonus for the last trick."
+  },
+  "classification": {
+    "pagat": "spanish/tute",
+    "objective": "point-trick",
+    "tags": [
+      "trick-taking",
+      "point-trick",
+      "partnership",
+      "spanish"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Tute",
+      "url": "https://www.pagat.com/exact/tute.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "8C", "8D", "8H", "8S",
+      "9C", "9D", "9H", "9S",
+      "10C", "10D", "10H", "10S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 30,
+      "max": 200,
+      "default": 100,
+      "label": {
+        "key": "opt.tute.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "TUT-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "TUT-1.1",
+      "text": {
+        "key": "rule.tut.1.1",
+        "default": "The Spanish pack of forty cards (the French ranks stand in for the Spanish ones: in each suit the two through seven, the jack, the horse/queen, the king and the ace; the eight, nine and ten are removed) is dealt out, ten cards to each of the four players."
+      }
+    },
+    {
+      "id": "TUT-1.2",
+      "text": {
+        "key": "rule.tut.1.2",
+        "default": "The suit of the last card dealt is the trump suit for the deal."
+      }
+    },
+    {
+      "id": "TUT-2.1",
+      "text": {
+        "key": "rule.tut.2.1",
+        "default": "The four players sit in two partnerships of opposite seats; each player plays for their own side."
+      }
+    },
+    {
+      "id": "TUT-3.1",
+      "text": {
+        "key": "rule.tut.3.1",
+        "default": "The player to the dealer's left leads the first trick, and the winner of each trick leads the next; ten tricks are played, one per card in hand."
+      }
+    },
+    {
+      "id": "TUT-3.2",
+      "text": {
+        "key": "rule.tut.3.2",
+        "default": "A player must follow the led suit if they can; subject to following suit, a player who can beat the best card so far played to the trick must play a card that beats it. The highest trump played wins the trick, or the highest card of the led suit if no trump is played."
+      }
+    },
+    {
+      "id": "TUT-4.1",
+      "text": {
+        "key": "rule.tut.4.1",
+        "default": "Card values: the ace is 11, the three is 10, the king is 4, the horse (queen) is 3, and the jack is 2; all other cards are worth 0."
+      }
+    },
+    {
+      "id": "TUT-4.2",
+      "text": {
+        "key": "rule.tut.4.2",
+        "default": "The side that wins the last trick scores 10 points in addition to the value of its cards."
+      }
+    },
+    {
+      "id": "TUT-5.1",
+      "text": {
+        "key": "rule.tut.5.1",
+        "default": "At the end of the deal each side's total is the value of the cards it won plus ten for the last trick if it took it; the side with the higher total wins the deal and scores the difference between the two totals."
+      }
+    },
+    {
+      "id": "TUT-6.1",
+      "text": {
+        "key": "rule.tut.6.1",
+        "default": "A side that holds both the king and the horse (queen) of a suit may declare twenty points for that suit, or forty points for the trump suit; this form plays the declaration-free game and scores neither."
+      }
+    },
+    {
+      "id": "TUT-7.1",
+      "text": {
+        "key": "rule.tut.7.1",
+        "default": "The first side to reach the target score wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "lastTrick": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "null"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '3' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "TUT-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "mode": "overtake",
+          "rule": "TUT-3.2"
+        },
+        "firstLeader": "left(dealer)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "TUT-3.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardValue(c))",
+            "rule": "TUT-4.1"
+          },
+          {
+            "if": "trick.count(c, true) == 4",
+            "then": [
+              {
+                "set": "deal.lastTrick",
+                "to": "team(trick.winner)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "team(dealer)"
+          },
+          {
+            "let": "o",
+            "be": "opponents(t)"
+          },
+          {
+            "let": "tt",
+            "be": "deal.trickPoints[t] + (deal.lastTrick == t ? 10 : 0)"
+          },
+          {
+            "let": "ot",
+            "be": "deal.trickPoints[o] + (deal.lastTrick == o ? 10 : 0)"
+          },
+          {
+            "if": "tt > ot",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "tt - ot",
+                "rule": "TUT-5.1"
+              }
+            ]
+          },
+          {
+            "if": "ot > tt",
+            "then": [
+              {
+                "add": "match.score[o]",
+                "value": "ot - tt",
+                "rule": "TUT-5.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "TUT-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.partnership",
+    "params": {}
+  }
+}

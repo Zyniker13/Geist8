@@ -1,0 +1,21 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "proposed-rulesets/0011/tute.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "TUT-1.1",
+    "TUT-3.2",
+    "TUT-7.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "tute.proposed",
+  "seed_base": 1
+}
