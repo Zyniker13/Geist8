@@ -1,0 +1,24 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 1000,
+  "games": 1000,
+  "path": "proposed-rulesets/0016/schnapsen.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "SCH-1.1",
+    "SCH-3.1",
+    "SCH-3.2",
+    "SCH-3.3",
+    "SCH-3.4",
+    "SCH-7.1"
+  ],
+  "rules_total": 8,
+  "ruleset": "schnapsen.proposed",
+  "seed_base": 1
+}
