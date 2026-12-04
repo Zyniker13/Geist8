@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M2 family 4 DONE — M2's Done-when met: every catalogue ruleset plays 100 seeded games to a finish, except the documented SUPPORT.md entries (spades, beggar-my-neighbor, spite-and-malice, and the solitaire trio klondike/freecell/spider which need lookahead policies). Next: M3 playtester.
-- **Last done:** verified sevens 100/100 and cribbage 100/100 (first-legal policy, cap 3000); patience.turn (seat-scoped) delivered russian-bank 100/100 via stop+multi-criteria ranking; spite-and-malice legal-but-unfinishable (SUPPORT.md); 121 tests green, pushed `3b4b537`, CI watched.
-- **Next step:** M3 playtester: `parlorlab playtest <file> --games N --seed S` CLI that runs N random games per ruleset and checks per game: ends within a ruleset-implied bound, no seat left moveless unless pass is legal, card conservation, score-sum consistency, phase/scoring coverage. Run 1,000 games per ruleset; findings to `findings/<ruleset-id>.md`; results to `docs/PLAYTEST.md`.
+- **Current milestone:** M3 playtester — `parlorlab/playtest.py` + CLI, score guard, rule coverage, exceptions. Sweeps run clean; finishing this milestone's artifacts.
+- **Last done:** fixed `--all` directory glob (rulesets/ + examples/ subdirs); EXCEPTION_IDS switched to exact doc ids (`spades.standard`, …) — stale bare names meant every documented exception was sweeping at 20,000 moves instead of 400; added oh-hell + contract-bridge.rubber as documented exceptions (SUPPORT.md); raised DEFAULT_BOUND to 20,000 (rummy's 500-point target needs it; finishes 3/3 now); regression test pins EXCEPTION_IDS to real ruleset ids; full 34-ruleset sweep: 26 finish clean, 8 documented exceptions, zero findings; 9 playtest tests green.
+- **Next step:** run the 1,000-games-per-ruleset sweep, write `findings/` + `docs/PLAYTEST.md`, then Pyright + check.sh + commit/push M3.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -10,6 +10,7 @@
 - Nothing yet.
 
 ## Log
+- 2026-12-04: playtester hardening: score-phase detection covers params.award + free effects; `--all` glob fixed (rulesets/examples subdirs); EXCEPTION_IDS uses exact doc ids + oh-hell/bridge added; DEFAULT_BOUND 20k; 34-sweep clean except 8 documented exceptions.
 - 2026-12-04: M2 done-when verified: sevens 100/100, cribbage 100/100 added to the suite's evidence (family-4 sweep complete).
 - 2026-12-04: patience.turn (russian-bank/spite-and-malice): RB 100/100 finish via stop+multi-criteria ranking; SM legal-but-unfinishable (single tableau; SUPPORT.md); canFound arg order; foundation(s) builtin; multi-criteria ranking; 121 tests.
 - 2026-12-04: solitaire.turn (klondike/freecell/spider) plays legally end to

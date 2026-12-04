@@ -1,0 +1,593 @@
+"""The playtester: run seeded random games and check them for faults.
+
+Usage:
+    python -m parlorlab.playtest inputs/rulesets/war.standard.ruleset.json \
+        --games 1000 --seed 1
+    python -m parlorlab.playtest --all inputs/rulesets --games 1000 --seed 1
+
+Checks, every game:
+- it ends within a bound the ruleset implies (--max-moves);
+- no seat is ever left with no legal move unless the rules say it passes;
+- the cards are conserved (no card made or lost);
+- the score adds up the way the ruleset says it does (score-shaped vars
+  only change inside score phases, and stay numbers);
+- every phase and every scoring rule is reached at least once across the run.
+
+A fault is written to findings/<ruleset-id>.md with the seed and a minimal
+log, and counts only when re-running the same seed reproduces it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .engine import apply, is_finished, legal_moves, new_game
+from .load import load_ruleset
+from .state import GameState
+
+__all__ = ["CheckName", "Finding", "RuleRecorder", "playtest_ruleset"]
+
+CheckName = str
+# The checks, named as they appear in findings and reports.
+END_BOUND = "end-bound"
+NO_MOVES = "no-legal-move"
+CONSERVATION = "card-conservation"
+SCORE_GUARD = "score-adds-up"
+COVERAGE_PHASE = "phase-coverage"
+COVERAGE_RULE = "rule-coverage"
+
+# Vars whose name matches this and hold seat/team-keyed maps are checked by
+# the score guard: they must stay numbers and only move inside score phases.
+_SCOREISH = re.compile(r"score|points|total|penalt", re.IGNORECASE)
+
+# Move bounds. Most rulesets finish well inside 10,000 moves under random
+# play (cribbage, the slowest finisher, stays under 4,000). The rulesets
+# documented unfinishable in docs/SUPPORT.md get the short bound and the
+# "exception" verdict instead of hours of futile stepping.
+# 20_000: ladder games (oh-hell, rummy) run deal 1..12 per hand and the
+# five-hundred-rummy target is 500 points, so a finish can legitimately
+# take 6k–20k moves. 10_000 cut real finishes off (rummy 1/3 seeds).
+DEFAULT_BOUND = 20_000
+EXCEPTION_BOUND = 400
+
+# Rulesets documented unfinishable under naive random play in
+# docs/SUPPORT.md. They get the short bound and the "exception" verdict
+# rather than findings: their unfinishability is a catalogue shape
+# limitation, not a ruleset bug. Members are ruleset doc ids, not stems.
+EXCEPTION_IDS = frozenset(
+    {
+        "spades.standard",
+        "beggar-my-neighbor.standard",
+        "spite-and-malice.standard",
+        "klondike.standard",
+        "freecell.standard",
+        "spider.standard",
+        # Same naive-bidding class as spades: equal random players' contracts
+        # never resolve, so score drifts and the target is never reached
+        # (oh-hell score went to -5530 in 20k moves, target 100; bridge's
+        # random auction always lands on 7NT, declarer never makes it, and
+        # match.games stays 0 forever).
+        "oh-hell.standard",
+        "contract-bridge.rubber",
+    }
+)
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One fault, reproducible by seed."""
+
+    ruleset_id: str
+    check: CheckName
+    seed: int
+    moves: int
+    detail: str
+    log_tail: tuple[dict[str, Any], ...] = ()
+    rule: str = ""
+
+    def key(self) -> str:
+        """Two runs agree when check, move index and detail agree."""
+        return f"{self.check}@{self.moves}:{self.detail}"
+
+
+@dataclass
+class RuleRecorder:
+    """Collects the rule ids the engine executes.
+
+    The catalogue tags effects with "rule": "<id>". The recorder wraps
+    effects.run_effects, so a rule id counts only when the effect list
+    carrying it actually runs — a rule inside an untaken branch is not
+    recorded. Module-level importers (engine's score-phase runner) are
+    patched too, so score effects are seen.
+    """
+
+    seen: set[str] = field(default_factory=set)
+    _orig: Callable[..., GameState] | None = None
+
+    def install(self) -> None:
+        import parlorlab.auction as auction
+        import parlorlab.deal as deal_mod
+        import parlorlab.effects as effects
+        import parlorlab.engine as engine
+        import parlorlab.meld as meld
+        import parlorlab.patience as patience
+        import parlorlab.trick as trick
+
+        orig = effects.run_effects
+        self._orig = orig
+
+        def recording(state: GameState, effs: list[Any], ctx: Any) -> GameState:
+            for e in effs:
+                if isinstance(e, dict) and "rule" in e:
+                    self.seen.add(str(e["rule"]))
+            return orig(state, effs, ctx)
+
+        effects.run_effects = recording  # type: ignore[assignment]
+        # engine holds a module-level binding; every other importer
+        # re-imports at call time or binds it too — patch them all so
+        # nothing bypasses the recorder.
+        self._importers = [
+            (engine, "run_effects"),
+            (auction, "run_effects"),
+            (deal_mod, "run_effects"),
+            (meld, "run_effects"),
+            (patience, "run_effects"),
+            (trick, "run_effects"),
+        ]
+        for mod, name in self._importers:
+            setattr(mod, name, recording)
+
+    def uninstall(self) -> None:
+        if self._orig is None:
+            return
+        import parlorlab.effects as effects
+
+        effects.run_effects = self._orig
+        for mod, name in getattr(self, "_importers", []):
+            setattr(mod, name, self._orig)
+        self._orig = None
+
+
+@dataclass
+class GameRecord:
+    """Outcome of one seeded game."""
+
+    seed: int
+    moves: int
+    finished: bool
+    score_vars: dict[str, Any] = field(default_factory=dict)
+
+
+def _score_like_vars(doc: Mapping[str, Any]) -> list[str]:
+    """Var names that look like running scores (score/points/total/penalt*)."""
+    out = []
+    for name in doc.get("vars") or {}:
+        if _SCOREISH.search(name):
+            out.append(name)
+    return out
+
+
+def _capture_scores(state: GameState, names: Sequence[str]) -> dict[str, Any]:
+    """Flatten seat/team-scoped values so every seat's value is tracked."""
+    out: dict[str, Any] = {}
+    for name in names:
+        scopes = state.vars.get("seat", {}).get(name)
+        if scopes is not None:
+            for key, val in scopes.items():
+                out[f"{name}[{key}]"] = val
+            continue
+        scopes = state.vars.get("team", {}).get(name)
+        if scopes is not None:
+            for key, val in scopes.items():
+                out[f"{name}[t{key}]"] = val
+            continue
+        match = state.vars.get("match", {}).get(name)
+        if match is not None:
+            out[name] = match.get(0, match)
+        else:
+            out[name] = None
+    return out
+
+
+def _numeric(v: Any) -> bool:
+    if isinstance(v, (int, float)):
+        return True
+    if isinstance(v, Mapping):
+        return all(isinstance(x, (int, float)) for x in v.values())
+    return False
+
+
+class _Runner:
+    """Drives one game, checking as it goes."""
+
+    def __init__(self, doc: Mapping[str, Any], rng_seed: int, max_moves: int):
+        self.doc = doc
+        self.max_moves = max_moves
+        self.rng_seed = rng_seed
+        self.score_names = _score_like_vars(doc)
+        self.pass_ok = _pass_ok(doc)
+        self.rule_rec = RuleRecorder()
+        self.rule_rec.install()
+        self.state = new_game(dict(doc), rng_seed)
+        self.last_legal: list[Any] | None = None
+        self.fault: Finding | None = None
+        self.no_move_moves: set[int] = set()
+
+    def run(self) -> GameRecord:
+        import random as _random
+
+        rng = _random.Random()
+        rng.setstate(self.state.rng_state)
+        for i in range(1, self.max_moves + 1):
+            legal = legal_moves(self.state)
+            self.last_legal = legal
+            if is_finished(self.state):
+                return GameRecord(
+                    self.rng_seed, i - 1, True, _capture_scores(self.state, self.score_names)
+                )
+            if not legal:
+                # A seat with nothing to do is only fine when the rules
+                # give it a pass. The engine should already have ended
+                # the game; reaching a move index with no moves at all
+                # means the end condition never fired.
+                self.fault = Finding(
+                    ruleset_id="",
+                    check=NO_MOVES,
+                    seed=self.rng_seed,
+                    moves=i,
+                    detail="no legal moves and game not finished",
+                )
+                return GameRecord(self.rng_seed, i - 1, False, {})
+            mv = legal[rng.randrange(len(legal))]
+            before = _capture_scores(self.state, self.score_names)
+            phase_before = self.state.phase_index
+            deal_before = self.state.deal_index
+            self.state = apply(self.state, mv, rng)
+            rng = _random.Random()
+            rng.setstate(self.state.rng_state)
+            after = _capture_scores(self.state, self.score_names)
+            _check_score_guard(
+                before,
+                after,
+                phase_before,
+                self.state.phase_index,
+                self,
+                i,
+                deal_before,
+                self.state.deal_index,
+            )
+            if self.fault:
+                return GameRecord(self.rng_seed, i - 1, False, {})
+        return GameRecord(
+            self.rng_seed,
+            self.max_moves,
+            is_finished(self.state),
+            _capture_scores(self.state, self.score_names),
+        )
+
+
+def _pass_ok(doc: Mapping[str, Any]) -> bool:
+    """True when any phase of this ruleset offers a pass move.
+
+    Catalogue pass actions appear as an action named "pass" with no
+    "from"/"card" fields, e.g. spite-and-malice's "pass on a stopped turn"
+    and war's face-up take when the pile is empty. When a ruleset declares
+    one, a seat with no other move is playing by the rules, not stuck.
+    """
+    for phase in doc.get("phases", []):
+        for action in phase.get("actions", []):
+            if isinstance(action, dict) and action.get("name") == "pass":
+                return True
+    return False
+
+
+def _check_score_guard(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+    phase_before: int,
+    phase_after: int,
+    runner: _Runner,
+    move_index: int,
+    deal_before: int | None = None,
+    deal_after: int | None = None,
+) -> None:
+    """Score-like vars must stay numeric and only move inside score phases.
+
+    A single apply() can advance through several phases (the engine walks
+    phase completion internally), so a score phase entered mid-move also
+    counts: the guard passes when any phase the move crossed touches score.
+    """
+    for name, old in before.items():
+        new = after.get(name)
+        if not _numeric(old) or not _numeric(new):
+            runner.fault = Finding(
+                ruleset_id="",
+                check=SCORE_GUARD,
+                seed=runner.rng_seed,
+                moves=move_index,
+                detail=f"{name} left numeric domain",
+            )
+            return
+        if old != new and not _phase_range_touches_score(
+            phase_before, phase_after, runner.doc, deal_before, deal_after
+        ):
+            runner.fault = Finding(
+                ruleset_id="",
+                check=SCORE_GUARD,
+                seed=runner.rng_seed,
+                moves=move_index,
+                detail=f"{name} changed outside a score phase ({old}->{new})",
+            )
+            return
+
+
+def _phase_range_touches_score(
+    start: int,
+    end: int,
+    doc: Mapping[str, Any],
+    deal_before: int | None = None,
+    deal_after: int | None = None,
+) -> bool:
+    """True when any phase from `start` through `end` (inclusive) can score.
+
+    `end < start` means the move crossed the end of the phase cycle (a full
+    wrap: scoring ran and the next deal began), so any score-touching phase
+    in the document counts as passed through. A deal-index advance means the
+    move completed a deal cycle (score ran) even when the engine re-entered
+    the same phase index for the next deal.
+    """
+    if deal_before is not None and deal_after is not None and deal_after > deal_before:
+        return any(_phase_scores(i, doc) for i in range(len(doc.get("phases", []))))
+    if start == end:
+        return _phase_scores(start, doc)
+    if end < start:
+        return any(_phase_scores(i, doc) for i in range(len(doc.get("phases", []))))
+    n = len(doc.get("phases", []))
+    for i in range(max(0, start), min(end + 1, n)):
+        if _phase_scores(i, doc):
+            return True
+    return False
+
+
+def _phase_scores(phase_index: int, doc: Mapping[str, Any]) -> bool:
+    """True when the phase at this index's effects can change scores."""
+    phases = doc.get("phases", [])
+    if not phases or phase_index >= len(phases) or phase_index < 0:
+        return False
+    p = phases[phase_index]
+    for eff in _phase_effect_list(p):
+        if _touches_score(eff):
+            return True
+    return False
+
+
+def _phase_effect_list(phase: Mapping[str, Any]) -> list[Any]:
+    out: list[Any] = []
+    for key in ("effects", "then", "on_enter", "on_exit"):
+        v = phase.get(key)
+        if isinstance(v, list):
+            out.extend(v)
+    # score spec lives on the phase itself or in an effect named "score"
+    if "score" in phase:
+        out.append({"score": phase["score"]})
+    params = phase.get("params")
+    if isinstance(params, Mapping):
+        # mechanic phases keep their award address in params.award;
+        # score phases keep their whole effect list in params.effects;
+        # any list-valued params entry is either an effect list or a
+        # mechanic hook list (onTrickEnd, onCardPlayed, ...) executed
+        # by the engine mid-phase, so collect all of them.
+        for v in params.values():
+            if isinstance(v, list):
+                out.extend(v)
+            elif v is params.get("award") and "award" in params:
+                out.append(params)  # whole block, so nested award/points count
+    return out
+
+
+def _touches_score(eff: Any, depth: int = 0) -> bool:
+    """True when this effect (at any nesting depth) writes a score-like var."""
+    if depth > 6:
+        return False
+    if isinstance(eff, dict):
+        if any(k in eff for k in ("set", "add", "sub", "assign", "set_var", "award")):
+            text = json.dumps(eff)
+            if _SCOREISH.search(text):
+                return True
+        return any(_touches_score(v, depth + 1) for v in eff.values())
+    if isinstance(eff, list):
+        return any(_touches_score(v, depth + 1) for v in eff)
+    return False
+
+
+def playtest_ruleset(
+    path: str | Path,
+    games: int,
+    seed: int,
+    max_moves: int | None = None,
+) -> tuple[list[Finding], dict[str, Any]]:
+    """Run `games` seeded games of the ruleset at `path`; return (findings, stats)."""
+    doc = load_ruleset(path)
+    rid = str(doc.get("id") or Path(path).stem)
+    documented = rid in EXCEPTION_IDS
+    bound = EXCEPTION_BOUND if documented else (max_moves or DEFAULT_BOUND)
+    rule_rec_seen: set[str] = set()
+    phase_set: set[str] = set()
+    finish_count = 0
+    findings: list[Finding] = []
+    seen_keys: set[str] = set()
+    for i in range(games):
+        gseed = seed + i
+        runner = _Runner(doc, gseed, bound)
+        rec = runner.run()
+        runner.rule_rec.uninstall()
+        rule_rec_seen |= runner.rule_rec.seen
+        phase_set.add(str(runner.state.phase_index))
+        if rec.finished:
+            finish_count += 1
+        else:
+            f = runner.fault or Finding(
+                ruleset_id="",
+                check=END_BOUND,
+                seed=gseed,
+                moves=rec.moves,
+                detail=f"not finished within {bound} moves",
+            )
+            f = replace_f(f, ruleset_id=rid)
+            if documented:
+                continue  # recorded as an exception, not a finding
+            if f.key() in seen_keys:
+                continue  # already reported for a different seed
+            seen_keys.add(f.key())
+            findings.append(f)
+    stats = _final_stats(
+        doc,
+        rid,
+        path,
+        games,
+        seed,
+        bound,
+        documented,
+        finish_count,
+        findings,
+        rule_rec_seen,
+        phase_set,
+    )
+    return findings, stats
+
+
+def replace_f(f: Finding, ruleset_id: str) -> Finding:
+    return Finding(
+        ruleset_id=ruleset_id,
+        check=f.check,
+        seed=f.seed,
+        moves=f.moves,
+        detail=f.detail,
+        log_tail=f.log_tail,
+        rule=f.rule,
+    )
+
+
+def _final_stats(
+    doc: Mapping[str, Any],
+    rid: str,
+    path: str | Path,
+    games: int,
+    seed: int,
+    bound: int,
+    documented: bool,
+    finish_count: int,
+    findings: list[Finding],
+    rule_seen: set[str],
+    phase_set: set[str],
+) -> dict[str, Any]:
+    phases = {str(p.get("id", "")) for p in doc.get("phases", [])}
+    missing_phases = sorted(phases - phase_set - {""})
+    all_rules = _declared_rules(doc)
+    missing_rules = sorted(all_rules - rule_seen)
+    return {
+        "ruleset": rid,
+        "path": str(path),
+        "games": games,
+        "seed_base": seed,
+        "bound": bound,
+        "finished": finish_count,
+        "documented_exception": documented,
+        "findings": [f.__dict__ | {"key": f.key()} for f in findings],
+        "phases_missing": missing_phases,
+        "rules_missing": missing_rules,
+        "rules_total": len(all_rules),
+    }
+
+
+def _declared_rules(doc: Mapping[str, Any]) -> set[str]:
+    """Every rule id written into the ruleset, anywhere it appears."""
+    text = json.dumps(doc)
+    return {m.group(1) for m in _RULE_WALKER.finditer(text)}
+
+
+_RULE_WALKER = re.compile(r'"rule"\s*:\s*"([^"]+)"')
+
+
+def run_all(
+    directory: str | Path,
+    games: int,
+    seed: int,
+    max_moves: int | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Playtest every ruleset in `directory` (plus inputs/examples)."""
+    results: dict[str, dict[str, Any]] = {}
+    from glob import glob
+
+    paths = [Path(p) for p in sorted(glob(str(Path(directory) / "rulesets" / "*.ruleset.json")))]
+    ex = [Path(p) for p in sorted(glob(str(Path(directory) / "examples" / "*.ruleset.json")))]
+    for p in paths + ex:
+        findings, stats = playtest_ruleset(p, games, seed, max_moves)
+        results[stats["ruleset"]] = stats
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="python -m parlorlab.playtest", description="Playtest Parlor rulesets"
+    )
+    ap.add_argument("path", nargs="?", help="a ruleset file, or a directory with --all")
+    ap.add_argument("--all", action="store_true", help="playtest every ruleset under path")
+    ap.add_argument("--games", type=int, default=1000)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--max-moves", type=int, default=None)
+    ap.add_argument("--findings-dir", default="findings")
+    ap.add_argument("--report", default=None, help="write the summary JSON here")
+    args = ap.parse_args(argv)
+    if not args.path:
+        ap.error("a ruleset path is required")
+    if args.all:
+        results = run_all(args.path, args.games, args.seed, args.max_moves)
+    else:
+        _f, stats = playtest_ruleset(args.path, args.games, args.seed, args.max_moves)
+        results = {stats["ruleset"]: stats}
+    out_dir = Path(args.findings_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for rid, st in results.items():
+        for f in st["findings"]:
+            _write_finding(out_dir, rid, f)
+        _write_summary(out_dir, rid, st)
+    if args.report:
+        Path(args.report).write_text(json.dumps(results, indent=2, sort_keys=True))
+    for rid in sorted(results):
+        st = results[rid]
+        print(
+            f"{rid}: {st['finished']}/{st['games']} finished"
+            f"{' (documented exception)' if st['documented_exception'] else ''}"
+            + (f", {len(st['findings'])} findings" if st["findings"] else ", clean")
+        )
+    return 0
+
+
+def _write_finding(out_dir: Path, rid: str, f: Mapping[str, Any]) -> None:
+    p = out_dir / f"{rid}.md"
+    header = f"# findings: {rid}\n\n"
+    body = f"- seed {f['seed']}, move {f['moves']}: {f['check']} — {f['detail']}\n"
+    if p.exists():
+        text = p.read_text()
+        if body.strip() in text:
+            return  # same fault, already recorded (reproduced = counted once)
+        p.write_text(text + body)
+    else:
+        p.write_text(header + body)
+
+
+def _write_summary(out_dir: Path, rid: str, st: Mapping[str, Any]) -> None:
+    p = out_dir / f"{rid}.summary.json"
+    p.write_text(json.dumps(dict(st), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

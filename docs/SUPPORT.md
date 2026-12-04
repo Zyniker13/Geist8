@@ -107,3 +107,28 @@ cards, no stock). Two independent causes meet here:
 or similar — so an unfinishable-by-rules deal still terminates and the
 end condition evaluates once. Without it, the interpreter must either
 loop forever or invent a rule the ruleset does not state.
+
+## oh-hell.standard, contract-bridge.rubber (bidding phases)
+
+**Status: play legally; do not reach a finish under the harness's naive
+policies (2026-12-04).** Both are the same class as spades: a bidding
+game whose end condition needs contracts that resolve.
+
+- **oh-hell** (OH-4.1): ladder deals 1..12, target 100. Equal random
+  players' bids don't track their tricks, so most seats miss and the
+  penalty makes score drift downward — it reached −5530 across seats in
+  20,000 moves with only single deals ever reaching +10. The target is
+  approached only by players whose bids are accurate.
+- **contract-bridge.rubber** (BRG-5.1/5.5): a random auction ends on the
+  ladder cap every time (all 64 auctions observed landed on 7NT), the
+  declarer never makes 13 tricks, so below-the-line never reaches 100
+  and `match.games` stays 0 forever while honors pile above the line
+  (9,600+ points). The rubber can never complete.
+
+Both are implemented and rule-exact (bidding ladder, contract scoring,
+rubber bonus expressions verified); the failure is policy, not
+interpretation.
+
+- **What would fix it:** a bidding policy that estimates its own trick
+  count (Monte-Carlo or hand-strength heuristics), as for spades.
+  Recorded for the playtester milestone with the spades entry above.
