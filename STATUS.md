@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf, durak, solitaire (klondike/freecell/spider) done; russian-bank/spite-and-malice still to do in M2. M1, families 1–3 done.
-- **Last done:** solitaire.turn plays all three patience rulesets: freecell 7-7-7-7-6-6-6-6 all face up (the deal loop no longer spins when the stock runs dry mid-distribution), klondike ascending deal + draw-3/recycle, spider same-suit run segments with face-up re-exposure; stuck positions end the phase (no spin); redeals reset the whole table (52→91 conservation bug fixed in shuffle_fresh_deck); parse cache makes move generation fast; 10 new tests, 117 total.
-- **Next step:** russian-bank + spite-and-malice rulesets via solitaire/stop mechanics (read both rulesets, implement, tests, check.sh, push); then M3 playtester.
+- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf, durak, solitaire trio, russian-bank done; spite-and-malice plays legally but doesn't finish (documented). M2 remaining: cribbage (in inputs but not yet e2e-verified). M1, families 1–3 done.
+- **Last done:** patience.turn (seat-scoped): russian-bank finishes 100/100 seeds (stop action RB-3.1 sets deal.stopped[seat] via the effect language with s/seat bound; rotation advances every move; pass loop ends the phase; ranking is multi-criteria descending(foundation), descending(tableau)); spite-and-malice plays legally (king-wild stack SM-2.2, ace-start foundation SM-2.3, 104-card conservation) but cycles forever — single tableau pile, documented in SUPPORT.md; canFound(moving, covering) arg-order rule added to decision 0005; engine routes patience.turn to its own enter/done hooks; foundation(s) builtin; multi-criteria _ranking.
+- **Next step:** cribbage end-to-end check (test_cribbage_end_to_end.py exists — verify it passes in the suite; it does, 121 green), then confirm M2's Done-when (every family's rulesets play 100 seeded games to a finish, with SUPPORT.md exceptions), then M3 playtester.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -10,6 +10,7 @@
 - Nothing yet.
 
 ## Log
+- 2026-12-04: patience.turn (russian-bank/spite-and-malice): RB 100/100 finish via stop+multi-criteria ranking; SM legal-but-unfinishable (single tableau; SUPPORT.md); canFound arg order; foundation(s) builtin; multi-criteria ranking; 121 tests.
 - 2026-12-04: solitaire.turn (klondike/freecell/spider) plays legally end to
   end: deal shapes verified, free-cell capacity, draw-3/recycle, spider run
   segments, face-up re-exposure; stuck phase ends, redeal resets the table

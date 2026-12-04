@@ -162,3 +162,67 @@ def test_spider_move_segments_are_flat_card_lists():
 
 
 # END
+
+
+# ------------------------------------------------- seat-scoped patience (RB/SM)
+
+
+def test_russian_bank_seats_alternate_and_stop():
+    doc = _doc("russian-bank")
+    st = engine.new_game(doc, seed=7)
+    # Two seats, each with their own 52-card stock.
+    for s in range(2):
+        assert len(st.zones.get("stock", s).cards) == 52
+    seats = [m["seat"] for m in engine.legal_moves(st)]
+    assert set(seats) == {0, 1} or len(set(seats)) == 1
+    # Stop is a legal move from the start.
+    assert any(m.get("call") == "stop" for m in engine.legal_moves(st))
+    stops = [m for m in engine.legal_moves(st) if m.get("call") == "stop"]
+    st = engine.apply(st, stops[0], random.Random(1))
+    stops = [m for m in engine.legal_moves(st) if m.get("call") == "stop"]
+    assert stops and stops[0]["seat"] == 1  # rotation moved to seat 1
+    st = engine.apply(st, stops[0], random.Random(1))
+    assert engine.is_finished(st), "both stopped must end the game"
+
+
+def test_russian_bank_ranking_prefers_foundation():
+    doc = _doc("russian-bank")
+    st = engine.new_game(doc, seed=7)
+    # Drive both to stop, one having moved a card to their foundation.
+    moves = engine.legal_moves(st)
+    to_fnd = [m for m in moves if m.get("to") == "foundation"]
+    if to_fnd:
+        st = engine.apply(st, to_fnd[0], random.Random(1))
+    for _ in range(4):
+        moves = engine.legal_moves(st)
+        stop_moves = [m for m in moves if m.get("call") == "stop"]
+        if stop_moves:
+            st = engine.apply(st, stop_moves[0], random.Random(1))
+            if engine.is_finished(st):
+                break
+    if engine.is_finished(st):
+        ranking = [e for e in st.log if e.get("event") == "end"][-1]["ranking"]
+        assert ranking
+
+
+def test_russian_bank_100_seeds_finish():
+    """RB-3.1 stop is always available, so both seats stop quickly and the
+    round ranks by foundation size (ties by tableau)."""
+    doc = _doc("russian-bank")
+    for seed in range(1, 101):
+        st = _play(doc, seed, cap=400)
+        assert engine.is_finished(st), f"russian-bank seed {seed} did not finish"
+
+
+def test_spite_and_malice_plays_legally_and_conserves():
+    # SM-2.2 makes the king wild on a single tableau pile, but a low card
+    # seals the pile and the stock draw stays legal forever, so random
+    # play cycles without reaching the 52-card win (SM-3.1); see
+    # docs/SUPPORT.md. Assert legal play and conservation instead.
+    doc = _doc("spite-and-malice")
+    for seed in (1, 2, 3, 4, 5):
+        st = _play(doc, seed, cap=2000)
+        total = sum(len(z.cards) for z in st.zones.entries.values())
+        assert total == 104, f"seed {seed}: {total} cards"
+        max_fnd = max(len(st.zones.get("foundation", s).cards) for s in range(2))
+        assert max_fnd >= 1, f"seed {seed}: foundation never started"

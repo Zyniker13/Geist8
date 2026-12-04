@@ -54,6 +54,29 @@ policy engineering for the M3 playtester, not rules interpretation.
   classic "empty a column, park kings high" heuristics). Recorded for
   the playtester milestone alongside the spades entry above.
 
+## russian-bank, spite-and-malice (patience.turn)
+
+**russian-bank plays and finishes: both seats can stop from the first
+turn (RB-3.1), the round ranks by foundation size then tableau size
+(RB-4.1), and 100/100 seeds finish within 400 moves under random play.**
+
+**spite-and-malice plays legally end to end but does not reach a finish
+under the harness's naive policies (2026-12-04).** The mechanic is
+implemented and verified: two private 52-card stocks, a single tableau
+pile per seat, king-wild stacking (SM-2.2), ace-start ascending
+foundation (SM-2.3), alternating turns, and full 104-card conservation
+through the pass loop. But the catalogue gives each seat exactly one
+tableau pile built downward: once a low card tops the pile, the cards
+beneath can never reach the ascending foundation, while the stock draw
+(RB/SM-2.1's first alternative) stays legal forever — play cycles
+instead of stalling, and no seat ever reaches 52 foundation cards under
+random or greedy play (0/12 seeds in 20,000 moves).
+
+- **What would fix it:** multiple tableau piles per seat (the standard
+  spite-and-malice has four, giving low cards somewhere to go), which
+  the catalogue's single `tableau` zone does not express. Recorded for
+  the proposals (a multi-pile or per-seat-column zone shape).
+
 ## beggar-my-neighbor (beggar.turn)
 
 **Status: plays legally, cannot finish as catalogued (2026-12-03).**

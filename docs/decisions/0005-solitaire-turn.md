@@ -13,10 +13,12 @@ move-generation profile.
 
 1. **Def argument order.** A stacking def is called as
    `canStack(covering, moving)` — the card already on the pile first, the
-   card being placed second. The catalogue's defs say "one rank above b"
-   while the rule texts say "one rank lower than the card it covers";
-   calling with the covering card first makes the def algebra and the
-   rule text agree without rewriting catalogue data.
+   card being placed second — while a foundation def is called as
+   `canFound(moving, covering)`, because the catalogue writes the two
+   kinds differently ("one rank lower than the card it covers" vs "one
+   rank higher than the card already there"). Calling with the card the
+   rule text names first keeps the def algebra and the rule text aligned
+   without rewriting catalogue data.
 2. **Redeal resets the whole table.** When a deal cycle starts, every
    zone instance is cleared (by entry key, so columned zones whose owner
    is a column index, seat-scoped zones, and deal sources the ruleset
@@ -34,16 +36,25 @@ move-generation profile.
    segment and turns the newly exposed card face up, as KL-3.1/SP-2.1
    require.
 5. **Finishing under a policy, not under uniform random.** Uniform
-   random play never finishes these games (freecell sat at foundation 0
-   through 20,000 moves; the free-cell shuffle is reversible so the state
-   space cycles). The reference policy is deterministic-greedy with an
-   anti-reversal guard and a seeded tiebreak. Finish rates under that
-   policy are reported per game; anything short of 100/100 goes to
-   `docs/SUPPORT.md` under the spades precedent.
+   random play never finishes the shared-pile patience games (freecell
+   sat at foundation 0 through 20,000 moves; the free-cell shuffle is
+   reversible so the state space cycles). The reference policy is
+   deterministic-greedy with an anti-reversal guard and a seeded
+   tiebreak. Finish rates under that policy are reported per game;
+   anything short of 100/100 goes to `docs/SUPPORT.md` under the spades
+   precedent. Seat-scoped patience differs: russian bank finishes 100/100
+   under plain random play because stop is always available, and
+   spite-and-malice cycles forever (single tableau pile; see SUPPORT.md).
 6. **Parse cache.** Def bodies re-parse on every call (`canStack` runs
    per candidate move), which dominated move generation. `expr.parse`
    now memoises by source text (bounded at 4096 entries; parse trees are
    pure functions of their source).
+7. **Seat-scoped patience rotation.** `patience.turn` keeps the acting
+   seat in `mech.pat_turn` and advances it after every move (pass
+   included). A stopped seat still gets its turns but only pass moves,
+   so `mech.pat_passes` counts consecutive passes; once it reaches the
+   seat count the phase is over and the engine ranks by the end
+   `rank` list (multi-criteria, e.g. foundation then tableau).
 
 ## Consequences
 

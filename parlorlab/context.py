@@ -114,6 +114,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
             state.mech.get("last_trick_winner"),
         ),
         "foundations": lambda: _foundations_cards(state),
+        "foundation": lambda s: tuple(state.zones.get("foundation", int(s)).cards),
         "lastDealt": lambda: _last_dealt(state),
         "nextActive": lambda s: int(s),
         "top": lambda zid, owner=None: (

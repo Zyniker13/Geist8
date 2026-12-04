@@ -127,6 +127,11 @@ def _on_phase_enter(state: GameState) -> GameState:
         entered_draw: GameState = draw_enter(state)
         return entered_draw
     if mech in ("solitaire.turn", "patience.turn"):
+        if mech == "patience.turn":
+            from .patience import on_phase_enter as patience_enter
+
+            entered_pat: GameState = patience_enter(state)
+            return entered_pat
         from .solitaire import on_phase_enter as solitaire_enter
 
         entered_sol: GameState = solitaire_enter(state)
@@ -163,6 +168,7 @@ def _register_mechanics() -> None:
         "passing",
         "show",
         "solitaire",
+        "patience",
         "starter",
         "trick",
         "war",
@@ -360,6 +366,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not sol_done(state):
             return state  # patience: runs until the end condition finishes it
+    if phase.get("mechanic") == "patience.turn":
+        from .patience import pat_done
+
+        if not pat_done(state):
+            return state  # seat-scoped patience: runs until both stop / win
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -470,25 +481,55 @@ def _finish(state: GameState, end: dict[str, Any]) -> GameState:
 def _ranking(state: GameState, rank: str, ctx: EvalContext) -> list[Any]:
     if not rank:
         return []
-    # rank is like "ascending(match.score)" or "descending(match.score)"
+    # rank is a comma-separated list of criteria, e.g.
+    # "ascending(match.score)" or "descending(foundation), descending(tableau)":
+    # earlier criteria take precedence over later ones.
     import re
 
-    m = re.match(r"(a|de)scending\((.+)\)", rank)
-    if not m:
+    parts = [p.strip() for p in rank.split(",") if p.strip()]
+    orders: list[list[int]] = []
+    for part in parts:
+        m = re.fullmatch(r"(a|de)scending\((.+)\)", part)
+        if not m:
+            continue
+        values = _rank_values(state, m.group(2), ctx)
+        order = sorted(range(state.num_seats), key=lambda s: values[s])
+        if m.group(1) == "de":
+            order.reverse()
+        orders.append(order)
+    if not orders:
         return []
-    direction, expr = m.group(1), m.group(2)
-    values = _rank_values(state, expr, ctx)
-    order = sorted(range(state.num_seats), key=lambda s: values[s])
-    if direction == "de":
-        order.reverse()
-    return [{"seat": s, "value": values[s]} for s in order]
+    order = orders[0]
+    for later in orders[1:]:
+        # Stable-tie: seats tied so far keep their relative order from the
+        # next criterion (ordering by (index in this criterion, seat) while
+        # partitioning by the previous order).
+        buckets = {s: i for i, s in enumerate(order)}
+        order = sorted(
+            order,
+            key=lambda s: (buckets[s], later.index(s)),
+        )
+    return [{"seat": s, "value": _rank_value_of(state, rank, s, ctx)} for s in order]
+
+
+def _rank_value_of(state: GameState, rank: str, seat: int, ctx: EvalContext) -> Any:
+    """The primary criterion's value for the seat, for the log entry."""
+    import re
+
+    first = rank.split(",")[0].strip()
+    m = re.fullmatch(r"(a|de)scending\((.+)\)", first)
+    if not m:
+        return 0
+    values = _rank_values(state, m.group(2), ctx)
+    return values[seat]
 
 
 def _rank_values(state: GameState, expr: str, ctx: EvalContext) -> list[int]:
     import re
 
     # Supported shapes: match.score (seat vars), match.score[t] handled per team,
-    # handCount, moves.
+    # handCount, moves, and a bare zone name (per-seat card count of that zone,
+    # e.g. russian-bank's "descending(foundation), descending(tableau)").
     m = re.match(r"(?:match|deal|seat)\.([A-Za-z_]\w*)$", expr)
     if m:
         name = m.group(1)
@@ -498,6 +539,13 @@ def _rank_values(state: GameState, expr: str, ctx: EvalContext) -> list[int]:
         return [len(state.zones.cards_of("hand", s)) for s in range(state.num_seats)]
     if expr == "moves":
         return [int(state.mech.get("moves", 0))] * state.num_seats
+    if re.fullmatch(r"[A-Za-z_]\w*", expr) and expr in state.zones.ids:
+        return [
+            len(state.zones.get(expr, s).cards)
+            if state.zones.scopes.get(expr) == "seat"
+            else len(state.zones.get(expr).cards)
+            for s in range(state.num_seats)
+        ]
     return [0] * state.num_seats
 
 
