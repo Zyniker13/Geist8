@@ -5,16 +5,8 @@
   "finished": 1000,
   "games": 1000,
   "path": "proposed-rulesets/0011/tute.ruleset.json",
-  "phases_missing": [
-    "deal",
-    "play",
-    "score"
-  ],
-  "rules_missing": [
-    "TUT-1.1",
-    "TUT-3.2",
-    "TUT-7.1"
-  ],
+  "phases_missing": [],
+  "rules_missing": [],
   "rules_total": 5,
   "ruleset": "tute.proposed",
   "seed_base": 1

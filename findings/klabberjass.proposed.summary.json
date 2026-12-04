@@ -5,15 +5,8 @@
   "finished": 1000,
   "games": 1000,
   "path": "proposed-rulesets/0005/klabberjass.ruleset.json",
-  "phases_missing": [
-    "deal",
-    "play",
-    "score"
-  ],
-  "rules_missing": [
-    "KLJ-1.1",
-    "KLJ-2.2"
-  ],
+  "phases_missing": [],
+  "rules_missing": [],
   "rules_total": 4,
   "ruleset": "klabberjass.proposed",
   "seed_base": 1

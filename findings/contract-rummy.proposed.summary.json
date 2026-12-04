@@ -5,11 +5,7 @@
   "finished": 1000,
   "games": 1000,
   "path": "proposed-rulesets/0001/contract-rummy.ruleset.json",
-  "phases_missing": [
-    "deal",
-    "score",
-    "turn"
-  ],
+  "phases_missing": [],
   "rules_missing": [],
   "rules_total": 0,
   "ruleset": "contract-rummy.proposed",
