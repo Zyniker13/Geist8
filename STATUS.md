@@ -1,16 +1,17 @@
 # Status
 
-- **Current milestone:** M4 — jokers and wild cards (proposal 0001). Unblocks Canasta, Hand and Foot, Contract Rummy, Kalooki fully (decisions 0021, 0028–0030, 0042, 0043); Five Hundred and Bid Whist stay partially blocked (declarer choice, kitty) and get no rulesets.
-- **Last done:** interpreter support pushed (`99364a2` + `c6ed8d3`): `deck.jokers` materialises Joker1..N; joker-aware rank/suit in context/expr/melding; `deck.wilds` ids act as wilds; `all_melds`/`best_melds` substitute wilds into sets and runs; `wildsWorth` prices melded wilds (cached per ruleset+worth). Proposal doc + proposed schema (deckSpec.jokers 0–4, deckSpec.wilds array) + `scripts/check_proposed.py` harness pushed. 144 tests green locally before push; harness probes: joker deck OK, `jokers: 99` correctly rejected.
-- **Next step:** commit + push the four proposed rulesets, notes, findings, checker wiring; then watch CI and close M4.
+- **Current milestone:** M4 done — jokers and wild cards (proposal 0001) delivered and CI green on `758dc41`. **Next milestone: M5 — card-based partnerships (proposal 0005, decision 0018): Sheepshead, Doppelkopf, Klabberjass.**
+- **Last done:** M4 closed. Four proposed rulesets (kalooki, canasta, hand-and-foot, contract-rummy) under `proposed-rulesets/0001/` with `docs/notes/*.md`; each passed `scripts/check_proposed.py` and a 1,000-game playtest with zero findings. Melding fix: wilds excluded from natural rank counts in the set branch (no duplicate ids in a meld); `_record_deadwood` also writes `deal.melded` (meld-zone value at `wildsWorth`). `check_proposed` wired into `check.sh`/CI. `check.sh` 144 tests green; CI success on `758dc41` (and on both earlier M4 pushes).
+- **Next step:** start M5 per `ROADMAP.md`: read decisions 0005 + 0018, write `docs/proposals/0005-…md` + `schema/proposed/0005-…schema.json`, then interpreter support, then Sheepshead/Doppelkopf/Klabberjass rulesets with notes and 1,000-game playtests.
 - **Blocked on:** nothing.
-- Pushed eb60060..c6ed8d3 (interpreter + proposal/schema/harness); CI run queued on c6ed8d3, poller proc_fae2d8d102a4 watching.
+- Pushed 758dc41 (M4 rulesets + checker wiring); CI success.
 
 ## Needs the Maintainer
 
 - Nothing yet.
 
 ## Log
+- 2026-12-04: M4 closed: CI green on 758dc41 (four proposed rulesets, 4×1,000 games clean, checker wired into CI). M5 next: card-based partnerships (Sheepshead, Doppelkopf, Klabberjass).
 - 2026-12-04: M4 rulesets: kalooki/canasta/hand-and-foot/contract-rummy under proposed-rulesets/0001/ + docs/notes/*.md (source links, simplifications); each 1,000-game playtest finished clean (findings/*.proposed.summary.json); melding.wilds set-branch de-dup fix (wilds excluded from natural rank counts) + deal.melded var written beside deadwood; check_proposed wired into check.sh/CI; check.sh 144 green locally.
 - 2026-12-04: M4 interpreter work: wild-aware melding (substitution in sets/runs, one wild per missing card, ≥1 natural per meld), jokers in deck_cards/rank_index/expr members, wildsWorth param; 6 new tests incl. an end-to-end joker rummy game; check.sh 144 green; commits 99364a2 + c6ed8d3 pushed.
 - 2026-12-04: M4 scaffolding: docs/proposals/0001, schema/proposed/0001 (base schema + jokers/wilds only), scripts/check_proposed.py (imports inputs/scripts/consistency.py read-only, swaps SCHEMA_PATH + deck_size).
