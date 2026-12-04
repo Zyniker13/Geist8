@@ -4,7 +4,7 @@
 - **Last done:** euchre no-legal-move wedge fixed (2 gaps): (1) expr evaluator had no no-arg `size()` on lists — `zone('upcard').size() == 1` threw, and phase gating swallowed the exception; (2) phase `when`/`skipIf` was never evaluated — added `_phase_satisfied`/`_skip_unsatisfied` called at every phase-entry point (`_enter_first_action_phase`, `_advance` top, and the auction-close/phase bump). Test driven through `_Runner` (matches sweep policy, was red, now green: seeds 15/24/34/235); full 134-test suite green; euchre 1,000-game sweep: 1000/1000 finished, clean.
 - **Next step:** full 34-ruleset × 1,000-game sweep running in background (started 07:35Z); on completion review findings/, write `docs/PLAYTEST.md`, run check.sh, commit/push M3.
 - **Blocked on:** nothing.
-- CI green on 9b4f2d3 (conservation fixes + findings scaffolding).
+- Pushed 504b495 (phase when/skipIf gating + list .size()) + f7480a1 (import order); CI green on dcf08a7 before it; CI check for f7480a1 pending.
 
 ## Needs the Maintainer
 
