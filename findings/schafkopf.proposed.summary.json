@@ -1,0 +1,22 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 1000,
+  "games": 1000,
+  "path": "proposed-rulesets/0004/schafkopf.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "SKP-1.1",
+    "SKP-2.1",
+    "SKP-3.2"
+  ],
+  "rules_total": 5,
+  "ruleset": "schafkopf.proposed",
+  "seed_base": 1
+}

@@ -1,0 +1,23 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 1000,
+  "games": 1000,
+  "path": "proposed-rulesets/0020/napoleon.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "NAP-1.1",
+    "NAP-2.1",
+    "NAP-3.2",
+    "NAP-4.2"
+  ],
+  "rules_total": 6,
+  "ruleset": "napoleon.proposed",
+  "seed_base": 1
+}
