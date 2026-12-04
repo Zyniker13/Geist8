@@ -10,11 +10,11 @@ from typing import Any
 from parlorlab.engine import apply, is_finished, legal_moves, new_game
 from parlorlab.playtest import (
     RuleRecorder,
-    _Runner,
     _capture_scores,
     _declared_rules,
     _phase_effect_list,
     _phase_scores,
+    _Runner,
     _touches_score,
     playtest_ruleset,
 )
