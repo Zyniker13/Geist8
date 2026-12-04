@@ -1,20 +1,21 @@
 # Status
 
-- **Current milestone:** M4 done — jokers and wild cards (proposal 0001) delivered and CI green on `758dc41`. **Next milestone: M5 — card-based partnerships (proposal 0005, decision 0018): Sheepshead, Doppelkopf, Klabberjass.**
-- **Last done:** M4 closed. Four proposed rulesets (kalooki, canasta, hand-and-foot, contract-rummy) under `proposed-rulesets/0001/` with `docs/notes/*.md`; each passed `scripts/check_proposed.py` and a 1,000-game playtest with zero findings. Melding fix: wilds excluded from natural rank counts in the set branch (no duplicate ids in a meld); `_record_deadwood` also writes `deal.melded` (meld-zone value at `wildsWorth`). `check_proposed` wired into `check.sh`/CI. `check.sh` 144 tests green; CI success on `758dc41` (and on both earlier M4 pushes).
-- **Next step:** start M5 per `ROADMAP.md`: read decisions 0005 + 0018, write `docs/proposals/0005-…md` + `schema/proposed/0005-…schema.json`, then interpreter support, then Sheepshead/Doppelkopf/Klabberjass rulesets with notes and 1,000-game playtests.
+- **Current milestone:** M5 — card-based partnerships (proposal 0005, decision 0018). Proposal + schema + interpreter support pushed; Doppelkopf/Klabberjass rulesets next.
+- **Last done:** `c1ec2d6`: `teams: "assigned"` in `load.py` (numTeams, default 2); `context.py` resolves `team()`/`partner()`/`opponents()` from a seat-scoped var (named `team`, or any seat-scoped var with `assigns: true`; unset seats fall back to seat % num_teams; `team(None)` stays 0); `_team_of_seat` evaluates `team(seat)` for assigned rulesets only — pre-0005 attribution unchanged everywhere else (oh-hell/belote regression caught and fixed). 4 new tests; check.sh 148 green.
+- **Next step:** write `proposed-rulesets/0005/doppelkopf.ruleset.json` and `klabberjass.ruleset.json` with `docs/notes/0005-*.md`, then 1,000-game playtests each, then check.sh + push + CI.
+- **Design note for the rulesets:** assignment rides ordinary effects (`set seat.team[s] to contains(hand(s),'QC') ? 1 : 0`); the assigned var must declare `"initial": "null"` (0 is a real team). ctx must be rebuilt after effects (immutable state). Klabberjass's deal-until-two-aces is approximated by a fixed deal + assignment from ace holdings (documented divergence). Sheepshead rides M6 (picker/called-ace choice = decision 0004 class).
 - **Blocked on:** nothing.
-- Pushed 758dc41 (M4 rulesets + checker wiring); CI success.
 
 ## Needs the Maintainer
 
 - Nothing yet.
 
 ## Log
-- 2026-12-04: M4 closed: CI green on 758dc41 (four proposed rulesets, 4×1,000 games clean, checker wired into CI). M5 next: card-based partnerships (Sheepshead, Doppelkopf, Klabberjass).
-- 2026-12-04: M4 rulesets: kalooki/canasta/hand-and-foot/contract-rummy under proposed-rulesets/0001/ + docs/notes/*.md (source links, simplifications); each 1,000-game playtest finished clean (findings/*.proposed.summary.json); melding.wilds set-branch de-dup fix (wilds excluded from natural rank counts) + deal.melded var written beside deadwood; check_proposed wired into check.sh/CI; check.sh 144 green locally.
-- 2026-12-04: M4 interpreter work: wild-aware melding (substitution in sets/runs, one wild per missing card, ≥1 natural per meld), jokers in deck_cards/rank_index/expr members, wildsWorth param; 6 new tests incl. an end-to-end joker rummy game; check.sh 144 green; commits 99364a2 + c6ed8d3 pushed.
-- 2026-12-04: M4 scaffolding: docs/proposals/0001, schema/proposed/0001 (base schema + jokers/wilds only), scripts/check_proposed.py (imports inputs/scripts/consistency.py read-only, swaps SCHEMA_PATH + deck_size).
+- 2026-12-04: Proposal 0005 + schema pushed (e35fd1d, CI green). Engine support pushed (c1ec2d6): teams assigned mode + team/partner/opponents assigned-var resolution + assigned-only _team_of_seat; 4 tests; check.sh 148 green.
+- 2026-12-04: M4 closed: CI green on 758dc41 (four proposed rulesets, 4×1,000 games clean, checker wired into CI). M5 next: card-based partnerships.
+- 2026-12-04: M4 rulesets: kalooki/canasta/hand-and-foot/contract-rummy under proposed-rulesets/0001/ + docs/notes/*.md (source links, simplifications); each 1,000-game playtest finished clean; melding.wilds set-branch de-dup fix + deal.melded var; check_proposed wired into check.sh/CI.
+- 2026-12-04: M4 interpreter work: wild-aware melding, jokers in deck_cards/rank_index/expr members, wildsWorth param; 6 new tests incl. an end-to-end joker rummy game.
+- 2026-12-04: M4 scaffolding: docs/proposals/0001, schema/proposed/0001, scripts/check_proposed.py (imports snapshot checker read-only, swaps SCHEMA_PATH + deck_size).
 - 2026-12-04: M3 sweep clean and closed (eb60060, CI green): 34 rulesets × 1,000 games, zero findings; 8 documented exceptions in docs/SUPPORT.md; euchre 1000/1000.
 - 2026-12-04: playtester hardening: score-phase detection covers params.award + free effects; `--all` glob fixed; EXCEPTION_IDS exact doc ids + oh-hell/bridge; DEFAULT_BOUND 20k.
 - 2026-12-04: patience.turn (russian-bank/spite-and-malice); solitaire.turn (klondike/freecell/spider) legal end-to-end, naive policies do not finish (SUPPORT.md); decision 0005.
