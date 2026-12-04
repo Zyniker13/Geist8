@@ -1,0 +1,323 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "klabberjass.proposed",
+  "game": "klabberjass",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.klabberjass.name",
+    "default": "Klabberjass"
+  },
+  "summary": {
+    "key": "game.klabberjass.summary",
+    "default": "A German jass game for four: the two players dealt aces lead their partnerships, trump is the exposed card, and the side with more card points wins the deal."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/klabberjass",
+    "objective": "capture-tricks",
+    "tags": [
+      "trick-taking",
+      "hidden-teams",
+      "partnership",
+      "jass"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Klabberjass",
+      "url": "https://www.pagat.com/jass/klabberjass.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "assigned"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C",
+      "2D",
+      "2H",
+      "2S",
+      "3C",
+      "3D",
+      "3H",
+      "3S",
+      "4C",
+      "4D",
+      "4H",
+      "4S",
+      "5C",
+      "5D",
+      "5H",
+      "5S",
+      "6C",
+      "6D",
+      "6H",
+      "6S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 2,
+      "max": 20,
+      "default": 5,
+      "label": {
+        "key": "opt.kj.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "KLJ-4.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "KLJ-1.1",
+      "text": {
+        "key": "rule.klj.1.1",
+        "default": "The 32-card pack (sevens through aces) is dealt, eight cards to each player."
+      }
+    },
+    {
+      "id": "KLJ-1.2",
+      "text": {
+        "key": "rule.klj.1.2",
+        "default": "The two players holding aces are partners for the deal; a player with no ace plays alone against both."
+      }
+    },
+    {
+      "id": "KLJ-2.1",
+      "text": {
+        "key": "rule.klj.2.1",
+        "default": "The last card dealt is the trump-suit card, left face up in its holder's hand."
+      }
+    },
+    {
+      "id": "KLJ-2.2",
+      "text": {
+        "key": "rule.klj.2.2",
+        "default": "The player left of dealer leads; you must follow the suit led if you can. The highest card of the suit led wins the trick, unless a trump is played, in which case the highest trump wins."
+      }
+    },
+    {
+      "id": "KLJ-3.1",
+      "text": {
+        "key": "rule.klj.3.1",
+        "default": "Card points: ace eleven, ten ten, king four, queen three, jack two, others zero; the last trick is worth ten extra."
+      }
+    },
+    {
+      "id": "KLJ-4.1",
+      "text": {
+        "key": "rule.klj.4.1",
+        "default": "A team wins the deal when it takes more card points than the other side; the winning partnership scores one game point, and the first side to reach the target wins the match."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "team": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "null"
+    },
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
+    "aceHolders() -> int": "seats().count(s, seats().exists(x, contains(hand(x), rankOf(x, s))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "KLJ-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 3
+          },
+          {
+            "to": "hand",
+            "each": 2
+          },
+          {
+            "to": "hand",
+            "each": 3
+          }
+        ],
+        "then": [
+          {
+            "forEach": "seat",
+            "do": [
+              {
+                "set": "seat.team[s]",
+                "to": "contains(hand(s), 'AC') || contains(hand(s), 'AD') || contains(hand(s), 'AH') || contains(hand(s), 'AS') && (s == ((contains(hand(0), 'AC') || contains(hand(0), 'AD') || contains(hand(0), 'AH') || contains(hand(0), 'AS')) ? 0 : ((contains(hand(1), 'AC') || contains(hand(1), 'AD') || contains(hand(1), 'AH') || contains(hand(1), 'AS')) ? 1 : ((contains(hand(2), 'AC') || contains(hand(2), 'AD') || contains(hand(2), 'AH') || contains(hand(2), 'AS')) ? 2 : ((contains(hand(3), 'AC') || contains(hand(3), 'AD') || contains(hand(3), 'AH') || contains(hand(3), 'AS')) ? 3 : -1)))) || s == (((((contains(hand(0), 'AC') || contains(hand(0), 'AD') || contains(hand(0), 'AH') || contains(hand(0), 'AS')) ? 0 : ((contains(hand(1), 'AC') || contains(hand(1), 'AD') || contains(hand(1), 'AH') || contains(hand(1), 'AS')) ? 1 : ((contains(hand(2), 'AC') || contains(hand(2), 'AD') || contains(hand(2), 'AH') || contains(hand(2), 'AS')) ? 2 : ((contains(hand(3), 'AC') || contains(hand(3), 'AD') || contains(hand(3), 'AH') || contains(hand(3), 'AS')) ? 3 : -1))))) == 0 ? ((contains(hand(1), 'AC') || contains(hand(1), 'AD') || contains(hand(1), 'AH') || contains(hand(1), 'AS')) ? 1 : ((contains(hand(2), 'AC') || contains(hand(2), 'AD') || contains(hand(2), 'AH') || contains(hand(2), 'AS')) ? 2 : 3)) : ((((contains(hand(0), 'AC') || contains(hand(0), 'AD') || contains(hand(0), 'AH') || contains(hand(0), 'AS')) ? 0 : ((contains(hand(1), 'AC') || contains(hand(1), 'AD') || contains(hand(1), 'AH') || contains(hand(1), 'AS')) ? 1 : ((contains(hand(2), 'AC') || contains(hand(2), 'AD') || contains(hand(2), 'AH') || contains(hand(2), 'AS')) ? 2 : ((contains(hand(3), 'AC') || contains(hand(3), 'AD') || contains(hand(3), 'AH') || contains(hand(3), 'AS')) ? 3 : -1))))) == 1 ? ((contains(hand(2), 'AC') || contains(hand(2), 'AD') || contains(hand(2), 'AH') || contains(hand(2), 'AS')) ? 2 : 3) : ((((contains(hand(0), 'AC') || contains(hand(0), 'AD') || contains(hand(0), 'AH') || contains(hand(0), 'AS')) ? 0 : ((contains(hand(1), 'AC') || contains(hand(1), 'AD') || contains(hand(1), 'AH') || contains(hand(1), 'AS')) ? 1 : ((contains(hand(2), 'AC') || contains(hand(2), 'AD') || contains(hand(2), 'AH') || contains(hand(2), 'AS')) ? 2 : ((contains(hand(3), 'AC') || contains(hand(3), 'AD') || contains(hand(3), 'AH') || contains(hand(3), 'AS')) ? 3 : -1))))) == 2 ? 3 : ((contains(hand(0), 'AC') || contains(hand(0), 'AD') || contains(hand(0), 'AH') || contains(hand(0), 'AS')) ? 0 : ((contains(hand(1), 'AC') || contains(hand(1), 'AD') || contains(hand(1), 'AH') || contains(hand(1), 'AS')) ? 1 : 2))))))) ? 1 : 0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "KLJ-2.2",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "KLJ-2.2"
+        },
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "KLJ-2.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[trick.winner]",
+            "value": "trick.sum(c, cardPoints(c))",
+            "rule": "KLJ-3.1"
+          },
+          {
+            "if": "trick.number == 8",
+            "then": [
+              {
+                "add": "deal.trickPoints[trick.winner]",
+                "value": "10",
+                "rule": "KLJ-3.1"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "KLJ-4.1",
+      "params": {
+        "effects": [
+          {
+            "let": "t0",
+            "be": "sum(seats().filter(s, seat.team[s] == 0).map(s, deal.trickPoints[s]))"
+          },
+          {
+            "let": "t1",
+            "be": "sum(seats().filter(s, seat.team[s] == 1).map(s, deal.trickPoints[s]))"
+          },
+          {
+            "if": "t0 > t1",
+            "then": [
+              {
+                "add": "match.score[0]",
+                "value": "1",
+                "rule": "KLJ-4.1"
+              }
+            ]
+          },
+          {
+            "if": "t1 > t0",
+            "then": [
+              {
+                "add": "match.score[1]",
+                "value": "1",
+                "rule": "KLJ-4.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "KLJ-4.1"
+  },
+  "display": {
+    "layout": "fourAround",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.ace-ten",
+    "params": {}
+  }
+}

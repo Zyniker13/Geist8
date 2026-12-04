@@ -1,0 +1,316 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "doppelkopf.proposed",
+  "game": "doppelkopf",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.doppelkopf.name",
+    "default": "Doppelkopf"
+  },
+  "summary": {
+    "key": "game.doppelkopf.summary",
+    "default": "Four players, hidden teams: the two holders of the queens of clubs play together and score the card points they take."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/doppelkopf",
+    "objective": "capture-tricks",
+    "tags": [
+      "trick-taking",
+      "hidden-teams",
+      "partnership",
+      "trump"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Doppelkopf",
+      "url": "https://www.pagat.com/schafkopf/doko.html",
+      "role": "primary"
+    },
+    {
+      "id": "ddv",
+      "title": "DDV tournament rules",
+      "url": "https://doko-verband.de/regeln/",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "assigned"
+  },
+  "deck": {
+    "base": "euchre-24",
+    "copies": 2
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 60,
+      "max": 720,
+      "default": 240,
+      "label": {
+        "key": "opt.doko.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "DKO-4.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "DKO-1.1",
+      "text": {
+        "key": "rule.dko.1.1",
+        "default": "Two short decks (nines through aces) are shuffled together, twelve cards to each player."
+      }
+    },
+    {
+      "id": "DKO-1.2",
+      "text": {
+        "key": "rule.dko.1.2",
+        "default": "The two players holding the queens of clubs are partners; the partnership is hidden until those cards are played."
+      }
+    },
+    {
+      "id": "DKO-2.1",
+      "text": {
+        "key": "rule.dko.2.1",
+        "default": "The player left of dealer leads; you must follow the suit led if you can. Jacks and queens are always trump, then the ten of hearts, then the remaining diamonds."
+      }
+    },
+    {
+      "id": "DKO-2.2",
+      "text": {
+        "key": "rule.dko.2.2",
+        "default": "The highest trump played wins the trick; with no trump, the highest card of the suit led wins. The trick's winner leads next."
+      }
+    },
+    {
+      "id": "DKO-3.1",
+      "text": {
+        "key": "rule.dko.3.1",
+        "default": "Aces count eleven, tens ten, kings four, queens three, jacks two. The team that takes each trick scores the card points in it, and the last trick adds ten to its side."
+      }
+    },
+    {
+      "id": "DKO-4.1",
+      "text": {
+        "key": "rule.dko.4.1",
+        "default": "The first partnership to reach the target over the deals wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "team": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "null"
+    },
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "healthy": {
+      "scope": "seatMatch",
+      "type": "bool",
+      "initial": "false"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "'D'",
+    "isTrump(c: card) -> bool": "c.rank == 'J' || c.rank == 'Q' || (c.rank == '10' && c.suit == 'H') || c.suit == 'D'",
+    "suitOrder(s: suit) -> int": "s == 'D' ? 4 : (s == 'H' ? 3 : (s == 'S' ? 2 : 1))",
+    "strength(c: card) -> int": "c.rank == 'J' ? 600 + suitOrder(c.suit) : (c.rank == 'Q' ? 500 + suitOrder(c.suit) : (c.rank == '10' && c.suit == 'H' ? 400 : (c.suit == 'D' ? 300 + rankIndex('natural', c.rank) : -rankIndex('natural', c.rank))))",
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
+    "qcHolders() -> int": "seats().count(s, contains(hand(s), 'QC'))",
+    "effectiveSuit(c: card) -> suit": "c.suit"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "DKO-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 12
+          }
+        ],
+        "then": [
+          {
+            "forEach": "seat",
+            "do": [
+              {
+                "set": "seat.team[s]",
+                "to": "contains(hand(s), 'QC') ? 1 : 0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "rule": "DKO-1.2",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "health",
+            "calls": [
+              {
+                "id": "healthy",
+                "sets": [
+                  {
+                    "set": "seat.healthy[seat]",
+                    "to": "true"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "endWhen": "allSeatsHaveBid"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "DKO-2.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "suitOf": "effectiveSuit",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "DKO-2.1"
+        },
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "DKO-2.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[trick.winner]",
+            "value": "trick.sum(c, cardPoints(c))",
+            "rule": "DKO-3.1"
+          },
+          {
+            "if": "trick.number == 12",
+            "then": [
+              {
+                "add": "deal.trickPoints[trick.winner]",
+                "value": "10",
+                "rule": "DKO-3.1"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "DKO-3.1",
+      "params": {
+        "effects": [
+          {
+            "forEach": "seat",
+            "do": [
+              {
+                "add": "match.score[seat.team[s]]",
+                "value": "deal.trickPoints[s]",
+                "rule": "DKO-3.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "DKO-4.1"
+  },
+  "display": {
+    "layout": "fourAround",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.ace-ten",
+    "params": {}
+  }
+}
