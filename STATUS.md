@@ -1,42 +1,23 @@
 # Status
 
-- **Current milestone:** M3 playtester — `parlorlab/playtest.py` + CLI, score guard, rule coverage, exceptions. Sweeps run clean; finishing this milestone's artifacts.
-- **Last done:** euchre no-legal-move wedge fixed (2 gaps): (1) expr evaluator had no no-arg `size()` on lists — `zone('upcard').size() == 1` threw, and phase gating swallowed the exception; (2) phase `when`/`skipIf` was never evaluated — added `_phase_satisfied`/`_skip_unsatisfied` called at every phase-entry point (`_enter_first_action_phase`, `_advance` top, and the auction-close/phase bump). Test driven through `_Runner` (matches sweep policy, was red, now green: seeds 15/24/34/235); full 134-test suite green; euchre 1,000-game sweep: 1000/1000 finished, clean.
-- **Last done:** M3 sweep complete and committed (`0ed6378`): 34 rulesets × 1,000 games on the fixed engine, **zero findings**; euchre 1000/1000 (was 3/1000). 8 documented exceptions (shape limits in docs/SUPPORT.md). docs/PLAYTEST.md + raw report committed; 9 stale pre-fix finding logs removed.
-- **Next step:** push M3 (`d591f3d` + `0ed6378` pending push), then per ROADMAP M4: schema-extension proposals (docs/proposals/) for what the catalogue can't express.
+- **Current milestone:** M4 — jokers and wild cards (proposal 0001). Unblocks Canasta, Hand and Foot, Contract Rummy, Kalooki fully (decisions 0021, 0028–0030, 0042, 0043); Five Hundred and Bid Whist stay partially blocked (declarer choice, kitty) and get no rulesets.
+- **Last done:** interpreter support pushed (`99364a2` + `c6ed8d3`): `deck.jokers` materialises Joker1..N; joker-aware rank/suit in context/expr/melding; `deck.wilds` ids act as wilds; `all_melds`/`best_melds` substitute wilds into sets and runs; `wildsWorth` prices melded wilds (cached per ruleset+worth). Proposal doc + proposed schema (deckSpec.jokers 0–4, deckSpec.wilds array) + `scripts/check_proposed.py` harness pushed. 144 tests green locally before push; harness probes: joker deck OK, `jokers: 99` correctly rejected.
+- **Next step:** four proposed rulesets under `proposed-rulesets/0001/` (kalooki, canasta, hand-and-foot, contract-rummy), each with `docs/notes/<id>.md` naming its rule source by link, passing the checker harness and a 1,000-game playtest — the M4 done-when.
 - **Blocked on:** nothing.
-- Pushed 504b495 (phase gating + .size()) + f7480a1 (import order) + c361f06/e1c0749/babcd7c (PLAYTEST.md renderer); CI green on dcf08a7 and babcd7c/99f1836.
+- Pushed eb60060..c6ed8d3 (interpreter + proposal/schema/harness); CI run queued on c6ed8d3, poller proc_fae2d8d102a4 watching.
 
 ## Needs the Maintainer
 
 - Nothing yet.
 
 ## Log
-- 2026-12-04: playtester hardening: score-phase detection covers params.award + free effects; `--all` glob fixed (rulesets/examples subdirs); EXCEPTION_IDS uses exact doc ids + oh-hell/bridge added; DEFAULT_BOUND 20k; 34-sweep clean except 8 documented exceptions.
-- 2026-12-04: M2 done-when verified: sevens 100/100, cribbage 100/100 added to the suite's evidence (family-4 sweep complete).
-- 2026-12-04: patience.turn (russian-bank/spite-and-malice): RB 100/100 finish via stop+multi-criteria ranking; SM legal-but-unfinishable (single tableau; SUPPORT.md); canFound arg order; foundation(s) builtin; multi-criteria ranking; 121 tests.
-- 2026-12-04: solitaire.turn (klondike/freecell/spider) plays legally end to
-  end: deal shapes verified, free-cell capacity, draw-3/recycle, spider run
-  segments, face-up re-exposure; stuck phase ends, redeal resets the table
-  (conservation bug fixed); naive policies do not finish (SUPPORT.md entry,
-  spades precedent); decision 0005; parse cache; 117 tests.
-- durak (beating.turn) plays end to end: take sweeps to hand, clear swaps
-  roles, throw-ins attacker-only, trump card stays on the table, deal
-  ends on first empty hand; 500/500 finish (2p) and 3–6p finish; 104 tests.
-- 250be71 golf (draw.turn) plays end to end: swap keeps the layout full, knock
-  ends the deal, 9-deal match scores and ranks; 95 tests green.
-
-- 2026-12-03: sevens e2e via layout.turn (92 tests; 20-seed finish, conservation, replay); CI green on war/memory commit.
-- 2026-12-03: beggar documented unfinishable in docs/SUPPORT.md + decision 0004 (5-card deal + 32 stock, only draws on match: 0/10 at 4p); proposed end.stall schema clause.
-- 2026-12-03: war/concentration e2e via war.round + memory.turn (91 tests); war per-seat payments, A-high ranks, empty-hand tie resolution; 40-seed finish + 52-card conservation.
-- 2026-12-03: scopa/cassino e2e via new fishing.capture mechanic (`bfe7040`); _balance_parens loader tolerance for catalogue captureValue; expr max/min folds + scopa/cassino helpers; empty-hand skip; 87 tests.
-- 2026-12-03: president/old-maid/go-fish e2e via climbing.round / passing.turn / fishing.turn (`9a7e87e`); continuous end-check defers to pending score phase; winner() trick fallback; 84 tests.
-- 2026-12-03: rummy/gin/five-hundred e2e via new melding.turn mechanic (`0c4b146`); isGin/loser()/melds() builtins; list .cards in expr; 80 tests.
-- 2026-12-03: crazy-eights e2e via new shedding.turn mechanic (`aebd4fa`); sum() list fix; stock recycle; 73 tests. CI confirmed green (`b25a0f9`).
-- 2026-12-03: oh-hell 100-game finish + spades SUPPORT.md entry (`6dae357`, STATUS `b381daf`); 70 tests. 100-finish bar met for every trick ruleset except spades (documented).
-- 2026-12-03: M2 auction/meld games (`6251e63`): pinochle std+double-deck, skat e2e + replay; `meld.declare`, declarer from highest bid, named ladder; 68 tests.
-- 2026-12-03: M2 trick-family sweep (`3459cd5`): whist/pitch/belote/manille/briscola e2e + replay; 64 tests.
-- 2026-12-03: game-log format + replay tests (`7180196`); snapshot restore (`183ec70`); hearts house overlay e2e (`88d32a1`); 58 tests. M1 done.
-- 2026-12-02: M1 expr evaluator, state, loader with overlay patches + tests; CI green.
-- 2026-12-02: M0 pushed (`8575b39` skeleton + CI, `32e512c` gitignore fix). Python 3.12, uv, deps jsonschema/pytest per ROADMAP; decision `docs/decisions/0001-toolchain.md`. CI runs took ~6h to appear but all green.
-- 2026-12-02: repository set up with README, AGENTS, ROADMAP, STATUS and the catalogue snapshot in `inputs/`.
+- 2026-12-04: M4 interpreter work: wild-aware melding (substitution in sets/runs, one wild per missing card, ≥1 natural per meld), jokers in deck_cards/rank_index/expr members, wildsWorth param; 6 new tests incl. an end-to-end joker rummy game; check.sh 144 green; commits 99364a2 + c6ed8d3 pushed.
+- 2026-12-04: M4 scaffolding: docs/proposals/0001, schema/proposed/0001 (base schema + jokers/wilds only), scripts/check_proposed.py (imports inputs/scripts/consistency.py read-only, swaps SCHEMA_PATH + deck_size).
+- 2026-12-04: M3 sweep clean and closed (eb60060, CI green): 34 rulesets × 1,000 games, zero findings; 8 documented exceptions in docs/SUPPORT.md; euchre 1000/1000.
+- 2026-12-04: playtester hardening: score-phase detection covers params.award + free effects; `--all` glob fixed; EXCEPTION_IDS exact doc ids + oh-hell/bridge; DEFAULT_BOUND 20k.
+- 2026-12-04: patience.turn (russian-bank/spite-and-malice); solitaire.turn (klondike/freecell/spider) legal end-to-end, naive policies do not finish (SUPPORT.md); decision 0005.
+- 2026-12-03: durak e2e (beating.turn); golf (draw.turn); sevens e2e via layout.turn; beggar documented unfinishable + decision 0004; war/concentration e2e.
+- 2026-12-03: scopa/cassino e2e via fishing.capture (`bfe7040`); president/old-maid/go-fish e2e (`9a7e87e`); rummy/gin/five-hundred e2e via melding.turn (`0c4b146`); crazy-eights e2e via shedding.turn (`aebd4fa`).
+- 2026-12-03: oh-hell 100-game finish + spades SUPPORT.md entry; M2 auction/meld games (pinochle, skat); trick-family sweep (whist/pitch/belote/manille/briscola).
+- 2026-12-03: game-log format + replay tests (`7180196`); hearts house overlay e2e; M1 done.
+- 2026-12-02: M1 expr evaluator, state, loader with overlay patches + tests; M0 skeleton + CI; repo set up with catalogue snapshot in `inputs/`.
