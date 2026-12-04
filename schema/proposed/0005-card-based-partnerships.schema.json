@@ -452,6 +452,10 @@
         },
         "initial": {
           "type": "string"
+        },
+        "assigns": {
+          "type": "boolean",
+          "description": "Proposal 0005: when teams is assigned, marks the seat-scoped var that team()/partner()/opponents() consult. The var named team is the default without this flag."
         }
       },
       "required": [

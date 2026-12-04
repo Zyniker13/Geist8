@@ -53,6 +53,25 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "deal_index": state.deal_index,
         "leftOfDealer": (state.dealer + 1) % state.num_seats,
     }
+    # Proposal 0005: card-based partnerships. When the ruleset assigns teams
+    # at runtime ("teams": "assigned"), a seat's team is the value of the
+    # designated seat-scoped var (default name `team`) — set by ordinary
+    # effects from the dealt hands. Unset seats read as their own team, so a
+    # ruleset that never assigns behaves like a per-seat team table.
+    assigned_var: str | None = None
+    if state.ruleset.get("players", {}).get("teams") == "assigned":
+        declared = state.ruleset.get("vars", {})
+        if "team" in declared and state.var_scope.get("team") == "seat":
+            assigned_var = "team"
+        else:
+            assigned_var = next(
+                (
+                    name
+                    for name, spec in declared.items()
+                    if spec.get("scope", "").startswith("seat") and spec.get("assigns", False)
+                ),
+                None,
+            )
 
     def lookup(name: str) -> Any:
         if name in lookup_names:
@@ -77,9 +96,9 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "seats": lambda: list(range(state.num_seats)),
         "teams": lambda: list(range(state.num_teams)),
         "left": _left(state),
-        "partner": _partner(state),
-        "team": lambda s: int(s) % state.num_teams if s is not None else 0,
-        "opponents": _opponents(state),
+        "partner": _partner(state, assigned_var),
+        "team": _team_fn(state, assigned_var),
+        "opponents": _opponents(state, assigned_var),
         "rankIndex": rank_index,
         "colorOf": _suit_color,
         "isRed": lambda suit: _suit_color(suit) == "R",
@@ -156,23 +175,70 @@ def _left(state: GameState) -> Any:
     return fn
 
 
-def _partner(state: GameState) -> Any:
+def _assigned_team(state: GameState, assigned_var: str | None, seat: int) -> int | None:
+    """The seat's team from the assigned var (proposal 0005), or None when
+    the var has no assignment for the seat yet (or no var is designated).
+    The var declares initial "null"; 0 is a legitimate team, not a sentinel."""
+    if assigned_var is None:
+        return None
+    value = state.vars["seat"].get(assigned_var, {}).get(seat)
+    if value is None:
+        return None
+    try:
+        return int(value) % state.num_teams
+    except (TypeError, ValueError):
+        return None
+
+
+def _team_of(state: GameState, assigned_var: str | None) -> Any:
     def fn(seat: Any) -> int:
-        if state.num_teams == state.num_seats:
-            return int(seat)  # no teams: everyone is their own partner
-        return (int(seat) + state.num_seats // 2) % state.num_seats
+        # team(None) happens in rules (holderOf of an unheld card): 0, as before.
+        if seat is None:
+            return 0
+        s = int(seat)
+        if assigned_var is not None:
+            assigned = _assigned_team(state, assigned_var, s)
+            if assigned is not None:
+                return assigned
+        return s % state.num_teams if s is not None else 0
 
     return fn
 
 
-def _opponents(state: GameState) -> Any:
+def _team_fn(state: GameState, assigned_var: str | None) -> Any:
+    return _team_of(state, assigned_var)
+
+
+def _partner(state: GameState, assigned_var: str | None) -> Any:
+    team_of = _team_of(state, assigned_var)
+
+    def fn(seat: Any) -> int:
+        s = int(seat)
+        if state.num_teams == state.num_seats:
+            return s  # no teams: everyone is their own partner
+        mine = team_of(s)
+        if assigned_var is not None:
+            # The partner is the other seat mapped to the same team; with
+            # more than two per team the first other member wins.
+            for other in range(state.num_seats):
+                if other != s and team_of(other) == mine:
+                    return other
+            return s
+        return (s + state.num_seats // 2) % state.num_seats
+
+    return fn
+
+
+def _opponents(state: GameState, assigned_var: str | None) -> Any:
+    team_of = _team_of(state, assigned_var)
+
     def fn(seat: Any) -> Any:
         s = int(seat)
         if state.num_teams == state.num_seats:
             out = [i for i in range(state.num_seats) if i != s]
         else:
-            my_team = s % state.num_teams
-            out = [i for i in range(state.num_seats) if i % state.num_teams != my_team]
+            my_team = team_of(s)
+            out = [i for i in range(state.num_seats) if team_of(i) != my_team]
         # One opponent means "the opponent" — rules index vars with it.
         return out[0] if len(out) == 1 else out
 

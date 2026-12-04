@@ -191,6 +191,11 @@ def new_state(
     teams_mode = players.get("teams", "none")
     if teams_mode == "partnershipOpposite":
         num_teams = 2
+    elif teams_mode == "assigned":
+        # Proposal 0005: card-based partnerships. The ruleset assigns seats to
+        # teams at runtime by writing a seat-scoped var (team/partner/opponents
+        # consult it); before any assignment seats read as their own team.
+        num_teams = int(players.get("numTeams", 2))
     else:
         num_teams = n  # every seat is its own team
     zone_ids = tuple(z["id"] for z in doc["zones"])

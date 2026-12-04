@@ -54,7 +54,9 @@ functions that consult a per-seat team table when the ruleset names it:
    'QC') ? 1 : 0` in a phase's `before`, in `deal.then`, or in
    `onTrickEnd`. No new effect verb, no new mechanic: the assignment is
    rules text, visible in the ruleset, in the same effect language every
-   other rule uses.
+   other rule uses. A var named `team` (seat scope) is the default the
+   functions consult; any other seat-scoped var can be marked with
+   `"assigns": true` on its declaration.
 2. **`team(s)`** returns that var's value for `s` when the ruleset uses
    `teams: "assigned"` (falling back to `s % 2` before assignment or when
    the var is unset). `partner(s)` and `opponents(s)` follow from it:

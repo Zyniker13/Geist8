@@ -309,11 +309,17 @@ def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameSt
 def _team_of_seat(state: GameState, seat: Seat) -> int:
     from .context import build_ctx
 
-    try:
-        state2, ctx = build_ctx(state)
-        return int(ctx.lookup("team")(seat) if callable(ctx.lookup("team")) else ctx.lookup("team"))
-    except Exception:
-        return seat % 2
+    # Proposal 0005: only assigned-team rulesets get state-dependent team
+    # attribution here. Everything else keeps the pre-0005 behavior exactly
+    # (the lookup raises for teams: none, falling back to seat % 2), so no
+    # existing ruleset's scoring changes.
+    if state.ruleset.get("players", {}).get("teams") == "assigned":
+        try:
+            state2, ctx = build_ctx(state)
+            return int(evaluate_source(f"team({int(seat)})", ctx))
+        except Exception:
+            return seat % 2
+    return seat % 2
 
 
 def _current_phase_of(state: GameState) -> dict[str, Any]:
