@@ -1,0 +1,390 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "coinche.proposed",
+  "game": "coinche",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.coinche.name",
+    "default": "Coinche"
+  },
+  "summary": {
+    "key": "game.coinche.summary",
+    "default": "The French auctioned Belote: players bid contracts (a point target with a trump suit) in turn, any opponent may double the standing contract out of turn (the coinche), the declaring side then tries to make its target, and the first side to the game target wins."
+  },
+  "classification": {
+    "pagat": "jass/coinche",
+    "objective": "point-trick",
+    "tags": [
+      "trick-taking",
+      "point-trick",
+      "partnership",
+      "piquet",
+      "auction"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Coinche (Belote Contrée)",
+      "url": "https://www.pagat.com/jass/coinche.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C", "2D", "2H", "2S",
+      "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S",
+      "5C", "5D", "5H", "5S",
+      "6C", "6D", "6H", "6S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "7", "8", "9", "10", "J", "Q", "K", "A"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 101,
+      "max": 2010,
+      "default": 505,
+      "label": {
+        "key": "opt.coinche.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "CCH-6.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "CCH-1.1",
+      "text": {
+        "key": "rule.cch.1.1",
+        "default": "The Piquet pack of thirty-two cards is dealt out, eight cards to each of the four players sitting in partnerships of opposite seats."
+      }
+    },
+    {
+      "id": "CCH-2.1",
+      "text": {
+        "key": "rule.cch.2.1",
+        "default": "Starting at the dealer's left, players in turn either pass or bid a contract: a number of points from eighty to one hundred sixty in steps of ten, together with a trump suit. Each bid must be higher than the last, either a larger number or the same number with a higher suit (spades, hearts, clubs, diamonds ascending as suits are compared)."
+      }
+    },
+    {
+      "id": "CCH-2.2",
+      "text": {
+        "key": "rule.cch.2.2",
+        "default": "While the auction is open, a player may say coinche (double the opponents' standing contract) at any time, out of turn; saying it ends the bidding at once, except that a member of the declaring side may answer surcoinche (redouble), which doubles the score again and also ends the bidding."
+      }
+    },
+    {
+      "id": "CCH-3.1",
+      "text": {
+        "key": "rule.cch.3.1",
+        "default": "The declaring side plays the contract: its member who made the highest bid leads the first trick, trump is the bid suit, and the side must take at least the number of card points equal to its bid target counting the last-trick ten toward the total."
+      }
+    },
+    {
+      "id": "CCH-3.2",
+      "text": {
+        "key": "rule.cch.3.2",
+        "default": "Players must follow suit if they can; a player who cannot follow suit may play any card. Cards rank ace high down to seven in every suit, with the jack of trump ranking above the ace and the nine of trump between the ace and ten."
+      }
+    },
+    {
+      "id": "CCH-4.1",
+      "text": {
+        "key": "rule.cch.4.1",
+        "default": "Each trick's point value is the sum of its cards' values: ace eleven, ten ten, king four, queen three, jack two, and the nine of trump one. The last trick is worth ten extra points to the side that wins it."
+      }
+    },
+    {
+      "id": "CCH-5.1",
+      "text": {
+        "key": "rule.cch.5.1",
+        "default": "When the declaring side reaches its contract it scores the contract target plus card points; if it fails, the opposing side scores the contract target plus one hundred sixty, all multiplied by two when the contract was coinched and by four when surcoinched."
+      }
+    },
+    {
+      "id": "CCH-6.1",
+      "text": {
+        "key": "rule.cch.6.1",
+        "default": "The first side to reach the game target (five hundred five by default) wins the game."
+      }
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "bid": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "bidSuit": {
+      "scope": "seatDeal",
+      "type": "suit?",
+      "initial": "null"
+    },
+    "declarer": {
+      "scope": "deal",
+      "type": "seat?",
+      "initial": "null"
+    },
+    "coinched": {
+      "scope": "deal",
+      "type": "bool",
+      "initial": "false"
+    },
+    "surcoinched": {
+      "scope": "deal",
+      "type": "bool",
+      "initial": "false"
+    },
+    "lastTrick": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "null"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "deal.bidSuit[deal.declarer]",
+    "target() -> int": "deal.bid[deal.declarer]",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? (c.rank == 'J' ? 120 : (c.rank == '9' ? 110 : (c.rank == 'A' ? 108 : (c.rank == '10' ? 107 : (c.rank == 'K' ? 106 : (c.rank == 'Q' ? 105 : (c.rank == '8' ? 104 : 103))))))) : (c.rank == 'A' ? 8 : (c.rank == '10' ? 7 : (c.rank == 'K' ? 6 : (c.rank == 'Q' ? 5 : (c.rank == '9' ? 4 : (c.rank == '8' ? 3 : (c.rank == '7' ? 2 : 1)))))))",
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : (c.rank == '9' && c.suit == trumpSuit() ? 1 : 0)))))",
+    "multiplier() -> int": "deal.surcoinched ? 4 : (deal.coinched ? 2 : 1)",
+    "declaring() -> team": "team(bidWinner())",
+    "defending() -> team": "opponents(team(bidWinner()))",
+    "bidWinner() -> seat": "seats().filter(p, deal.bid[p] == seats().max(q, deal.bid[q]))[0]"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "ai": {
+    "profile": "trick.partnership",
+    "params": {}
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "CCH-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "auction",
+      "mechanic": "auction.rounds",
+      "rule": "CCH-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {
+                "id": "pass",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "0"
+                  }
+                ]
+              },
+              {
+                "id": "bid80",
+                "allowed": "seats().exists(q, deal.bid[q] > 0) ? false : true",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "80"
+                  },
+                  {
+                    "set": "deal.bidSuit[seat]",
+                    "to": "param"
+                  }
+                ],
+                "param": "suit",
+                "paramTo": "deal.bidSuit[seat]"
+              }
+            ]
+          }
+        ],
+        "anyTime": {
+          "calls": [
+            {
+              "id": "coinche",
+              "allowed": "seats().exists(q, deal.bid[q] > 0) && !deal.coinched && team(seat) != teamOfBid()",
+              "sets": [
+                {
+                  "set": "deal.coinched",
+                  "to": "true"
+                }
+              ],
+              "rule": "CCH-2.2"
+            },
+            {
+              "id": "surcoinche",
+              "allowed": "deal.coinched && !deal.surcoinched && team(seat) == team(deal.declarer)",
+              "sets": [
+                {
+                  "set": "deal.surcoinched",
+                  "to": "true"
+                }
+              ],
+              "rule": "CCH-2.2"
+            }
+          ],
+          "closes": "deal.coinched"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "CCH-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "CCH-3.2"
+        },
+        "firstLeader": "deal.declarer",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "CCH-3.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardValue(c))",
+            "rule": "CCH-4.1"
+          },
+          {
+            "if": "trick.count(c, true) == 4",
+            "then": [
+              {
+                "set": "deal.lastTrick",
+                "to": "team(trick.winner)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "declaring()"
+          },
+          {
+            "let": "o",
+            "be": "defending()"
+          },
+          {
+            "let": "tt",
+            "be": "deal.trickPoints[t] + (deal.lastTrick == t ? 10 : 0)"
+          },
+          {
+            "if": "tt >= target()",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "target() + tt",
+                "rule": "CCH-5.1"
+              }
+            ]
+          },
+          {
+            "if": "tt < target()",
+            "then": [
+              {
+                "add": "match.score[o]",
+                "value": "(target() + 160) * multiplier()",
+                "rule": "CCH-5.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "CCH-6.1"
+  }
+}

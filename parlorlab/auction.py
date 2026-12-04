@@ -81,7 +81,117 @@ def legal_auction_moves(state: Any, phase: dict[str, Any]) -> list[dict[str, Any
                 moves.append({"seat": turn, "call": call["id"], "param": v})
         else:
             moves.append({"seat": turn, "call": call["id"]})
+    # Proposal 0006: anyTime calls are offered to every seat whose `allowed`
+    # admits it, regardless of the rotation — the coinche can be sprung at
+    # any moment while the auction is open.
+    moves.extend(_anytime_moves(state, params, ctx))
     return moves
+
+
+def _anytime_moves(state: Any, params: dict[str, Any], ctx: EvalContext) -> list[dict[str, Any]]:
+    """Legal out-of-turn calls (proposal 0006's `anyTime` block)."""
+    spec = params.get("anyTime")
+    if not isinstance(spec, dict):
+        return []
+    if state.mech.get("anytime_spent"):
+        return []
+    out: list[dict[str, Any]] = []
+    for seat in range(state.num_seats):
+        inner = EvalContext(
+            lookup=_seat_lookup(ctx, seat), functions=ctx.functions
+        )
+        for call in spec.get("calls", []):
+            allowed = call.get("allowed", "true")
+            if str(allowed) != "true":
+                try:
+                    ok = bool(evaluate_source(str(allowed), inner))
+                except Exception:
+                    ok = True
+                if not ok:
+                    continue
+            if "param" in call:
+                for v in _call_values(state, call, inner):
+                    out.append({"seat": seat, "call": call["id"], "param": v})
+            else:
+                out.append({"seat": seat, "call": call["id"]})
+    return out
+
+
+def _seat_lookup(ctx: EvalContext, seat: int) -> Any:
+    """An eval lookup with `seat` bound to the acting seat (proposal 0006)."""
+
+    def lookup(name: str) -> Any:
+        return seat if name == "seat" else ctx.lookup(name)
+
+    return lookup
+
+
+def _apply_anytime_call(state: Any, any_spec: dict[str, Any], move: dict[str, Any]) -> Any:
+    """Run an out-of-turn call (proposal 0006): sets with `seat` bound, no
+    rotation advance, then `closes` (end the auction) or `after` (jump to
+    the named round)."""
+    calls = {c["id"]: c for c in any_spec.get("calls", [])}
+    call = calls[move["call"]]
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    seat = int(move["seat"])
+    call_view = {"id": move["call"], "param": move.get("param")}
+    inner = EvalContext(
+        lookup=lambda n: call_view if n == "call" else (seat if n == "seat" else ctx.lookup(n)),
+        functions=ctx.functions,
+    )
+    for set_effect in call.get("sets", []):
+        if "param" in set_effect and "paramTo" in set_effect:
+            continue
+        to_src = set_effect.get("to", "true")
+        if to_src == "param":
+            value: Any = move.get("param")
+        else:
+            value = evaluate_source(str(to_src), inner)
+        state = _assign_effect(state, set_effect["set"], value, inner)
+    if "param" in call and "paramTo" in call:
+        target = call["paramTo"]
+        state = _assign_effect(state, target, move.get("param"), inner)
+    # Re-read the context after the sets: `closes`/`after` must see values
+    # the call itself wrote (the same staleness class the M6 score-phase
+    # fix addressed).
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    inner = EvalContext(
+        lookup=lambda n: call_view if n == "call" else (seat if n == "seat" else ctx.lookup(n)),
+        functions=ctx.functions,
+    )
+    state = replace(
+        state,
+        log=state.log + ({"event": "call", "seat": seat, "call": move["call"]},),
+        mech={**state.mech, "anytime_spent": True},
+    )
+    after = any_spec.get("after")
+    if after:
+        rounds = state.ruleset["phases"][_params_phase_index(state)]["params"].get("rounds", [])
+        for j, r in enumerate(rounds):
+            if r.get("id") == after:
+                return replace(
+                    state,
+                    mech={
+                        **state.mech,
+                        "auction_round": j,
+                        "auction_turn": _rotation_start(state, any_spec, r),
+                        "auction_calls": 0,
+                    },
+                )
+    closes = any_spec.get("closes")
+    if closes:
+        try:
+            if bool(evaluate_source(str(closes), inner)):
+                return _close_auction(state, _params(state))
+        except Exception:
+            pass
+    return state
+
+
+def _params_phase_index(state: Any) -> int:
+    return int(state.phase_index)
 
 
 def _call_values(state: Any, call: dict[str, Any], ctx: EvalContext) -> list[Any]:
@@ -125,6 +235,11 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
     params = _params(state)
     rounds = params.get("rounds", [])
     round_i = state.mech.get("auction_round", 0)
+    any_spec = params.get("anyTime")
+    if isinstance(any_spec, dict) and any(
+        c["id"] == move["call"] for c in any_spec.get("calls", [])
+    ):
+        return _apply_anytime_call(state, any_spec, move)
     rnd = rounds[round_i]
     calls = {c["id"]: c for c in rnd.get("calls", [])}
     call = calls[move["call"]]
