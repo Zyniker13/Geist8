@@ -1,0 +1,23 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 1000,
+  "games": 1000,
+  "path": "proposed-rulesets/0005/doppelkopf.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "DKO-1.1",
+    "DKO-1.2",
+    "DKO-2.1",
+    "DKO-4.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "doppelkopf.proposed",
+  "seed_base": 1
+}
