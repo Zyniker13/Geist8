@@ -10,3 +10,5 @@ uv run --frozen python -m mypy parlorlab
 uv run --frozen python -m pytest -q tests
 # The snapshot's own checker, run against inputs/.
 uv run --frozen python inputs/scripts/consistency.py
+# The proposed-schema checker for proposed-rulesets/ (proposal 0001).
+uv run --frozen python scripts/check_proposed.py

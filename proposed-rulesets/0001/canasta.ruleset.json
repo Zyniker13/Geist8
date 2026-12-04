@@ -1,0 +1,138 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "canasta.proposed",
+  "kind": "base",
+  "version": "1.0.0",
+  "game": "canasta",
+  "name": { "key": "game.canasta-proposed.name", "default": "Canasta" },
+  "summary": {
+    "key": "game.canasta-proposed.summary",
+    "default": "The classic two-deck rummy: meld sevens of a rank toward canastas, jokers and deuces are wild at 50 points, and the first to 1,500 wins."
+  },
+  "classification": {
+    "pagat": "outplay/melding/canasta",
+    "objective": "meld",
+    "tags": ["melding", "wilds", "jokers", "knock", "deadwood"]
+  },
+  "display": { "layout": "twoAcross", "scoreSheet": ["score"] },
+  "engine": ">=1.0",
+  "ai": { "profile": "meld.canasta", "params": {} },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Canasta (classic)",
+      "url": "https://www.pagat.com/rummy/canasta.html",
+      "role": "primary"
+    }
+  ],
+  "rules": [
+    {
+      "id": "CAN-1.1",
+      "text": {
+        "key": "rule.canasta.1.1",
+        "default": "Two 52-card packs plus four jokers are shuffled together; each player receives thirteen cards."
+      }
+    },
+    {
+      "id": "CAN-1.2",
+      "text": {
+        "key": "rule.canasta.1.2",
+        "default": "On each turn a player draws from the stock or takes the top discard, may lay down sets of a rank, and ends by discarding one card."
+      }
+    },
+    {
+      "id": "CAN-2.1",
+      "text": {
+        "key": "rule.canasta.2.1",
+        "default": "Jokers and deuces are wild and count 50 points apiece when melded or caught in the hand."
+      }
+    },
+    {
+      "id": "CAN-3.1",
+      "text": {
+        "key": "rule.canasta.3.1",
+        "default": "A meld of seven or more cards of one rank is a canasta; a player who melds every card but one goes out."
+      }
+    },
+    {
+      "id": "CAN-4.1",
+      "text": {
+        "key": "rule.canasta.4.1",
+        "default": "The first player to reach or pass 1,500 points across deals wins; a deal's score is melded value minus deadwood."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner" },
+    { "id": "stock", "scope": "shared", "visibility": "public", "faceDown": true },
+    { "id": "discard", "scope": "shared", "visibility": "public" },
+    { "id": "meld", "scope": "seat", "visibility": "public" }
+  ],
+  "players": { "counts": [2, 3, 4], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2, "jokers": 4, "wilds": ["2C", "2D", "2H", "2S"] },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "options": [],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "deadwood": { "scope": "seatDeal", "type": "int", "initial": "0" },
+    "melded": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {},
+  "setup": { "firstDealer": "first", "dealerRotation": "left" },
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= 1500)",
+    "rank": "descending(match.score)",
+    "ties": "impossible"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "params": {
+        "packets": [{ "to": "hand", "each": 13 }],
+        "turnOver": { "from": "stock", "to": "discard", "count": 1 }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": { "from": "stock", "orDiscard": "discard" },
+        "discard": { "to": "discard", "count": 1 },
+        "melds": ["set"],
+        "wildsWorth": 50,
+        "goOut": { "when": "wholeHandMelded" },
+        "stockExhausted": { "endDeal": true }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "w", "be": "winner()" },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "s == w",
+                "then": [
+                  { "add": "match.score[s]", "value": "deal.melded[s]" }
+                ],
+                "else": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "deal.melded[s] - deal.deadwood[s]"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

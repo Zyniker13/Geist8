@@ -1,0 +1,139 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "kalooki.proposed",
+  "kind": "base",
+  "version": "1.0.0",
+  "game": "kalooki",
+  "name": { "key": "game.kalooki-proposed.name", "default": "Kalooki" },
+  "summary": {
+    "key": "game.kalooki-proposed.summary",
+    "default": "Two-deck rummy with jokers: build sets and runs, go out or knock, and the losers take on their deadwood until someone reaches 101."
+  },
+  "classification": {
+    "pagat": "outplay/melding/kalooki",
+    "objective": "meld",
+    "tags": ["melding", "wilds", "jokers", "knock", "deadwood"]
+  },
+  "display": { "layout": "twoAcross", "scoreSheet": ["score"] },
+  "engine": ">=1.0",
+  "ai": { "profile": "meld.kalooki", "params": {} },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Kalookie",
+      "url": "https://www.pagat.com/rummy/kalookie.html",
+      "role": "primary"
+    },
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Kalooki",
+      "url": "https://en.wikipedia.org/wiki/Kalooki",
+      "role": "secondary"
+    }
+  ],
+  "rules": [
+    {
+      "id": "KAL-1.1",
+      "text": {
+        "key": "rule.kalooki.1.1",
+        "default": "Two 52-card packs plus two jokers are shuffled together; each player receives thirteen cards."
+      }
+    },
+    {
+      "id": "KAL-1.2",
+      "text": {
+        "key": "rule.kalooki.1.2",
+        "default": "On each turn a player draws from the stock or takes the top discard, may lay down sets of three or four of a rank or runs of three or more of one suit, and ends by discarding one card."
+      }
+    },
+    {
+      "id": "KAL-2.1",
+      "text": {
+        "key": "rule.kalooki.2.1",
+        "default": "A joker may stand for any card in a meld; when the hand is scored a melded joker counts as the card it stands for."
+      }
+    },
+    {
+      "id": "KAL-3.1",
+      "text": {
+        "key": "rule.kalooki.3.1",
+        "default": "A player who melds everything but one card goes out; when a deal ends, every other player's deadwood counts against them."
+      }
+    },
+    {
+      "id": "KAL-4.1",
+      "text": {
+        "key": "rule.kalooki.4.1",
+        "default": "The first player to reach or pass 101 points across deals loses; the lowest total wins."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner" },
+    { "id": "stock", "scope": "shared", "visibility": "public", "faceDown": true },
+    { "id": "discard", "scope": "shared", "visibility": "public" },
+    { "id": "meld", "scope": "seat", "visibility": "public" }
+  ],
+  "players": { "counts": [2, 3, 4], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2, "jokers": 2 },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "options": [],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "deadwood": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {},
+  "setup": { "firstDealer": "first", "dealerRotation": "left" },
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= 101)",
+    "rank": "ascending(match.score)",
+    "ties": "shared"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "params": {
+        "packets": [{ "to": "hand", "each": 13 }],
+        "turnOver": { "from": "stock", "to": "discard", "count": 1 }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": { "from": "stock", "orDiscard": "discard" },
+        "discard": { "to": "discard", "count": 1 },
+        "melds": ["set", "run"],
+        "goOut": { "when": "wholeHandMelded" },
+        "stockExhausted": { "endDeal": true }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "w", "be": "winner()" },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "s != w",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "deal.deadwood[s]"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 - **Current milestone:** M4 — jokers and wild cards (proposal 0001). Unblocks Canasta, Hand and Foot, Contract Rummy, Kalooki fully (decisions 0021, 0028–0030, 0042, 0043); Five Hundred and Bid Whist stay partially blocked (declarer choice, kitty) and get no rulesets.
 - **Last done:** interpreter support pushed (`99364a2` + `c6ed8d3`): `deck.jokers` materialises Joker1..N; joker-aware rank/suit in context/expr/melding; `deck.wilds` ids act as wilds; `all_melds`/`best_melds` substitute wilds into sets and runs; `wildsWorth` prices melded wilds (cached per ruleset+worth). Proposal doc + proposed schema (deckSpec.jokers 0–4, deckSpec.wilds array) + `scripts/check_proposed.py` harness pushed. 144 tests green locally before push; harness probes: joker deck OK, `jokers: 99` correctly rejected.
-- **Next step:** four proposed rulesets under `proposed-rulesets/0001/` (kalooki, canasta, hand-and-foot, contract-rummy), each with `docs/notes/<id>.md` naming its rule source by link, passing the checker harness and a 1,000-game playtest — the M4 done-when.
+- **Next step:** commit + push the four proposed rulesets, notes, findings, checker wiring; then watch CI and close M4.
 - **Blocked on:** nothing.
 - Pushed eb60060..c6ed8d3 (interpreter + proposal/schema/harness); CI run queued on c6ed8d3, poller proc_fae2d8d102a4 watching.
 
@@ -11,6 +11,7 @@
 - Nothing yet.
 
 ## Log
+- 2026-12-04: M4 rulesets: kalooki/canasta/hand-and-foot/contract-rummy under proposed-rulesets/0001/ + docs/notes/*.md (source links, simplifications); each 1,000-game playtest finished clean (findings/*.proposed.summary.json); melding.wilds set-branch de-dup fix (wilds excluded from natural rank counts) + deal.melded var written beside deadwood; check_proposed wired into check.sh/CI; check.sh 144 green locally.
 - 2026-12-04: M4 interpreter work: wild-aware melding (substitution in sets/runs, one wild per missing card, ≥1 natural per meld), jokers in deck_cards/rank_index/expr members, wildsWorth param; 6 new tests incl. an end-to-end joker rummy game; check.sh 144 green; commits 99364a2 + c6ed8d3 pushed.
 - 2026-12-04: M4 scaffolding: docs/proposals/0001, schema/proposed/0001 (base schema + jokers/wilds only), scripts/check_proposed.py (imports inputs/scripts/consistency.py read-only, swaps SCHEMA_PATH + deck_size).
 - 2026-12-04: M3 sweep clean and closed (eb60060, CI green): 34 rulesets × 1,000 games, zero findings; 8 documented exceptions in docs/SUPPORT.md; euchre 1000/1000.

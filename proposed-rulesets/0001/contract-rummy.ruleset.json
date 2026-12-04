@@ -1,0 +1,133 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "contract-rummy.proposed",
+  "kind": "base",
+  "version": "1.0.0",
+  "game": "contract-rummy",
+  "name": { "key": "game.contract-rummy-proposed.name", "default": "Contract Rummy" },
+  "summary": {
+    "key": "game.contract-rummy-proposed.summary",
+    "default": "Seven progressive rounds of two-deck rummy with jokers: build groups of three and runs of four, shed everything, and finish with the lowest total."
+  },
+  "classification": {
+    "pagat": "outplay/melding/contract-rummy",
+    "objective": "meld",
+    "tags": ["melding", "wilds", "jokers", "progressive"]
+  },
+  "display": { "layout": "twoAcross", "scoreSheet": ["score"] },
+  "engine": ">=1.0",
+  "ai": { "profile": "meld.contract-rummy", "params": {} },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Contract Rummy",
+      "url": "https://www.pagat.com/rummy/ctrummy.html",
+      "role": "primary"
+    }
+  ],
+  "rules": [
+    {
+      "id": "CR-1.1",
+      "text": {
+        "key": "rule.ctrummy.1.1",
+        "default": "Two 52-card packs plus jokers are shuffled together; the deal grows from ten cards in the early rounds to twelve in the later ones."
+      }
+    },
+    {
+      "id": "CR-1.2",
+      "text": {
+        "key": "rule.ctrummy.1.2",
+        "default": "On each turn a player draws from the stock or takes the top discard, may lay down groups of three of a rank or runs of four of a suit, and ends by discarding one card."
+      }
+    },
+    {
+      "id": "CR-2.1",
+      "text": {
+        "key": "rule.ctrummy.2.1",
+        "default": "Jokers are wild in both groups and runs; when a deal ends, every unmelded card counts against the player holding it."
+      }
+    },
+    {
+      "id": "CR-3.1",
+      "text": {
+        "key": "rule.ctrummy.3.1",
+        "default": "A player who melds their whole hand goes out; the deal ends and the others take on their deadwood."
+      }
+    },
+    {
+      "id": "CR-4.1",
+      "text": {
+        "key": "rule.ctrummy.4.1",
+        "default": "After seven rounds the player with the lowest running total wins."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner" },
+    { "id": "stock", "scope": "shared", "visibility": "public", "faceDown": true },
+    { "id": "discard", "scope": "shared", "visibility": "public" },
+    { "id": "meld", "scope": "seat", "visibility": "public" }
+  ],
+  "players": { "counts": [2, 3, 4], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2, "jokers": 3 },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "options": [],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "deadwood": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {},
+  "setup": { "firstDealer": "first", "dealerRotation": "left" },
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= 7",
+    "rank": "ascending(match.score)",
+    "ties": "shared"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "params": {
+        "packets": [{ "to": "hand", "each": 10 }],
+        "turnOver": { "from": "stock", "to": "discard", "count": 1 }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": { "from": "stock", "orDiscard": "discard" },
+        "discard": { "to": "discard", "count": 1 },
+        "melds": ["set", "run"],
+        "goOut": { "when": "wholeHandMelded" },
+        "stockExhausted": { "endDeal": true }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "w", "be": "winner()" },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "s != w",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "deal.deadwood[s]"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

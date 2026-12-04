@@ -1,0 +1,142 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "hand-and-foot.proposed",
+  "kind": "base",
+  "version": "1.0.0",
+  "game": "hand-and-foot",
+  "name": { "key": "game.hand-and-foot-proposed.name", "default": "Hand and Foot" },
+  "summary": {
+    "key": "game.hand-and-foot-proposed.summary",
+    "default": "A canasta-family rummy played with two full decks: meld sets of ranks (jokers and wild deuces price at 50) and go out to take the foot."
+  },
+  "classification": {
+    "pagat": "outplay/melding/hand-and-foot",
+    "objective": "meld",
+    "tags": ["melding", "wilds", "jokers", "partnership-lite"]
+  },
+  "display": { "layout": "twoAcross", "scoreSheet": ["score"] },
+  "engine": ">=1.0",
+  "ai": { "profile": "meld.hand-and-foot", "params": {} },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Hand and Foot",
+      "url": "https://www.pagat.com/rummy/handfoot.html",
+      "role": "primary"
+    }
+  ],
+  "rules": [
+    {
+      "id": "HF-1.1",
+      "text": {
+        "key": "rule.handfoot.1.1",
+        "default": "Five full decks plus four jokers are shuffled together; each player receives eleven cards in hand and eleven more face down as the foot."
+      }
+    },
+    {
+      "id": "HF-1.2",
+      "text": {
+        "key": "rule.handfoot.1.2",
+        "default": "On each turn a player draws from the stock or takes the top discard, may lay down sets of a rank, and ends by discarding one card."
+      }
+    },
+    {
+      "id": "HF-2.1",
+      "text": {
+        "key": "rule.handfoot.2.1",
+        "default": "Jokers and deuces are wild; a melded wild counts 50 points, and a meld needs more natural than wild cards to stay valid."
+      }
+    },
+    {
+      "id": "HF-3.1",
+      "text": {
+        "key": "rule.handfoot.3.1",
+        "default": "A player whose hand is exhausted picks up the foot and keeps going; a deal ends when a player empties both."
+      }
+    },
+    {
+      "id": "HF-4.1",
+      "text": {
+        "key": "rule.handfoot.4.1",
+        "default": "The first player to reach or pass 500 points across deals wins."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner" },
+    { "id": "foot", "scope": "seat", "visibility": "owner" },
+    { "id": "stock", "scope": "shared", "visibility": "public", "faceDown": true },
+    { "id": "discard", "scope": "shared", "visibility": "public" },
+    { "id": "meld", "scope": "seat", "visibility": "public" }
+  ],
+  "players": { "counts": [2, 3, 4], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2, "jokers": 4, "wilds": ["2C", "2D", "2H", "2S"] },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "options": [],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "deadwood": { "scope": "seatDeal", "type": "int", "initial": "0" },
+    "melded": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {},
+  "setup": { "firstDealer": "first", "dealerRotation": "left" },
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= 500)",
+    "rank": "descending(match.score)",
+    "ties": "impossible"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "params": {
+        "packets": [
+          { "to": "hand", "each": 11 },
+          { "to": "foot", "each": 11 }
+        ],
+        "turnOver": { "from": "stock", "to": "discard", "count": 1 }
+      }
+    },
+    {
+      "id": "turn",
+      "mechanic": "melding.turn",
+      "params": {
+        "draw": { "from": "stock", "orDiscard": "discard" },
+        "discard": { "to": "discard", "count": 1 },
+        "melds": ["set"],
+        "wildsWorth": 50,
+        "goOut": { "when": "wholeHandMelded" },
+        "stockExhausted": { "endDeal": true }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "w", "be": "winner()" },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "s == w",
+                "then": [
+                  { "add": "match.score[s]", "value": "deal.melded[s]" }
+                ],
+                "else": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "deal.melded[s] - deal.deadwood[s]"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -102,21 +102,21 @@ def all_melds(
     """
     melds: list[tuple[str, ...]] = []
     if "set" in kinds:
-        # A wild completes the next copy of any rank that already has a
-        # natural representative; a group of rank r then needs
-        # count(natural r) + 1 >= 3 naturals+wild, so any rank present
-        # forms a set with one wild, and larger wild counts extend it.
-        by_rank: Counter[str] = Counter(_rank(c) for c in cards)
+        # A wild stands for the next copy of any rank that already has a
+        # natural representative. The meld lists the natural ids plus the
+        # wild's own ids — never a fabricated duplicate of a natural id —
+        # and must reach three or more cards with at least one natural.
+        by_rank: Counter[str] = Counter(_rank(c) for c in cards if c not in wilds)
         wild = [c for c in cards if c in wilds]
         for r, n in by_rank.items():
             if r == "Joker":
                 continue  # jokers stand for other cards; never rank "Joker"
-            need = 3 - n
-            if need <= 0:
-                melds.append(tuple(sorted(c for c in cards if _rank(c) == r)))
-            elif need <= len(wild):
-                base = sorted(c for c in cards if _rank(c) == r)
-                melds.append(tuple(base + wild[:need]))
+            if n >= 3:
+                melds.append(tuple(sorted(c for c in cards if _rank(c) == r and c not in wilds)))
+            for k in range(1, len(wild) + 1):
+                if n + k >= 3 and k <= len(wild):
+                    base = sorted(c for c in cards if _rank(c) == r and c not in wilds)
+                    melds.append(tuple(base + wild[:k]))
     if "run" in kinds:
         by_suit: dict[str, list[str]] = {}
         for c in cards:
@@ -258,15 +258,32 @@ def legal_meld_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str,
 
 
 def _record_deadwood(state: GameState, params: dict[str, Any]) -> GameState:
-    """Refresh every seat's deadwood var from the current meld cover."""
+    """Refresh every seat's deadwood and melded-value vars from the meld cover.
+
+    deadwood is the value of the hand the cover leaves behind; melded is the
+    value of the cards already on the seat's meld zone (melded wilds price at
+    wildsWorth). Score effects read both as deal.deadwood[s] / deal.melded[s].
+    """
     kinds = set(params.get("melds", []))
     wilds = _wild_cards(state)
     table: dict[int, int] = {}
+    melded: dict[int, int] = {}
     for s in range(state.num_seats):
         h = tuple(state.zones.cards_of("hand", s))
         _, dw = best_melds(state, h, kinds, wilds)
         table[s] = dw
-    return replace(state, vars={**state.vars, "seat": {**state.vars["seat"], "deadwood": table}})
+        melded[s] = sum(_card_value(state, c) for c in state.zones.cards_of("meld", s))
+    return replace(
+        state,
+        vars={
+            **state.vars,
+            "seat": {
+                **state.vars["seat"],
+                "deadwood": table,
+                "melded": melded,
+            },
+        },
+    )
 
 
 def _discard_pile(state: GameState, draw: dict[str, Any]) -> int:
