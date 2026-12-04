@@ -1,0 +1,396 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "schnapsen.proposed",
+  "game": "schnapsen",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.schnapsen.name",
+    "default": "Schnapsen"
+  },
+  "summary": {
+    "key": "game.schnapsen.summary",
+    "default": "A two-player Austrian marriage point-trick game on the twenty-card pack: tricks are taken loosely at first while cards are drawn from the talon, and once the talon is exhausted or closed, play becomes strict \u2014 follow suit and beat the led card if you can."
+  },
+  "classification": {
+    "pagat": "marriage/schnapsen",
+    "objective": "point-trick",
+    "tags": [
+      "trick-taking",
+      "point-trick",
+      "marriage",
+      "two-player"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Schnapsen",
+      "url": "https://www.pagat.com/marriage/schn29.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C",
+      "2D",
+      "2H",
+      "2S",
+      "3C",
+      "3D",
+      "3H",
+      "3S",
+      "4C",
+      "4D",
+      "4H",
+      "4S",
+      "5C",
+      "5D",
+      "5H",
+      "5S",
+      "6C",
+      "6D",
+      "6H",
+      "6S",
+      "7C",
+      "7D",
+      "7H",
+      "7S",
+      "8C",
+      "8D",
+      "8H",
+      "8S",
+      "9C",
+      "9D",
+      "9H",
+      "9S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "J",
+      "Q",
+      "K",
+      "10",
+      "A"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 2,
+      "max": 20,
+      "default": 7,
+      "label": {
+        "key": "opt.schnapsen.target",
+        "default": "Game points to win"
+      },
+      "rules": [
+        "SCH-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "SCH-1.1",
+      "text": {
+        "key": "rule.sch.1.1",
+        "default": "The twenty-card pack (aces, tens, kings, queens and jacks) is dealt five cards to each player — three, then two — then one card is turned face up from the remaining pack to name the trump suit and stands beside the nine-card talon; this form deals in one pass of five with the turn-up last, which deals the same hand."
+      }
+    },
+    {
+      "id": "SCH-2.1",
+      "text": {
+        "key": "rule.sch.2.1",
+        "default": "The suit of the single face-up card is the trump suit for the deal."
+      }
+    },
+    {
+      "id": "SCH-3.1",
+      "text": {
+        "key": "rule.sch.3.1",
+        "default": "The non-dealer leads the first trick and the winner of each trick leads the next. Until the talon is exhausted or closed there is no obligation to follow suit or to trump; the highest card of the suit led wins the trick unless a trump is played, in which case the highest trump wins."
+      }
+    },
+    {
+      "id": "SCH-3.2",
+      "text": {
+        "key": "rule.sch.3.2",
+        "default": "After each trick the winner draws the top card of the talon and then the loser draws the next card, until the talon is exhausted or the talon has been closed. Once the talon is empty, the last face-down card goes to the winner of that trick and the face-up trump card to the loser, and the play becomes strict."
+      }
+    },
+    {
+      "id": "SCH-3.3",
+      "text": {
+        "key": "rule.sch.3.3",
+        "default": "In strict play a player must follow suit if they can, and subject to following suit must beat the best card so far played to the trick if they can. When unable to follow suit, a player must play a trump that beats the led card if they can."
+      }
+    },
+    {
+      "id": "SCH-3.4",
+      "text": {
+        "key": "rule.sch.3.4",
+        "default": "Instead of leading, a player whose turn it is to lead may close the talon at any point from the second trick of the deal on; after the closing no more cards are drawn and the remaining cards are played under the strict rules of SCH-3.3."
+      }
+    },
+    {
+      "id": "SCH-4.1",
+      "text": {
+        "key": "rule.sch.4.1",
+        "default": "Card values: the ace is 11, the ten is 10, the king is 4, the queen is 3 and the jack is 2; the value of the cards a player takes is that player's card points for the deal."
+      }
+    },
+    {
+      "id": "SCH-4.2",
+      "text": {
+        "key": "rule.sch.4.2",
+        "default": "This form plays the deal out to the last trick and scores at the end of the deal; the trump-Jack exchange, marriages and the go-out claim of the full game are left to a later form."
+      }
+    },
+    {
+      "id": "SCH-5.1",
+      "text": {
+        "key": "rule.sch.5.1",
+        "default": "The player with the more card points at the end of the deal scores one game point; at 66 or more card points a player who took the last trick scores one game point if the opponent has 33 or more, two if the opponent has fewer than 33 but took a trick, and three if the opponent took no trick."
+      }
+    },
+    {
+      "id": "SCH-7.1",
+      "text": {
+        "key": "rule.sch.7.1",
+        "default": "The first player to reach the target number of game points wins the game."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "trumpCard",
+      "scope": "shared",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "cardPoints": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "tricksWon": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "closed": {
+      "scope": "deal",
+      "type": "bool",
+      "initial": "false"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + (c.rank == 'J' ? 1 : c.rank == 'Q' ? 2 : c.rank == 'K' ? 3 : c.rank == '10' ? 4 : 5) : (c.rank == 'J' ? 1 : c.rank == 'Q' ? 2 : c.rank == 'K' ? 3 : c.rank == '10' ? 4 : 5)",
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SCH-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 3,
+            "faceDown": true
+          },
+          {
+            "to": "hand",
+            "each": 2,
+            "faceDown": true
+          },
+          {
+            "to": "trumpCard",
+            "count": 1,
+            "faceUp": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "SCH-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "mode": "beatLed",
+          "when": "handCount(seat) == 5 || deal.closed",
+          "rule": "SCH-3.3"
+        },
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "SCH-3.1",
+        "nextLeader": "winner",
+        "closeStock": {
+          "allowed": "!deal.closed",
+          "sets": {
+            "deal.closed": "true"
+          },
+          "rule": "SCH-3.4"
+        },
+        "drawAfterTrick": {
+          "order": "winnerThenLoser",
+          "from": "stock",
+          "count": 1,
+          "when": "!deal.closed",
+          "rule": "SCH-3.2"
+        },
+        "onStockEmpty": {
+          "draw": {
+            "from": "trumpCard",
+            "to": "hand",
+            "toSeat": "loserOfLastTrick",
+            "count": 1
+          },
+          "rule": "SCH-3.2"
+        },
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toSeat": "trick.winner",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.cardPoints[trick.winner]",
+            "value": "trick.sum(c, cardValue(c))",
+            "rule": "SCH-4.1"
+          },
+          {
+            "add": "deal.tricksWon[trick.winner]",
+            "value": "1",
+            "rule": "SCH-4.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "w",
+            "be": "seats().filter(p, deal.cardPoints[p] == seats().max(q, deal.cardPoints[q]))[0]"
+          },
+          {
+            "if": "deal.cardPoints[w] >= 66 && deal.tricksWon[1 - w] == 0",
+            "then": [
+              {
+                "add": "match.score[w]",
+                "value": "3",
+                "rule": "SCH-5.1"
+              }
+            ]
+          },
+          {
+            "if": "deal.cardPoints[w] >= 66 && deal.tricksWon[1 - w] > 0 && deal.cardPoints[1 - w] < 33",
+            "then": [
+              {
+                "add": "match.score[w]",
+                "value": "2",
+                "rule": "SCH-5.1"
+              }
+            ]
+          },
+          {
+            "if": "deal.cardPoints[w] >= 66 && deal.cardPoints[1 - w] >= 33",
+            "then": [
+              {
+                "add": "match.score[w]",
+                "value": "1",
+                "rule": "SCH-5.1"
+              }
+            ]
+          },
+          {
+            "if": "deal.cardPoints[w] < 66",
+            "then": [
+              {
+                "add": "match.score[w]",
+                "value": "1",
+                "rule": "SCH-5.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "SCH-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.default",
+    "params": {}
+  }
+}
