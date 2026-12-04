@@ -5,7 +5,7 @@
 - **Last done:** M3 doc tooling landed (`babcd7c` pushed): `scripts/playtest_doc.py` renders docs/PLAYTEST.md from docs/PLAYTEST-raw.json (table + deduped findings + coverage gaps, 4 unit tests); `no-legal-move` findings now name the wedged phase index.
 - **Next step:** full 34-ruleset × 1,000-game sweep RERUNNING in background (restarted 07:41Z with the euchre fix — the first run at 07:35Z had picked up stale pre-fix summary files; each ruleset's summary now regenerates from the fixed engine); on completion review findings/, write `docs/PLAYTEST.md`, run check.sh, commit/push M3.
 - **Blocked on:** nothing.
-- Pushed 504b495 (phase gating + .size()) + f7480a1 (import order) + c361f06/e1c0749/babcd7c (PLAYTEST.md renderer); CI green on dcf08a7; CI check pending for babcd7c.
+- Pushed 504b495 (phase gating + .size()) + f7480a1 (import order) + c361f06/e1c0749/babcd7c (PLAYTEST.md renderer); CI green on dcf08a7 and babcd7c/99f1836.
 
 ## Needs the Maintainer
 
