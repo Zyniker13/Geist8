@@ -1,0 +1,11 @@
+{
+  "id": "catalogue-strength-defs-assume-ace-high",
+  "severity": "major",
+  "area": "inputs/rulesets trick-play strength defs",
+  "discovered": "2026-12-04",
+  "context": "Eight catalogue rulesets define trick strength as `c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)` (belote, briscola, oh-hell, pitch, skat — suit-only variant —, spades, whist, euchre with bower special cases). The DSL's `rankIndex('natural', rank)` is the canonical A-low ladder (A=0 ... K=12, Joker above the top), which is correct for every building/sorting use (klondike foundations, rummy sequences, spider). Under that ladder an ace scores 0, so in all eight games the ace LOSES to the two of the led suit: engine probe `_trick_winner(('2S' led), ('AS' follow))` returns seat 0, the two's seat.",
+  "why_the_field_cannot_fix_it": "`orders.natural` cannot serve as the ranking source: the catalogue's 33 declared lists come in three incompatible shapes — ascending ladders (war/hearts/bridge 2..A, belote/skat 7..A, spades, euchre), strict descending ladders (briscola A,3,K..2, pitch A..2, durak, sevens, scopa, pinochle-double-deck), and non-monotonic display lists that match no ranking (whist/oh-hell A,2..K with a genuinely A-high game — reading positionally would rank the two above the king; president 2,A,..,3; manille 7..A,10). One positional convention mis-orders at least one family however it is chosen.",
+  "engine_side": "Geist8 keeps `rankIndex` on the canonical ladder and pins that contract in tests/test_orders.py. `climbing._rank_higher` now reads a declared order when present (first = strongest; president is the only climbing ruleset) instead of the deck ladder, so president captures correctly.",
+  "catalogue_fix_sketch": "Each affected ruleset should declare its capture ranking explicitly in its `strength` def (as catalogue decision 0019-ecarte already does for ecarte: 'ace low, via a strength(c) def with a custom rank list'), e.g. a rank chain over the game's own order, or a schema-level `orders` semantics with an explicit direction flag. This is a snapshot defect: playtests were blind to it because they check structure and finish, not trick-winner identity.",
+  "verified": "2026-12-04 against Zyniker13/Geist3 snapshot; inputs/ untouched."
+}

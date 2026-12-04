@@ -37,6 +37,26 @@ def rank_index(order: str, rank: str) -> int:
         raise ValueError(f"unknown rank {rank!r}") from e
 
 
+def rank_index_for(ruleset: Any, order: str, rank: str) -> int:
+    """`rankIndex(order, rank)` reading a ruleset's own declared ranking.
+
+    The catalogue's `orders.natural` field is a display ladder, not a
+    reliable ranking statement — its three shapes (ascending 2..A,
+    descending A..2, and non-monotonic display lists like whist's
+    A,2,..,K) cannot share one positional reading, so the expression
+    function `rankIndex` deliberately ignores it and returns the
+    canonical ladder (tests/test_orders.py pins that contract). This
+    helper exists for FUTURE rulesets that declare a real ranking and
+    want it honored positionally (list order = low to high); rulesets
+    that declare no such order get the canonical ladder.
+    """
+    orders = ruleset.get("orders", {}) if hasattr(ruleset, "get") else {}
+    declared = orders.get(order)
+    if isinstance(declared, list) and rank in declared:
+        return declared.index(rank)
+    return rank_index(order, rank)
+
+
 def _suit_color(suit: str) -> str:
     return "R" if suit in ("H", "D") else "B"
 

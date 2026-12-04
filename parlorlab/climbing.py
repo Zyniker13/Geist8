@@ -16,7 +16,6 @@ from typing import Any
 
 from .engine import applier, handler
 from .state import Card, GameState
-from .trick import _deck_rank_order
 
 # mech keys: climb_turn (seat to act), climb_lead (current rung: a dict
 # with seat/size/rank), climb_passes (consecutive passes since last play),
@@ -35,10 +34,22 @@ def _rank_of(card: Card) -> str:
 
 
 def _rank_higher(state: GameState, a: str, b: str) -> bool:
-    """True when rank a beats rank b under the dealt deck's own order."""
-    order = _deck_rank_order(state)
-    if order is not None:
-        return order.index(a) > order.index(b)
+    """True when rank a beats rank b under the ruleset's declared order.
+
+    When the ruleset declares the named order for its game (president:
+    2,A,K,...,3 with the strongest rank first — the catalogue's only
+    climbing ruleset), the declaration is authoritative and "stronger"
+    means EARLIER in the list. Without a declaration, the deck's own
+    rank ladder decides (french-52 is A-low, so the fallback keeps
+    president's two-high ladder for undeclared climbing rulesets).
+    """
+    declared = (
+        state.ruleset.get("orders", {}).get("natural") if isinstance(state.ruleset, dict) else None
+    )
+    if isinstance(declared, list) and a in declared and b in declared:
+        return declared.index(a) < declared.index(b)
+    # The deck ladder is a building/sorting order (french-52 is A-low), not
+    # president's capture order — never trust it here; fall through.
     # Fallback: president's own ladder, two high down to three.
     ladder = ("3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2")
     return ladder.index(a) > ladder.index(b)
