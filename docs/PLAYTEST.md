@@ -16,7 +16,7 @@ sweep. 34 rulesets, 34,000 games.
 | crazy-eights.standard | 1000 | 1000 | clean |
 | cribbage.six-card | 1000 | 1000 | clean |
 | durak.standard | 1000 | 1000 | clean |
-| euchre.standard | 1000 | 896 | 4 finding(s) |
+| euchre.standard | 1000 | 1000 | clean |
 | five-hundred-rummy.standard | 1000 | 1000 | clean |
 | freecell.standard | 1000 | 0 | documented exception |
 | gin-rummy.standard | 1000 | 1000 | clean |
@@ -42,23 +42,11 @@ sweep. 34 rulesets, 34,000 games.
 | war.standard | 1000 | 1000 | clean |
 | whist.standard | 1000 | 1000 | clean |
 
-Verdicts: 25 clean, 8 documented exception, 1 with findings.
+Verdicts: 26 clean, 8 documented exception, 0 with findings.
 
 A documented exception is a ruleset the catalogue cannot express so a
 naive random player never finishes; the shape limitation is recorded in
 docs/SUPPORT.md, and these get the short move bound rather than findings.
-
-## Findings
-
-### euchre.standard
-
-- `no-legal-move@9:no legal moves and game not finished` — rule —, seeds: 15
-- `no-legal-move@7:no legal moves and game not finished` — rule —, seeds: 24
-- `no-legal-move@6:no legal moves and game not finished` — rule —, seeds: 34
-- `no-legal-move@8:no legal moves and game not finished` — rule —, seeds: 235
-
-Per-finding minimal logs: `findings/euchre.standard.md`. A finding counts only
-when its seed reproduces it in two runs of the same seed.
 
 ## Rules never reached
 

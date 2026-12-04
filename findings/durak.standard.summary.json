@@ -2,8 +2,8 @@
   "bound": 20000,
   "documented_exception": false,
   "findings": [],
-  "finished": 3,
-  "games": 3,
+  "finished": 1000,
+  "games": 1000,
   "path": "inputs/rulesets/durak.standard.ruleset.json",
   "phases_missing": [
     "deal",
@@ -21,5 +21,5 @@
   ],
   "rules_total": 8,
   "ruleset": "durak.standard",
-  "seed_base": 7
+  "seed_base": 1
 }

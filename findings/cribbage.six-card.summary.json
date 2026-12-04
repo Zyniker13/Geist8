@@ -2,8 +2,8 @@
   "bound": 20000,
   "documented_exception": false,
   "findings": [],
-  "finished": 3,
-  "games": 3,
+  "finished": 1000,
+  "games": 1000,
   "path": "inputs/examples/cribbage.six-card.ruleset.json",
   "phases_missing": [
     "deal",
@@ -24,5 +24,5 @@
   ],
   "rules_total": 9,
   "ruleset": "cribbage.six-card",
-  "seed_base": 7
+  "seed_base": 1
 }

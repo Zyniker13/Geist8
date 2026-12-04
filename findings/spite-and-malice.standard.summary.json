@@ -1,20 +1,9 @@
 {
-  "bound": 20000,
-  "documented_exception": false,
-  "findings": [
-    {
-      "check": "end-bound",
-      "detail": "not finished within 20000 moves",
-      "key": "end-bound@20000:not finished within 20000 moves",
-      "log_tail": [],
-      "moves": 20000,
-      "rule": "",
-      "ruleset_id": "spite-and-malice.standard",
-      "seed": 7
-    }
-  ],
+  "bound": 400,
+  "documented_exception": true,
+  "findings": [],
   "finished": 0,
-  "games": 3,
+  "games": 1000,
   "path": "inputs/rulesets/spite-and-malice.standard.ruleset.json",
   "phases_missing": [
     "deal",
@@ -29,5 +18,5 @@
   ],
   "rules_total": 5,
   "ruleset": "spite-and-malice.standard",
-  "seed_base": 7
+  "seed_base": 1
 }

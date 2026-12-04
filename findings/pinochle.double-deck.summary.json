@@ -2,8 +2,8 @@
   "bound": 20000,
   "documented_exception": false,
   "findings": [],
-  "finished": 3,
-  "games": 3,
+  "finished": 1000,
+  "games": 1000,
   "path": "inputs/rulesets/pinochle.double-deck.ruleset.json",
   "phases_missing": [
     "bid",
@@ -21,5 +21,5 @@
   ],
   "rules_total": 8,
   "ruleset": "pinochle.double-deck",
-  "seed_base": 7
+  "seed_base": 1
 }
