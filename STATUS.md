@@ -2,8 +2,9 @@
 
 - **Current milestone:** M3 playtester — `parlorlab/playtest.py` + CLI, score guard, rule coverage, exceptions. Sweeps run clean; finishing this milestone's artifacts.
 - **Last done:** two real conservation bugs found and fixed via playtest-checker probes: (1) golf/draw.swap — the drawn card was placed in the layout AND discarded (each swap minted a card); now the swap discards only the swapped-out card, and the discard writeback reads the updated zones, so drawing from discard actually removes the drawn card (both were masked because the knock/redeal snapshot reset totals); (2) cribbage/count-play — a pegged card was added to BOTH the shared `count` and the seat's `pegged` zone; now the card lives in `count` during the run and transfers to `pegged` once at run settle. Regression tests (golf swap, cribbage pegging, whole-deal conservation incl. scopa 40-card deck) all red before, green after; full 133-test suite green; 34-ruleset × 3-game sweep: zero conservation findings.
-- **Next step:** run the 1,000-games-per-ruleset sweep, write `findings/` + `docs/PLAYTEST.md`, then Pyright + check.sh + commit/push M3.
+- **Next step:** 1,000-games-per-ruleset sweep running in background (started 05:29Z); on completion review findings/, write `docs/PLAYTEST.md`, then commit/push M3.
 - **Blocked on:** nothing.
+- CI green on 9b4f2d3 (conservation fixes + findings scaffolding).
 
 ## Needs the Maintainer
 
