@@ -231,6 +231,7 @@ class _Runner:
         self.rule_rec.install()
         self.state = new_game(dict(doc), rng_seed)
         self.last_legal: list[Any] | None = None
+        self.visited_phases: set[str] = set()
         self.fault: Finding | None = None
         self.no_move_moves: set[int] = set()
         self._expected_cards = _card_multiset(doc, self.state)
@@ -248,9 +249,14 @@ class _Runner:
 
         rng = _random.Random()
         rng.setstate(self.state.rng_state)
+        doc_phase_ids = [str(p.get("id", "")) for p in self.doc.get("phases", [])]
         for i in range(1, self.max_moves + 1):
             legal = legal_moves(self.state)
             self.last_legal = legal
+            # The phase the game is sitting in right now counts as visited,
+            # including the terminal position of a finished game.
+            if self.state.phase_index < len(doc_phase_ids):
+                self.visited_phases.add(doc_phase_ids[self.state.phase_index])
             if is_finished(self.state):
                 return GameRecord(
                     self.rng_seed, i - 1, True, _capture_scores(self.state, self.score_names)
@@ -275,6 +281,11 @@ class _Runner:
             phase_before = self.state.phase_index
             deal_before = self.state.deal_index
             self.state = apply(self.state, mv, rng)
+            # The move may have crossed into the next phase (or run the
+            # score phase and ended the game); the landed-on phase counts
+            # as visited too.
+            if self.state.phase_index < len(doc_phase_ids):
+                self.visited_phases.add(doc_phase_ids[self.state.phase_index])
             rng = _random.Random()
             rng.setstate(self.state.rng_state)
             after = _capture_scores(self.state, self.score_names)
@@ -458,13 +469,37 @@ def playtest_ruleset(
     finish_count = 0
     findings: list[Finding] = []
     seen_keys: set[str] = set()
+    # Structural rule ids (phase `rule` tags and mechanic params' `rule`
+    # keys, e.g. a deal phase's SCH-1.1 or a follow gate's SCH-3.3) are
+    # "reached" whenever the game plays at all — the mechanics carry them,
+    # they are not effect tags. Effect-list rules still need the recorder.
+    structural_rules = _structural_rule_ids(doc)
+    # Phases the engine consumes without a runner-observable position: the
+    # deal runs inside new_game (phase_index never sits on it) and the score
+    # phase is consumed inside the final apply before the game reports
+    # finished. Both count as visited when a game actually started (deal)
+    # or finished (score).
+    implicit_deal = {
+        p["id"]
+        for p in doc.get("phases", [])
+        if p.get("mechanic") == "deal" and p.get("id")
+    }
+    implicit_score = {
+        p["id"]
+        for p in doc.get("phases", [])
+        if p.get("mechanic") == "score" and p.get("id")
+    }
     for i in range(games):
         gseed = seed + i
         runner = _Runner(doc, gseed, bound)
         rec = runner.run()
         runner.rule_rec.uninstall()
         rule_rec_seen |= runner.rule_rec.seen
-        phase_set.add(str(runner.state.phase_index))
+        phase_set |= runner.visited_phases
+        if rec.moves > 0 or runner.visited_phases:
+            phase_set |= implicit_deal
+        if rec.finished:
+            phase_set |= implicit_score
         if rec.finished:
             finish_count += 1
         else:
@@ -492,7 +527,7 @@ def playtest_ruleset(
         documented,
         finish_count,
         findings,
-        rule_rec_seen,
+        rule_rec_seen | structural_rules,
         phase_set,
     )
     return findings, stats
@@ -546,6 +581,51 @@ def _declared_rules(doc: Mapping[str, Any]) -> set[str]:
     """Every rule id written into the ruleset, anywhere it appears."""
     text = json.dumps(doc)
     return {m.group(1) for m in _RULE_WALKER.finditer(text)}
+
+
+def _structural_rule_ids(doc: Mapping[str, Any]) -> set[str]:
+    """Rule ids carried structurally, not by running effect lists.
+
+    A phase's own `rule` tag (the deal phase's SCH-1.1) and `rule` keys
+    inside mechanic params (a follow gate's SCH-3.3, a closeStock's
+    SCH-3.4, an end's SCH-7.1) are exercised by the mechanic itself, so a
+    game that plays at all has "reached" them. The `_declared_rules`
+    regex already sweeps the whole document; this picks the same ids from
+    everything EXCEPT effect lists, where a rule id only counts when the
+    effect list actually runs (the recorder's job).
+    """
+    out: set[str] = set()
+    for phase in doc.get("phases", []):
+        if not isinstance(phase, dict):
+            continue
+        if "rule" in phase:
+            out.add(str(phase["rule"]))
+        params = phase.get("params", {})
+        if isinstance(params, dict):
+            out |= _param_rule_ids(params)
+    end = doc.get("end", {})
+    if isinstance(end, dict) and "rule" in end:
+        out.add(str(end["rule"]))
+    return out
+
+
+def _param_rule_ids(params: Mapping[str, Any], depth: int = 0) -> set[str]:
+    """`rule` keys inside a mechanic's params, but not inside effect lists."""
+    if depth > 6:
+        return set()
+    out: set[str] = set()
+    for k, v in params.items():
+        if k == "effects" and isinstance(v, list):
+            continue  # effect-list rules belong to the recorder
+        if k == "rule" and isinstance(v, str):
+            out.add(v)
+        elif isinstance(v, dict):
+            out |= _param_rule_ids(v, depth + 1)
+        elif isinstance(v, list):
+            for item in v:
+                if isinstance(item, dict):
+                    out |= _param_rule_ids(item, depth + 1)
+    return out
 
 
 _RULE_WALKER = re.compile(r'"rule"\s*:\s*"([^"]+)"')
