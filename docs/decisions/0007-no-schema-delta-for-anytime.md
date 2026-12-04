@@ -1,4 +1,4 @@
-# 0006 — No schema delta needed for out-of-turn auction calls (anyTime)
+# 0007 — No schema delta needed for out-of-turn auction calls (anyTime)
 
 ## Context
 
