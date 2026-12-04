@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf, durak done; beggar documented (SUPPORT.md + decision 0004); next the solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice). M1, families 1–3 done.
-- **Last done:** durak (beating.turn) e2e (104 tests): attack/defend with higherSameSuit, take sweeps the pile to the defender's hand (trump stays on the table), clear swaps roles and discards the beaten pile, throw-ins attacker-only with maxPerRank+6-card cap, refill to 6 from stock after each round, first hand empty ends the deal, score adds hand penalty, target 10 ends the game; 500/500 finish at 2p, 10/10 at 3–6p, exact replay; deal turnOver now turns what remains when the stock is short (6p case).
-- **Next step:** solitaire turns (klondike/freecell/spider/russian-bank/spite-and-malice): read each ruleset, implement, seed-sweep + replay test, check.sh, push.
+- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf, durak, solitaire (klondike/freecell/spider) done; russian-bank/spite-and-malice still to do in M2. M1, families 1–3 done.
+- **Last done:** solitaire.turn plays all three patience rulesets: freecell 7-7-7-7-6-6-6-6 all face up (the deal loop no longer spins when the stock runs dry mid-distribution), klondike ascending deal + draw-3/recycle, spider same-suit run segments with face-up re-exposure; stuck positions end the phase (no spin); redeals reset the whole table (52→91 conservation bug fixed in shuffle_fresh_deck); parse cache makes move generation fast; 10 new tests, 117 total.
+- **Next step:** russian-bank + spite-and-malice rulesets via solitaire/stop mechanics (read both rulesets, implement, tests, check.sh, push); then M3 playtester.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -10,6 +10,11 @@
 - Nothing yet.
 
 ## Log
+- 2026-12-04: solitaire.turn (klondike/freecell/spider) plays legally end to
+  end: deal shapes verified, free-cell capacity, draw-3/recycle, spider run
+  segments, face-up re-exposure; stuck phase ends, redeal resets the table
+  (conservation bug fixed); naive policies do not finish (SUPPORT.md entry,
+  spades precedent); decision 0005; parse cache; 117 tests.
 - durak (beating.turn) plays end to end: take sweeps to hand, clear swaps
   roles, throw-ins attacker-only, trump card stays on the table, deal
   ends on first empty hand; 500/500 finish (2p) and 3–6p finish; 104 tests.

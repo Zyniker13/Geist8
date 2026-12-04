@@ -25,27 +25,16 @@ def shuffle_fresh_deck(state: GameState, rng: random.Random) -> GameState:
     order = list(cards)
     rng.shuffle(order)
     zones = state.zones
-    # A new deal cycle resets the table: every zone other than the deal source
-    # starts empty (played/taken/discards are gathered back into the deck).
-    # The shared trick zone is emptied with the rest of the table.
-    for zid in zones.ids:
+    # A new deal cycle resets the table: every zone instance other than the
+    # deal source starts empty (played/taken/discards are gathered back into
+    # the deck). Iterate the actual entries so seat-scoped zones, columned
+    # zones (owner = column index) and undeclared ids (a deal source the
+    # ruleset does not declare, e.g. freecell's stock) all reset.
+    for zid, owner in list(zones.entries):
         if zid == source:
             continue
-        zone = zones.get(zid, None)
-        if zone.cards:
-            zones = zones.put(zid, None, Zone((), ()))
-    # columned/seat-owned zones clear per owner too
-    for zid in zones.ids:
-        if zid == source:
-            continue
-        for owner in range(state.num_seats):
-            z = zones.get(zid, owner)
-            if z.cards:
-                zones = zones.put(zid, owner, Zone((), ()))
-        for owner in range(max(state.num_teams, 1)):
-            z = zones.get(zid, owner)
-            if z.cards:
-                zones = zones.put(zid, owner, Zone((), ()))
+        if zones.entries[(zid, owner)].cards:
+            zones = zones.put(zid, owner, Zone((), ()))
     zones = zones.put(source, None, Zone(tuple(order), (False,) * len(order)))
     return replace(state, zones=zones)
 
@@ -212,14 +201,18 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
     cols = int(packet.get("columns", len(str(packet.get("distribution", "")).split("-"))))
     dist = _column_distribution(packet, cols)
     top_face_up = bool(packet.get("topFaceUp"))
+    all_face_up = bool(packet.get("allFaceUp"))
     remaining = list(dist)
-    while any(k > 0 for k in remaining):
+    # A packet may ask for more cards than the deck holds (freecell's
+    # tableau asks 54 of a 52-card deck); stop once the stock is dry
+    # instead of spinning on a row that can never be completed.
+    while any(k > 0 for k in remaining) and len(zones.get("stock").cards) > 0:
         for col in range(len(dist)):
             if remaining[col] <= 0 or len(zones.get("stock").cards) == 0:
                 continue
             zones, card = _draw_top(zones, "stock")
             remaining[col] -= 1
-            face_up = top_face_up and remaining[col] == 0
+            face_up = all_face_up or (top_face_up and remaining[col] == 0)
             zones = zones.put(target, col, zones.get(target, col).add(card, face_up))
     return zones
 

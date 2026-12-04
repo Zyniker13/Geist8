@@ -1,0 +1,405 @@
+"""solitaire.turn: shared-column patience (klondike, freecell, spider).
+
+One seat plays against the layout: columns (dealt by the deal phase), a
+stock, and per-ruleset extras (waste, free cells). The phase never
+completes on its own — the game ends only through the ruleset's
+continuous end condition, which the applier checks after every move.
+
+Def call convention: a stack def is called as canStack(covering, moving)
+— the card already on the pile first, the card being placed second — so
+the defs' algebra (a one rank above b) matches the rule texts ("one rank
+lower than the card it covers"). See docs/decisions/0005.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from .context import build_ctx, rank_index
+from .engine import RulesError, applier, handler
+from .state import GameState
+
+
+def _rank(card: str) -> str:
+    return card[:2] if card.startswith("10") else card[0]
+
+
+def _ctx_of(state: GameState) -> Any:
+    _, ctx = build_ctx(state)
+    from .trick import _load_defs
+
+    _load_defs(state, ctx)
+    return ctx
+
+
+def _call_def(state: GameState, name: str, *args: Any) -> bool:
+    fn = _ctx_of(state).functions.get(name)
+    if fn is None:
+        raise RulesError(f"ruleset def {name!r} is missing")
+    return bool(fn(*args))
+
+
+def _columns(state: GameState, zone: str) -> int:
+    owners = [k[1] for k in state.zones.entries if k[0] == zone and k[1] is not None]
+    if owners:
+        return max(owners) + 1
+    for p in state.ruleset.get("phases", []):
+        if p.get("mechanic") != "deal":
+            continue
+        for pk in p.get("params", {}).get("packets", []):
+            if pk.get("to") == zone and "columns" in pk:
+                return int(pk["columns"])
+    return 0
+
+
+def _top(state: GameState, zone: str, owner: Any = None) -> str | None:
+    cards = state.zones.get(zone, owner).cards
+    return cards[-1] if cards else None
+
+
+def _foundation_owner(state: GameState, seat: int) -> Any:
+    return seat if state.zones.scopes.get("foundation") == "seat" else None
+
+
+def _foundation_ok(state: GameState, card: str, seat: int) -> bool:
+    """foundationNext: ace-up, one suit per pile, exactly the next rank.
+
+    One shared foundation zone holds one growing sequence per suit; a
+    card is legal when its suit is absent and it is an ace, or the best
+    card of its suit is exactly one rank lower.
+    """
+    zone = state.zones.get("foundation", _foundation_owner(state, seat))
+    suit = card[-1]
+    seq = [c for c in zone.cards if c[-1] == suit]
+    if not seq:
+        return _rank(card) == "A"
+    best = max(rank_index("natural", _rank(c)) for c in seq)
+    return rank_index("natural", _rank(card)) == best + 1
+
+
+def on_phase_enter(state: GameState) -> GameState:
+    """Start the solitaire loop: seat 0, move counter at zero."""
+    return replace(state, mech={**state.mech, "sol_turn": 0, "moves": 0})
+
+
+def _bump_moves(state: GameState) -> GameState:
+    """One move: bump the counter in mech (read by _rank_values) and in the
+    ruleset's deal-scoped var so `ascending(moves)` ranks reflect real play."""
+    n = int(state.mech.get("moves", 0)) + 1
+    state = replace(state, mech={**state.mech, "moves": n})
+    if "moves" in state.var_scope:
+        from .state import with_var
+
+        state = with_var(state, state.var_scope["moves"], "moves", 0, n)
+    return state
+
+
+def _empty_ok(params: dict[str, Any], card: str) -> bool:
+    """May `card` lead an empty column? (KL-3.2 king-only, SP any card.)"""
+    accepts = str(params.get("emptyColumn", {}).get("accepts", "anyCard"))
+    return _rank(card) == "K" if accepts == "kingOrKingRun" else True
+
+
+def _klondike_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    seat = 0
+    ctx = _ctx_of(state)
+    moves: list[dict[str, Any]] = []
+    stock = state.zones.get("stock", None)
+    waste = state.zones.get("waste", None)
+    if stock.cards:
+        moves.append({"seat": seat, "call": "draw"})
+    else:
+        en = params.get("recycle", {}).get("enabled")
+        enabled = True if en is None else bool(_eval_int_str(en, ctx))
+        if waste.cards and enabled:
+            moves.append({"seat": seat, "call": "recycle"})
+    wtop = _top(state, "waste")
+    cols = _columns(state, "tableau")
+    tops = {c: _top(state, "tableau", c) for c in range(cols)}
+    for col in range(cols):
+        top = tops[col]
+        if wtop is not None:
+            if top is None:
+                if _empty_ok(params, wtop):
+                    moves.append(
+                        {"seat": seat, "from": "waste", "card": wtop, "to": "tableau", "toCol": col}
+                    )
+            elif _call_def(state, "canStack", top, wtop):
+                moves.append(
+                    {"seat": seat, "from": "waste", "card": wtop, "to": "tableau", "toCol": col}
+                )
+        if top is not None and _foundation_ok(state, top, seat):
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": col, "card": top, "to": "foundation"}
+            )
+    if wtop is not None and _foundation_ok(state, wtop, seat):
+        moves.append({"seat": seat, "from": "waste", "card": wtop, "to": "foundation"})
+    for i in range(cols):
+        ti = tops[i]
+        if ti is None:
+            continue
+        for j in range(cols):
+            if j == i:
+                continue
+            tj = tops[j]
+            if tj is None:
+                if _empty_ok(params, ti):
+                    moves.append(
+                        {
+                            "seat": seat,
+                            "from": "tableau",
+                            "fromCol": i,
+                            "card": ti,
+                            "to": "tableau",
+                            "toCol": j,
+                        }
+                    )
+            elif _call_def(state, "canStack", tj, ti):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+    return moves
+
+
+def _eval_int_str(src: Any, ctx: Any) -> Any:
+    from .expr import evaluate_source
+
+    return evaluate_source(str(src), ctx)
+
+
+def _freecell_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    seat = 0
+    moves: list[dict[str, Any]] = []
+    free = state.zones.get("free", None)
+    cap = _free_capacity(state)
+    cols = _columns(state, "columns")
+    tops = {c: _top(state, "columns", c) for c in range(cols)}
+    for i in range(cols):
+        ti = tops[i]
+        if ti is None:
+            continue
+        if len(free.cards) < cap:
+            moves.append({"seat": seat, "from": "columns", "fromCol": i, "card": ti, "to": "free"})
+        if _foundation_ok(state, ti, seat):
+            moves.append(
+                {"seat": seat, "from": "columns", "fromCol": i, "card": ti, "to": "foundation"}
+            )
+        for j in range(cols):
+            if j == i:
+                continue
+            tj = tops[j]
+            if tj is None or _call_def(state, "canStack", tj, ti):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "columns",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "columns",
+                        "toCol": j,
+                    }
+                )
+    for card in free.cards:
+        if _foundation_ok(state, card, seat):
+            moves.append({"seat": seat, "from": "free", "card": card, "to": "foundation"})
+        for j in range(cols):
+            tj = tops[j]
+            if tj is None or _call_def(state, "canStack", tj, card):
+                moves.append(
+                    {"seat": seat, "from": "free", "card": card, "to": "columns", "toCol": j}
+                )
+    return moves
+
+
+def _free_capacity(state: GameState) -> int:
+    for z in state.ruleset.get("zones", []):
+        if z.get("id") == "free":
+            return int(z.get("capacity", 99))
+    return 99
+
+
+def _top_run(state: GameState, col: int) -> list[str]:
+    """The longest same-suit descending run ending at the column top.
+
+    Descending build: the top card is the run's lowest rank; each card
+    deeper in the stack is exactly one rank higher (SP-2.1).
+    """
+    cards = state.zones.get("tableau", col).cards
+    run: list[str] = []
+    for i in range(len(cards) - 1, -1, -1):
+        c = cards[i]
+        if run:
+            prev = run[-1]
+            if (
+                c[-1] != prev[-1]
+                or rank_index("natural", _rank(prev)) != rank_index("natural", _rank(c)) + 1
+            ):
+                break
+        run.append(c)
+    run.reverse()  # deepest-first? no: deepest card first, top card last
+    return run
+
+
+def _spider_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    seat = 0
+    moves: list[dict[str, Any]] = []
+    cols = _columns(state, "tableau")
+    stock = state.zones.get("stock", None)
+    if stock.cards and all(len(state.zones.get("tableau", c).cards) > 0 for c in range(cols)):
+        moves.append({"seat": seat, "call": "dealRow"})
+    runs = {c: _top_run(state, c) for c in range(cols)}
+    tops = {c: (runs[c][-1] if runs[c] else None) for c in range(cols)}
+    for i in range(cols):
+        run = runs[i]
+        if not run:
+            continue
+        head = run[-1]  # the top card leads the moved segment
+        # One move per movable segment: the last k cards of the run.
+        for k in range(1, len(run) + 1):
+            seg = run[-k:]
+            for j in range(cols):
+                if j == i:
+                    continue
+                tj = tops[j]
+                if tj is None:
+                    if _empty_ok(params, head):
+                        moves.append(
+                            {
+                                "seat": seat,
+                                "from": "tableau",
+                                "fromCol": i,
+                                "cards": seg,
+                                "to": "tableau",
+                                "toCol": j,
+                            }
+                        )
+                elif _call_def(state, "canStack", tj, head):
+                    moves.append(
+                        {
+                            "seat": seat,
+                            "from": "tableau",
+                            "fromCol": i,
+                            "cards": seg,
+                            "to": "tableau",
+                            "toCol": j,
+                        }
+                    )
+        if len(run) == 13 and _rank(run[0]) == "K":
+            moves.append({"seat": seat, "call": "collect", "fromCol": i})
+    return moves
+
+
+def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
+    params = phase.get("params", {})
+    if "waste" in state.zones.ids:
+        return _klondike_moves(state, params)
+    if "free" in state.zones.ids:
+        return _freecell_moves(state, params)
+    return _spider_moves(state, params)
+
+
+def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    del rng  # solitaire moves are deterministic
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    log: tuple[dict[str, Any], ...] = ()
+    if move.get("call") == "draw":
+        params = _current_params(state)
+        ctx = _ctx_of(state)
+        count = int(_eval_int_str(params["draw"].get("count", "1"), ctx))
+        taken: list[str] = []
+        stock = zones.get("stock", None)
+        for _ in range(count):
+            if not stock.cards:
+                break
+            taken.append(stock.cards[-1])
+            stock = type(stock)(cards=stock.cards[:-1], faces=stock.faces[:-1])
+        zones = zones.put("stock", None, stock)
+        zones = zones.put("waste", None, zones.get("waste", None).extend(tuple(taken), True))
+        log = ({"event": "draw", "seat": seat, "count": len(taken)},)
+    elif move.get("call") == "recycle":
+        waste = zones.get("waste", None)
+        order = list(waste.cards)
+        order.reverse()
+        zones = zones.put(
+            "stock", None, zones.get("stock", None).extend(tuple(order), face_up=False)
+        )
+        zones = zones.put("waste", None, type(waste)(cards=(), faces=()))
+        log = ({"event": "recycle", "seat": seat, "count": len(order)},)
+    elif move.get("call") == "dealRow":
+        cols = _columns(state, "tableau")
+        for c in range(cols):
+            stock = zones.get("stock", None)
+            if not stock.cards:
+                break
+            zones = zones.put("stock", None, type(stock)(cards=stock.cards[:-1], faces=()))
+            zones = zones.put("tableau", c, zones.get("tableau", c).add(stock.cards[-1], True))
+        log = ({"event": "dealRow", "seat": seat},)
+    elif move.get("call") == "collect":
+        col = int(move["fromCol"])
+        run = _top_run(state, col)
+        zone = zones.get("tableau", col)
+        zones = zones.put("tableau", col, zone.remove_all(tuple(run)))
+        zones = zones.put(
+            "foundation",
+            _foundation_owner(state, seat),
+            zones.get("foundation").extend(tuple(run), True),
+        )
+        log = ({"event": "collect", "seat": seat, "cards": len(run)},)
+    else:
+        cards = tuple(move["cards"]) if "cards" in move else (str(move["card"]),)
+        src_owner = int(move["fromCol"]) if move.get("from") in ("tableau", "columns") else None
+        dst_owner: Any = None
+        if move.get("to") in ("tableau", "columns"):
+            dst_owner = int(move["toCol"])
+        elif _foundation_owner(state, seat) is not None and move.get("to") == "foundation":
+            dst_owner = seat
+        src = zones.get(str(move["from"]), src_owner)
+        zones = zones.put(str(move["from"]), src_owner, src.remove_all(cards))
+        # Removing a run's tail exposes the card beneath it: flip it up
+        # (KL-3.1 / SP-2.1). Only in column zones; nothing hides underneath
+        # the waste or a free cell.
+        src_zone = zones.get(str(move["from"]), src_owner)
+        if src_zone.cards and move.get("from") in ("tableau", "columns"):
+            zones = zones.put(
+                str(move["from"]),
+                src_owner,
+                src_zone.with_face(src_zone.cards[-1], True),
+            )
+        zones = zones.put(
+            str(move["to"]), dst_owner, zones.get(str(move["to"]), dst_owner).extend(cards, True)
+        )
+        log = ({"event": "move", "seat": seat, "cards": list(cards), "to": str(move["to"])},)
+    state = replace(state, zones=zones, log=state.log + log)
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def _current_params(state: GameState) -> dict[str, Any]:
+    from .engine import _current_phase
+
+    params: dict[str, Any] = _current_phase(state).get("params", {})
+    return params
+
+
+def sol_done(state: GameState) -> bool:
+    """The phase ends when the continuous end condition fires (checked in
+    apply_sol_move via _check_end) or when no legal move is left: a stuck
+    patience game is over as a loss, so the turn loop cannot spin."""
+    from .engine import _current_phase
+
+    return not legal_sol_moves(state, _current_phase(state))
+
+
+handler("solitaire.turn")(legal_sol_moves)
+applier("solitaire.turn")(apply_sol_move)

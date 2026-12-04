@@ -80,12 +80,21 @@ def _tokenize(src: str) -> list[_Tok]:
 
 Node = tuple[Any, ...]
 
+# Parse trees are pure functions of the source text, so the cache is safe.
+# Def bodies re-evaluate on every call (canStack runs per candidate move),
+# and re-parsing each time dominated the solitaire move generation profile.
+_PARSE_CACHE: dict[str, Node] = {}
+
 
 def parse(src: str) -> Node:
-    toks = _tokenize(src)
-    parser = _Parser(toks)
-    node = parser.parse_ternary()
-    parser.expect("end")
+    node = _PARSE_CACHE.get(src)
+    if node is None:
+        toks = _tokenize(src)
+        parser = _Parser(toks)
+        node = parser.parse_ternary()
+        parser.expect("end")
+        if len(_PARSE_CACHE) < 4096:
+            _PARSE_CACHE[src] = node
     return node
 
 

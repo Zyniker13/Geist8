@@ -126,6 +126,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_draw: GameState = draw_enter(state)
         return entered_draw
+    if mech in ("solitaire.turn", "patience.turn"):
+        from .solitaire import on_phase_enter as solitaire_enter
+
+        entered_sol: GameState = solitaire_enter(state)
+        return entered_sol
     return state
 
 
@@ -157,6 +162,7 @@ def _register_mechanics() -> None:
         "oldmaid",
         "passing",
         "show",
+        "solitaire",
         "starter",
         "trick",
         "war",
@@ -349,6 +355,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not draw_done(state):
             return state  # the deal runs until a knock
+    if phase.get("mechanic") == "solitaire.turn":
+        from .solitaire import sol_done
+
+        if not sol_done(state):
+            return state  # patience: runs until the end condition finishes it
     # Trick-play and turn loops advance internally; when their handler returns,
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
@@ -541,6 +552,7 @@ from . import (  # noqa: E402,F401  (registers mechanics)
     oldmaid,
     passing,
     show,
+    solitaire,
     starter,
     trick,
     war,

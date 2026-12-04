@@ -26,6 +26,34 @@ finishes.
   for the playtester milestone.
 
 
+## klondike, freecell, spider (solitaire.turn)
+
+**Status: plays legally end to end; does not reach a finish under the
+reference harness's naive policies (2026-12-04).**
+
+The mechanic itself is implemented and verified: tableau deal shape
+(freecell all face up; klondike ascending, top card up; spider 10
+columns of a two-deck game), legal move generation per ruleset
+(freecell free-cell capacity 4, klondike draw-3/recycle, spider
+same-suit run segments), exposing the card beneath a moved run, and
+full-card conservation through stuck-deal redeals.
+
+Why no finish: these games need deliberate play. Uniform random play
+never leaves the opening (freecell's foundation stayed at 0 for 20,000
+moves under uniform random — free-cell shuffling is reversible, so play
+cycles rather than stalls). A deterministic greedy policy (foundation
+first, then stacks, then stock calls, with an immediate-reversal guard)
+reaches real progress but no win: across 15 seeds observed within 2,000
+moves, foundations reached at most 17 of 52 cards (mostly ≤ 4). Greedy
+play buries the low cards it needs; real wins require lookahead
+(freecell solvers use search or multiple tableau-park slots), which is
+policy engineering for the M3 playtester, not rules interpretation.
+
+- **What would fix it:** a heuristic/searching policy for patience
+  games (e.g. Monte-Carlo rollout over foundation progress, or the
+  classic "empty a column, park kings high" heuristics). Recorded for
+  the playtester milestone alongside the spades entry above.
+
 ## beggar-my-neighbor (beggar.turn)
 
 **Status: plays legally, cannot finish as catalogued (2026-12-03).**

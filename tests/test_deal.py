@@ -3,8 +3,9 @@
 import random
 from pathlib import Path
 
-from parlorlab.deal import apply_deal, first_dealer
+from parlorlab.deal import _deal_columns, apply_deal, first_dealer
 from parlorlab.load import load_ruleset, new_state
+from parlorlab.state import Zone, Zones
 
 ROOT = Path(__file__).resolve().parent.parent
 INPUTS = ROOT / "inputs"
@@ -43,6 +44,42 @@ def test_war_deal_26_each() -> None:
     assert len(s.zones.get("hand", 0).cards) == 26
     assert len(s.zones.get("hand", 1).cards) == 26
     assert len(s.zones.get("stock").cards) == 0
+
+
+def test_deal_columns_empty_stock_stops() -> None:
+    # A columned packet must stop when the stock runs dry, not spin forever
+    # asking for cards the deck no longer has.
+    zones = Zones(
+        ids=("stock", "columns"),
+        scopes={"stock": "shared", "columns": "shared"},
+        entries={
+            ("stock", None): Zone(("AH", "KD", "7S"), (False, False, False)),
+            ("columns", 0): Zone((), ()),
+            ("columns", 1): Zone((), ()),
+        },
+    )
+    packet = {"to": "columns", "columns": 2, "distribution": "5-5", "topFaceUp": True}
+    out = _deal_columns(zones, packet, "columns", "shared")
+    sizes = [len(out.get("columns", i).cards) for i in range(2)]
+    assert sizes == [2, 1]
+    assert len(out.get("stock").cards) == 0
+
+
+def test_freecell_deal_terminates() -> None:
+    # freecell's distribution "7-7-7-7-7-7-6-6" asks for 54 cards of a
+    # 52-card deck; the deal must drain the stock and stop (54 > 52).
+    _, s = dealt(INPUTS / "rulesets" / "freecell.standard.ruleset.json")
+    sizes = [len(s.zones.get("columns", i).cards) for i in range(8)]
+    assert sizes == [7, 7, 7, 7, 6, 6, 6, 6]
+    assert all(f for z in (s.zones.get("columns", i) for i in range(8)) for f in z.faces)
+    assert len(s.zones.get("stock").cards) == 0
+
+
+def test_spider_deal_two_copies() -> None:
+    _, s = dealt(INPUTS / "rulesets" / "spider.standard.ruleset.json")
+    sizes = [len(s.zones.get("tableau", i).cards) for i in range(10)]
+    assert sizes == [6, 6, 6, 6, 5, 5, 5, 5, 5, 5]
+    assert len(s.zones.get("stock").cards) == 50
 
 
 def test_klondike_columns() -> None:
