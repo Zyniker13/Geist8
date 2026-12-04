@@ -480,14 +480,10 @@ def playtest_ruleset(
     # finished. Both count as visited when a game actually started (deal)
     # or finished (score).
     implicit_deal = {
-        p["id"]
-        for p in doc.get("phases", [])
-        if p.get("mechanic") == "deal" and p.get("id")
+        p["id"] for p in doc.get("phases", []) if p.get("mechanic") == "deal" and p.get("id")
     }
     implicit_score = {
-        p["id"]
-        for p in doc.get("phases", [])
-        if p.get("mechanic") == "score" and p.get("id")
+        p["id"] for p in doc.get("phases", []) if p.get("mechanic") == "score" and p.get("id")
     }
     for i in range(games):
         gseed = seed + i
