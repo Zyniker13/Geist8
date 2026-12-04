@@ -2,8 +2,8 @@
 
 - **Current milestone:** M3 playtester — `parlorlab/playtest.py` + CLI, score guard, rule coverage, exceptions. Sweeps run clean; finishing this milestone's artifacts.
 - **Last done:** euchre no-legal-move wedge fixed (2 gaps): (1) expr evaluator had no no-arg `size()` on lists — `zone('upcard').size() == 1` threw, and phase gating swallowed the exception; (2) phase `when`/`skipIf` was never evaluated — added `_phase_satisfied`/`_skip_unsatisfied` called at every phase-entry point (`_enter_first_action_phase`, `_advance` top, and the auction-close/phase bump). Test driven through `_Runner` (matches sweep policy, was red, now green: seeds 15/24/34/235); full 134-test suite green; euchre 1,000-game sweep: 1000/1000 finished, clean.
-- **Last done:** M3 doc tooling landed (`babcd7c` pushed): `scripts/playtest_doc.py` renders docs/PLAYTEST.md from docs/PLAYTEST-raw.json (table + deduped findings + coverage gaps, 4 unit tests); `no-legal-move` findings now name the wedged phase index.
-- **Next step:** full 34-ruleset × 1,000-game sweep RERUNNING in background (restarted 07:41Z with the euchre fix — the first run at 07:35Z had picked up stale pre-fix summary files; each ruleset's summary now regenerates from the fixed engine); on completion review findings/, write `docs/PLAYTEST.md`, run check.sh, commit/push M3.
+- **Last done:** M3 sweep complete and committed (`0ed6378`): 34 rulesets × 1,000 games on the fixed engine, **zero findings**; euchre 1000/1000 (was 3/1000). 8 documented exceptions (shape limits in docs/SUPPORT.md). docs/PLAYTEST.md + raw report committed; 9 stale pre-fix finding logs removed.
+- **Next step:** push M3 (`d591f3d` + `0ed6378` pending push), then per ROADMAP M4: schema-extension proposals (docs/proposals/) for what the catalogue can't express.
 - **Blocked on:** nothing.
 - Pushed 504b495 (phase gating + .size()) + f7480a1 (import order) + c361f06/e1c0749/babcd7c (PLAYTEST.md renderer); CI green on dcf08a7 and babcd7c/99f1836.
 
