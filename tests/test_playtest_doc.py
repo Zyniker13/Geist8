@@ -96,10 +96,7 @@ def test_coverage_sections_only_when_missing() -> None:
 
 
 def test_no_coverage_sections_when_all_clean() -> None:
-    raw = {
-        rid: {**entry, "rules_missing": [], "phases_missing": []}
-        for rid, entry in _RAW.items()
-    }
+    raw = {rid: {**entry, "rules_missing": [], "phases_missing": []} for rid, entry in _RAW.items()}
     text = render(raw)
     assert "never reached" not in text
     assert "Phases never entered" not in text

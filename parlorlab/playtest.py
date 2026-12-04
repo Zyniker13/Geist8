@@ -266,8 +266,7 @@ class _Runner:
                     seed=self.rng_seed,
                     moves=i,
                     detail=(
-                        "no legal moves and game not finished in phase "
-                        f"{self.state.phase_index}"
+                        f"no legal moves and game not finished in phase {self.state.phase_index}"
                     ),
                 )
                 return GameRecord(self.rng_seed, i - 1, False, {})
