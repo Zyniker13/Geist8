@@ -141,7 +141,6 @@ def apply_count_move(state: Any, move: dict[str, Any], rng: Any) -> Any:
     card = str(move["play"])
     zones = state.zones
     zones = zones.put("count", None, zones.get("count", None).add(card, True))
-    zones = zones.put("pegged", seat, zones.get("pegged", seat).add(card, True))
     hand = zones.get("hand", seat)
     zones = zones.put("hand", seat, hand.remove_all((card,)))
     state = replace(state, zones=zones, trick=state.trick + ((seat, card),))
@@ -175,10 +174,17 @@ def _advance_count_turn(state: Any, params: dict[str, Any]) -> Any:
     limit = int(params.get("limit", 31))
     state = replace(state, mech={**state.mech, "count_turn": (turn + 1) % n, "count_go": False})
     if _all_stuck(state, limit):
-        # Nobody can play on the current count: settle the run, clear it.
+        # Nobody can play on the current count: settle the run. The run's cards
+        # go to their per-seat pegged home (the rules' `to: pegged`), then the
+        # shared count view clears — the transfer happens once per card.
         state = _settle_go(state, params, params.get("go", {}))
         zones = state.zones
-        zones = zones.put("count", None, type(zones.get("count", None))((), ()))
+        count = zones.get("count", None)
+        for played_seat, played_card in state.trick:
+            zones = zones.put(
+                "pegged", int(played_seat), zones.get("pegged", int(played_seat)).add(played_card, True)
+            )
+        zones = zones.put("count", None, type(count)((), ()))
         state = replace(state, zones=zones, trick=())
         # the last to table a card in the run leads again
         if state.trick or state.log:

@@ -1,7 +1,7 @@
 # Status
 
 - **Current milestone:** M3 playtester — `parlorlab/playtest.py` + CLI, score guard, rule coverage, exceptions. Sweeps run clean; finishing this milestone's artifacts.
-- **Last done:** fixed `--all` directory glob (rulesets/ + examples/ subdirs); EXCEPTION_IDS switched to exact doc ids (`spades.standard`, …) — stale bare names meant every documented exception was sweeping at 20,000 moves instead of 400; added oh-hell + contract-bridge.rubber as documented exceptions (SUPPORT.md); raised DEFAULT_BOUND to 20,000 (rummy's 500-point target needs it; finishes 3/3 now); regression test pins EXCEPTION_IDS to real ruleset ids; full 34-ruleset sweep: 26 finish clean, 8 documented exceptions, zero findings; 9 playtest tests green.
+- **Last done:** two real conservation bugs found and fixed via playtest-checker probes: (1) golf/draw.swap — the drawn card was placed in the layout AND discarded (each swap minted a card); now the swap discards only the swapped-out card, and the discard writeback reads the updated zones, so drawing from discard actually removes the drawn card (both were masked because the knock/redeal snapshot reset totals); (2) cribbage/count-play — a pegged card was added to BOTH the shared `count` and the seat's `pegged` zone; now the card lives in `count` during the run and transfers to `pegged` once at run settle. Regression tests (golf swap, cribbage pegging, whole-deal conservation incl. scopa 40-card deck) all red before, green after; full 133-test suite green; 34-ruleset × 3-game sweep: zero conservation findings.
 - **Next step:** run the 1,000-games-per-ruleset sweep, write `findings/` + `docs/PLAYTEST.md`, then Pyright + check.sh + commit/push M3.
 - **Blocked on:** nothing.
 

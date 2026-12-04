@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from parlorlab.engine import apply, is_finished, legal_moves, new_game
 from parlorlab.playtest import (
     RuleRecorder,
     _capture_scores,
@@ -122,3 +123,71 @@ def test_exception_ids_are_actual_ruleset_ids() -> None:
     stale = pt.EXCEPTION_IDS - ids
     assert not stale, f"EXCEPTION_IDS names no ruleset: {sorted(stale)}"
     assert pt.EXCEPTION_IDS <= ids
+
+
+# --- card conservation ------------------------------------------------------
+
+
+def _total_cards(doc: dict[str, Any], state: Any) -> int:
+    """Every card in every zone instance of the state."""
+    return sum(len(zone.cards) for zone in state.zones.entries.values())
+
+
+def _deck_size(doc: dict[str, Any]) -> int:
+    """The ruleset's full deck size (base cards, minus removed, times copies)."""
+    from parlorlab.state import deck_cards
+
+    return len(deck_cards(doc.get("deck", {})))
+
+
+def test_golf_swap_conserves_cards() -> None:
+    """GLF-3.1: a swap moves the drawn card into the layout and the swapped-out
+    card to the discard — one card in, one out, total stays at 52."""
+    doc = _load(RULESETS / "golf.standard.ruleset.json")
+    state = new_game(doc, seed=1)
+    moves = legal_moves(state)
+    swap = next(m for m in moves if "swap" in m)
+    state = apply(state, swap)
+    assert _total_cards(doc, state) == 52, "swap minted or lost a card"
+
+
+def test_cribbage_pegging_conserves_cards() -> None:
+    """CRB-4.1: a pegged card leaves the hand and is held once — the shared
+    count run and the seat's pegged record must not double it."""
+    doc = _load(EXAMPLES / "cribbage.six-card.ruleset.json")
+    state = new_game(doc, seed=7)
+    # Drive the discards to reach the pegging phase.
+    for _ in range(30):
+        if state.ruleset["phases"][state.phase_index].get("id") == "pegging":
+            break
+        ms = legal_moves(state)
+        state = apply(state, ms[0])
+    assert state.ruleset["phases"][state.phase_index].get("id") == "pegging"
+    ms = legal_moves(state)
+    play = next(m for m in ms if "play" in m)
+    state = apply(state, play)
+    assert _total_cards(doc, state) == 52, "pegging minted or lost a card"
+
+
+def test_playtest_full_deal_conservation_all_families() -> None:
+    """The conservation check holds across whole deals for every mechanic
+    family represented in the corpus."""
+    cases = [
+        (RULESETS / "war.standard.ruleset.json", 3000),
+        (RULESETS / "golf.standard.ruleset.json", 3000),
+        (EXAMPLES / "cribbage.six-card.ruleset.json", 4000),
+        (RULESETS / "scopa.standard.ruleset.json", 3000),
+    ]
+    for path, cap in cases:
+        doc = _load(path)
+        state = new_game(doc, seed=5)
+        for _ in range(cap):
+            if is_finished(state):
+                break
+            ms = legal_moves(state)
+            if not ms:
+                break
+            state = apply(state, ms[0])
+        assert _total_cards(doc, state) == _deck_size(doc), (
+            f"{path.stem} lost or minted cards"
+        )

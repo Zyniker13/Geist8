@@ -70,14 +70,17 @@ def draw_apply(state: GameState, move: dict[str, Any]) -> GameState:
     source = move["drawFrom"]
     src_zone, taken = state.zones.get(source, None).take_top()
     zones = state.zones.put(source, None, src_zone)
-    discards: list[Card] = [taken[0]]
+    discards: list[Card] = []
     swap = move.get("swap")
     if swap is not None:
         out = str(swap)
         layout_zone = state.zones.get("layout", seat)
         zones = zones.put("layout", seat, layout_zone.remove_all((out,)).add(taken[0]))
         discards.append(out)
-    disc = state.zones.get("discard", None)
+    else:
+        # No swap: the drawn card itself is discarded (GLF-3.1 draw-discard).
+        discards.append(taken[0])
+    disc = zones.get("discard", None)
     zones = zones.put("discard", None, disc.extend(tuple(discards)))
     log = (*state.log, {"event": "draw", "seat": seat, "from": source})
     return replace(state, zones=zones, log=log)
