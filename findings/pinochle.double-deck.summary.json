@@ -1,0 +1,25 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/pinochle.double-deck.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "meld",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "PDD-1.1",
+    "PDD-2.1",
+    "PDD-3.1",
+    "PDD-4.2",
+    "PDD-7.1"
+  ],
+  "rules_total": 8,
+  "ruleset": "pinochle.double-deck",
+  "seed_base": 7
+}

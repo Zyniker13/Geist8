@@ -1,0 +1,21 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/president.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "PRE-1.1",
+    "PRE-2.1",
+    "PRE-2.2"
+  ],
+  "rules_total": 4,
+  "ruleset": "president.standard",
+  "seed_base": 7
+}

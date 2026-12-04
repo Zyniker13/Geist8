@@ -1,0 +1,22 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/sevens.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "SEV-1.1",
+    "SEV-2.1",
+    "SEV-3.1",
+    "SEV-4.1"
+  ],
+  "rules_total": 4,
+  "ruleset": "sevens.standard",
+  "seed_base": 7
+}

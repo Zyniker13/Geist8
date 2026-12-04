@@ -1,0 +1,35 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [
+    {
+      "check": "end-bound",
+      "detail": "not finished within 20000 moves",
+      "key": "end-bound@20000:not finished within 20000 moves",
+      "log_tail": [],
+      "moves": 20000,
+      "rule": "",
+      "ruleset_id": "klondike.standard",
+      "seed": 7
+    }
+  ],
+  "finished": 0,
+  "games": 3,
+  "path": "inputs/rulesets/klondike.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play"
+  ],
+  "rules_missing": [
+    "KL-1.1",
+    "KL-2.1",
+    "KL-2.2",
+    "KL-2.3",
+    "KL-3.1",
+    "KL-3.2",
+    "KL-4.1"
+  ],
+  "rules_total": 7,
+  "ruleset": "klondike.standard",
+  "seed_base": 7
+}

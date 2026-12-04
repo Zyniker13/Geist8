@@ -1,0 +1,21 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/whist.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "WH-1.1",
+    "WH-2.2",
+    "WH-4.1"
+  ],
+  "rules_total": 4,
+  "ruleset": "whist.standard",
+  "seed_base": 7
+}

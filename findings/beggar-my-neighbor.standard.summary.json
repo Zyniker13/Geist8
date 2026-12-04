@@ -1,0 +1,35 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [
+    {
+      "check": "end-bound",
+      "detail": "not finished within 20000 moves",
+      "key": "end-bound@20000:not finished within 20000 moves",
+      "log_tail": [],
+      "moves": 20000,
+      "rule": "",
+      "ruleset_id": "beggar-my-neighbor.standard",
+      "seed": 7
+    }
+  ],
+  "finished": 0,
+  "games": 3,
+  "path": "inputs/rulesets/beggar-my-neighbor.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "BMN-1.1",
+    "BMN-2.1",
+    "BMN-3.1",
+    "BMN-3.2",
+    "BMN-3.3",
+    "BMN-4.1"
+  ],
+  "rules_total": 6,
+  "ruleset": "beggar-my-neighbor.standard",
+  "seed_base": 7
+}

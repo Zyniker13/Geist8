@@ -1,0 +1,35 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [
+    {
+      "check": "end-bound",
+      "detail": "not finished within 20000 moves",
+      "key": "end-bound@20000:not finished within 20000 moves",
+      "log_tail": [],
+      "moves": 20000,
+      "rule": "",
+      "ruleset_id": "spades.standard",
+      "seed": 7
+    }
+  ],
+  "finished": 0,
+  "games": 3,
+  "path": "inputs/rulesets/spades.standard.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "SPD-1.1",
+    "SPD-2.1",
+    "SPD-2.2",
+    "SPD-3.2",
+    "SPD-5.1"
+  ],
+  "rules_total": 8,
+  "ruleset": "spades.standard",
+  "seed_base": 7
+}

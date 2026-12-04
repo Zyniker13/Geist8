@@ -1,0 +1,28 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/examples/cribbage.six-card.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "layAway",
+    "pegging",
+    "show",
+    "starter"
+  ],
+  "rules_missing": [
+    "CRB-1.1",
+    "CRB-2.1",
+    "CRB-3.1",
+    "CRB-3.2",
+    "CRB-4.1",
+    "CRB-4.2",
+    "CRB-5.1",
+    "CRB-6.1"
+  ],
+  "rules_total": 9,
+  "ruleset": "cribbage.six-card",
+  "seed_base": 7
+}

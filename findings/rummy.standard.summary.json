@@ -1,0 +1,22 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/rummy.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "score",
+    "turn"
+  ],
+  "rules_missing": [
+    "RU-1.1",
+    "RU-3.2",
+    "RU-3.3",
+    "RU-5.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "rummy.standard",
+  "seed_base": 7
+}

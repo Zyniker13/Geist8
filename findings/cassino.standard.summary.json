@@ -1,0 +1,24 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/cassino.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "CAS-1.1",
+    "CAS-2.1",
+    "CAS-2.2",
+    "CAS-2.3",
+    "CAS-2.4",
+    "CAS-6.1"
+  ],
+  "rules_total": 12,
+  "ruleset": "cassino.standard",
+  "seed_base": 7
+}

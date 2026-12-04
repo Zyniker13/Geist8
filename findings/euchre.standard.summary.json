@@ -1,0 +1,27 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/examples/euchre.standard.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "pickup",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "EUC-1.1",
+    "EUC-2.1",
+    "EUC-2.2",
+    "EUC-2.3",
+    "EUC-2.4",
+    "EUC-3.2",
+    "EUC-5.1"
+  ],
+  "rules_total": 9,
+  "ruleset": "euchre.standard",
+  "seed_base": 7
+}

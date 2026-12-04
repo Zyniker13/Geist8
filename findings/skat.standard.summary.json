@@ -1,0 +1,26 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/skat.standard.ruleset.json",
+  "phases_missing": [
+    "auction",
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "SKT-1.1",
+    "SKT-2.1",
+    "SKT-2.2",
+    "SKT-2.3",
+    "SKT-4.2",
+    "SKT-7.1",
+    "firstToAccept"
+  ],
+  "rules_total": 10,
+  "ruleset": "skat.standard",
+  "seed_base": 7
+}

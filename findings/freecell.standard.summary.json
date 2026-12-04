@@ -1,0 +1,34 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [
+    {
+      "check": "end-bound",
+      "detail": "not finished within 20000 moves",
+      "key": "end-bound@20000:not finished within 20000 moves",
+      "log_tail": [],
+      "moves": 20000,
+      "rule": "",
+      "ruleset_id": "freecell.standard",
+      "seed": 7
+    }
+  ],
+  "finished": 0,
+  "games": 3,
+  "path": "inputs/rulesets/freecell.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play"
+  ],
+  "rules_missing": [
+    "FC-1.1",
+    "FC-2.1",
+    "FC-2.2",
+    "FC-2.3",
+    "FC-3.1",
+    "FC-4.1"
+  ],
+  "rules_total": 6,
+  "ruleset": "freecell.standard",
+  "seed_base": 7
+}

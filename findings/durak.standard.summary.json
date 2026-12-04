@@ -1,0 +1,25 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/durak.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "DUK-1.1",
+    "DUK-2.1",
+    "DUK-2.3",
+    "DUK-2.4",
+    "DUK-2.5",
+    "DUK-2.6",
+    "DUK-5.1"
+  ],
+  "rules_total": 8,
+  "ruleset": "durak.standard",
+  "seed_base": 7
+}

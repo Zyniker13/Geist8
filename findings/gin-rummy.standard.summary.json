@@ -1,0 +1,22 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/gin-rummy.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "score",
+    "turn"
+  ],
+  "rules_missing": [
+    "GIN-1.1",
+    "GIN-3.2",
+    "GIN-3.3",
+    "GIN-5.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "gin-rummy.standard",
+  "seed_base": 7
+}

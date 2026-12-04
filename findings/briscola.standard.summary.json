@@ -1,0 +1,24 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/briscola.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "BRI-1.1",
+    "BRI-2.1",
+    "BRI-2.2",
+    "BRI-2.4",
+    "BRI-2.5",
+    "BRI-5.1"
+  ],
+  "rules_total": 7,
+  "ruleset": "briscola.standard",
+  "seed_base": 7
+}

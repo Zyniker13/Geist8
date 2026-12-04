@@ -1,0 +1,23 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/old-maid.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "OM-1.1",
+    "OM-2.1",
+    "OM-2.2",
+    "OM-2.3",
+    "OM-4.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "old-maid.standard",
+  "seed_base": 7
+}

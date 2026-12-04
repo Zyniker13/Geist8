@@ -1,0 +1,21 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/five-hundred-rummy.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "score",
+    "turn"
+  ],
+  "rules_missing": [
+    "R5-1.1",
+    "R5-4.1",
+    "R5-5.1"
+  ],
+  "rules_total": 4,
+  "ruleset": "five-hundred-rummy.standard",
+  "seed_base": 7
+}

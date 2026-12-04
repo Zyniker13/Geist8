@@ -181,9 +181,8 @@ def _advance_count_turn(state: Any, params: dict[str, Any]) -> Any:
         zones = state.zones
         count = zones.get("count", None)
         for played_seat, played_card in state.trick:
-            zones = zones.put(
-                "pegged", int(played_seat), zones.get("pegged", int(played_seat)).add(played_card, True)
-            )
+            peg_zone = zones.get("pegged", int(played_seat))
+            zones = zones.put("pegged", int(played_seat), peg_zone.add(played_card, True))
         zones = zones.put("count", None, type(count)((), ()))
         state = replace(state, zones=zones, trick=())
         # the last to table a card in the run leads again

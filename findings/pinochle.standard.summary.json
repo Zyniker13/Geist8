@@ -1,0 +1,25 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/pinochle.standard.ruleset.json",
+  "phases_missing": [
+    "bid",
+    "deal",
+    "meld",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "PIN-1.1",
+    "PIN-2.1",
+    "PIN-3.1",
+    "PIN-4.2",
+    "PIN-7.1"
+  ],
+  "rules_total": 10,
+  "ruleset": "pinochle.standard",
+  "seed_base": 7
+}

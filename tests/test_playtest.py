@@ -188,6 +188,4 @@ def test_playtest_full_deal_conservation_all_families() -> None:
             if not ms:
                 break
             state = apply(state, ms[0])
-        assert _total_cards(doc, state) == _deck_size(doc), (
-            f"{path.stem} lost or minted cards"
-        )
+        assert _total_cards(doc, state) == _deck_size(doc), f"{path.stem} lost or minted cards"

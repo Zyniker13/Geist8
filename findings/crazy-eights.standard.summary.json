@@ -1,0 +1,22 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/crazy-eights.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "CE-1.1",
+    "CE-2.2",
+    "CE-2.3",
+    "CE-5.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "crazy-eights.standard",
+  "seed_base": 7
+}

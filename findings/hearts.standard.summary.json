@@ -1,0 +1,26 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/examples/hearts.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "pass",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "HRT-1.1",
+    "HRT-2.1",
+    "HRT-3.2",
+    "HRT-3.3",
+    "HRT-3.4",
+    "HRT-4.1",
+    "HRT-5.1"
+  ],
+  "rules_total": 8,
+  "ruleset": "hearts.standard",
+  "seed_base": 7
+}

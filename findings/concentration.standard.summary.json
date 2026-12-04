@@ -1,0 +1,23 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/concentration.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "CC-1.1",
+    "CC-2.1",
+    "CC-2.2",
+    "CC-2.3",
+    "CC-4.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "concentration.standard",
+  "seed_base": 7
+}

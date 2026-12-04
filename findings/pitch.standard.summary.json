@@ -1,0 +1,22 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/pitch.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "PIT-1.1",
+    "PIT-2.1",
+    "PIT-2.2",
+    "PIT-7.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "pitch.standard",
+  "seed_base": 7
+}

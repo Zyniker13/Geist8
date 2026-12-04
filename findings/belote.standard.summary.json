@@ -1,0 +1,21 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/belote.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "BEL-1.1",
+    "BEL-3.2",
+    "BEL-7.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "belote.standard",
+  "seed_base": 7
+}

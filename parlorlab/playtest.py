@@ -23,6 +23,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,7 +31,7 @@ from typing import Any
 
 from .engine import apply, is_finished, legal_moves, new_game
 from .load import load_ruleset
-from .state import GameState
+from .state import GameState, deck_cards
 
 __all__ = ["CheckName", "Finding", "RuleRecorder", "playtest_ruleset"]
 
@@ -174,6 +175,19 @@ def _score_like_vars(doc: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _card_multiset(doc: Mapping[str, Any], state: GameState) -> Counter[str]:
+    """The multiset of cards the deal should put on the table.
+
+    deck_cards materialises the deck spec (copies, removes, adds), so the
+    baseline is just that. This is the conservation baseline: play moves
+    cards between zones but never mints or burns one, and a redeal
+    re-deals exactly the same multiset.
+    """
+    out: Counter[str] = Counter()
+    out.update(str(c) for c in deck_cards(doc.get("deck", {})))
+    return out
+
+
 def _capture_scores(state: GameState, names: Sequence[str]) -> dict[str, Any]:
     """Flatten seat/team-scoped values so every seat's value is tracked."""
     out: dict[str, Any] = {}
@@ -219,6 +233,15 @@ class _Runner:
         self.last_legal: list[Any] | None = None
         self.fault: Finding | None = None
         self.no_move_moves: set[int] = set()
+        self._expected_cards = _card_multiset(doc, self.state)
+        self._deal_seen = self.state.deal_index
+
+    def _card_multiset_now(self) -> Counter[str]:
+        """Multiset of every card in every zone instance of the state."""
+        out: Counter[str] = Counter()
+        for (_zone_id, _owner), zone in self.state.zones.entries.items():
+            out.update(str(c) for c in zone.cards)
+        return out
 
     def run(self) -> GameRecord:
         import random as _random
@@ -264,6 +287,16 @@ class _Runner:
                 self.state.deal_index,
             )
             if self.fault:
+                return GameRecord(self.rng_seed, i - 1, False, {})
+            drifted = self._card_multiset_now() - self._expected_cards
+            if drifted:
+                self.fault = Finding(
+                    ruleset_id="",
+                    check=CONSERVATION,
+                    seed=self.rng_seed,
+                    moves=i,
+                    detail=f"cards changed outside a deal: {sorted(drifted)[:4]}",
+                )
                 return GameRecord(self.rng_seed, i - 1, False, {})
         return GameRecord(
             self.rng_seed,

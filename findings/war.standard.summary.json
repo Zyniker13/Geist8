@@ -1,0 +1,23 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 3,
+  "games": 3,
+  "path": "inputs/rulesets/war.standard.ruleset.json",
+  "phases_missing": [
+    "deal",
+    "play",
+    "score"
+  ],
+  "rules_missing": [
+    "WR-1.1",
+    "WR-2.1",
+    "WR-2.2",
+    "WR-2.3",
+    "WR-4.1"
+  ],
+  "rules_total": 5,
+  "ruleset": "war.standard",
+  "seed_base": 7
+}
