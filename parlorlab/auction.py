@@ -97,9 +97,7 @@ def _anytime_moves(state: Any, params: dict[str, Any], ctx: EvalContext) -> list
         return []
     out: list[dict[str, Any]] = []
     for seat in range(state.num_seats):
-        inner = EvalContext(
-            lookup=_seat_lookup(ctx, seat), functions=ctx.functions
-        )
+        inner = EvalContext(lookup=_seat_lookup(ctx, seat), functions=ctx.functions)
         for call in spec.get("calls", []):
             allowed = call.get("allowed", "true")
             if str(allowed) != "true":
