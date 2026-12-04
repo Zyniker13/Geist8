@@ -1,0 +1,799 @@
+{
+  "beggar-my-neighbor.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/rulesets/beggar-my-neighbor.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "BMN-1.1",
+      "BMN-2.1",
+      "BMN-3.1",
+      "BMN-3.2",
+      "BMN-3.3",
+      "BMN-4.1"
+    ],
+    "rules_total": 6,
+    "ruleset": "beggar-my-neighbor.standard",
+    "seed_base": 1
+  },
+  "belote.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/belote.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "BEL-1.1",
+      "BEL-3.2",
+      "BEL-7.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "belote.standard",
+    "seed_base": 1
+  },
+  "briscola.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/briscola.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "BRI-1.1",
+      "BRI-2.1",
+      "BRI-2.2",
+      "BRI-2.4",
+      "BRI-2.5",
+      "BRI-5.1"
+    ],
+    "rules_total": 7,
+    "ruleset": "briscola.standard",
+    "seed_base": 1
+  },
+  "cassino.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/cassino.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "CAS-1.1",
+      "CAS-2.1",
+      "CAS-2.2",
+      "CAS-2.3",
+      "CAS-2.4",
+      "CAS-6.1"
+    ],
+    "rules_total": 12,
+    "ruleset": "cassino.standard",
+    "seed_base": 1
+  },
+  "concentration.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/concentration.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "CC-1.1",
+      "CC-2.1",
+      "CC-2.2",
+      "CC-2.3",
+      "CC-4.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "concentration.standard",
+    "seed_base": 1
+  },
+  "contract-bridge.rubber": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/examples/contract-bridge.rubber.ruleset.json",
+    "phases_missing": [
+      "auction",
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "BRG-1.1",
+      "BRG-2.2",
+      "BRG-2.4",
+      "BRG-2.6",
+      "BRG-3.2",
+      "BRG-4.1",
+      "BRG-4.6",
+      "firstOfWinningSideToNameStrain"
+    ],
+    "rules_total": 12,
+    "ruleset": "contract-bridge.rubber",
+    "seed_base": 1
+  },
+  "crazy-eights.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/crazy-eights.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "CE-1.1",
+      "CE-2.2",
+      "CE-2.3",
+      "CE-5.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "crazy-eights.standard",
+    "seed_base": 1
+  },
+  "cribbage.six-card": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/examples/cribbage.six-card.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "layAway",
+      "pegging",
+      "show",
+      "starter"
+    ],
+    "rules_missing": [
+      "CRB-1.1",
+      "CRB-2.1",
+      "CRB-3.1",
+      "CRB-3.2",
+      "CRB-4.1",
+      "CRB-4.2",
+      "CRB-5.1",
+      "CRB-6.1"
+    ],
+    "rules_total": 9,
+    "ruleset": "cribbage.six-card",
+    "seed_base": 1
+  },
+  "durak.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/durak.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "DUK-1.1",
+      "DUK-2.1",
+      "DUK-2.3",
+      "DUK-2.4",
+      "DUK-2.5",
+      "DUK-2.6",
+      "DUK-5.1"
+    ],
+    "rules_total": 8,
+    "ruleset": "durak.standard",
+    "seed_base": 1
+  },
+  "euchre.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/examples/euchre.standard.ruleset.json",
+    "phases_missing": [
+      "bid",
+      "deal",
+      "pickup",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "EUC-1.1",
+      "EUC-2.1",
+      "EUC-2.2",
+      "EUC-2.3",
+      "EUC-2.4",
+      "EUC-3.2",
+      "EUC-5.1"
+    ],
+    "rules_total": 9,
+    "ruleset": "euchre.standard",
+    "seed_base": 1
+  },
+  "five-hundred-rummy.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/five-hundred-rummy.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "score",
+      "turn"
+    ],
+    "rules_missing": [
+      "R5-1.1",
+      "R5-4.1",
+      "R5-5.1"
+    ],
+    "rules_total": 4,
+    "ruleset": "five-hundred-rummy.standard",
+    "seed_base": 1
+  },
+  "freecell.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/rulesets/freecell.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play"
+    ],
+    "rules_missing": [
+      "FC-1.1",
+      "FC-2.1",
+      "FC-2.2",
+      "FC-2.3",
+      "FC-3.1",
+      "FC-4.1"
+    ],
+    "rules_total": 6,
+    "ruleset": "freecell.standard",
+    "seed_base": 1
+  },
+  "gin-rummy.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/gin-rummy.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "score",
+      "turn"
+    ],
+    "rules_missing": [
+      "GIN-1.1",
+      "GIN-3.2",
+      "GIN-3.3",
+      "GIN-5.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "gin-rummy.standard",
+    "seed_base": 1
+  },
+  "go-fish.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/go-fish.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "GF-1.1",
+      "GF-2.1",
+      "GF-2.2",
+      "GF-2.3",
+      "GF-3.1",
+      "GF-3.2",
+      "GF-5.1"
+    ],
+    "rules_total": 7,
+    "ruleset": "go-fish.standard",
+    "seed_base": 1
+  },
+  "golf.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/golf.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "GLF-1.1",
+      "GLF-3.1",
+      "GLF-5.1"
+    ],
+    "rules_total": 4,
+    "ruleset": "golf.standard",
+    "seed_base": 1
+  },
+  "hearts.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/examples/hearts.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "pass",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "HRT-1.1",
+      "HRT-2.1",
+      "HRT-3.2",
+      "HRT-3.3",
+      "HRT-3.4",
+      "HRT-4.1",
+      "HRT-5.1"
+    ],
+    "rules_total": 8,
+    "ruleset": "hearts.standard",
+    "seed_base": 1
+  },
+  "klondike.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/rulesets/klondike.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play"
+    ],
+    "rules_missing": [
+      "KL-1.1",
+      "KL-2.1",
+      "KL-2.2",
+      "KL-2.3",
+      "KL-3.1",
+      "KL-3.2",
+      "KL-4.1"
+    ],
+    "rules_total": 7,
+    "ruleset": "klondike.standard",
+    "seed_base": 1
+  },
+  "manille.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/manille.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "MAN-1.1",
+      "MAN-3.2",
+      "MAN-7.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "manille.standard",
+    "seed_base": 1
+  },
+  "oh-hell.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/rulesets/oh-hell.standard.ruleset.json",
+    "phases_missing": [
+      "bid",
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "OH-1.1",
+      "OH-2.1",
+      "OH-2.3",
+      "OH-4.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "oh-hell.standard",
+    "seed_base": 1
+  },
+  "old-maid.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/old-maid.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "OM-1.1",
+      "OM-2.1",
+      "OM-2.2",
+      "OM-2.3",
+      "OM-4.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "old-maid.standard",
+    "seed_base": 1
+  },
+  "pinochle.double-deck": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/pinochle.double-deck.ruleset.json",
+    "phases_missing": [
+      "bid",
+      "deal",
+      "meld",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "PDD-1.1",
+      "PDD-2.1",
+      "PDD-3.1",
+      "PDD-4.2",
+      "PDD-7.1"
+    ],
+    "rules_total": 8,
+    "ruleset": "pinochle.double-deck",
+    "seed_base": 1
+  },
+  "pinochle.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/pinochle.standard.ruleset.json",
+    "phases_missing": [
+      "bid",
+      "deal",
+      "meld",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "PIN-1.1",
+      "PIN-2.1",
+      "PIN-3.1",
+      "PIN-4.2",
+      "PIN-7.1"
+    ],
+    "rules_total": 10,
+    "ruleset": "pinochle.standard",
+    "seed_base": 1
+  },
+  "pitch.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/pitch.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "PIT-1.1",
+      "PIT-2.1",
+      "PIT-2.2",
+      "PIT-7.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "pitch.standard",
+    "seed_base": 1
+  },
+  "president.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/president.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "PRE-1.1",
+      "PRE-2.1",
+      "PRE-2.2"
+    ],
+    "rules_total": 4,
+    "ruleset": "president.standard",
+    "seed_base": 1
+  },
+  "rummy.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/rummy.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "score",
+      "turn"
+    ],
+    "rules_missing": [
+      "RU-1.1",
+      "RU-3.2",
+      "RU-3.3",
+      "RU-5.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "rummy.standard",
+    "seed_base": 1
+  },
+  "russian-bank.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/russian-bank.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play"
+    ],
+    "rules_missing": [
+      "RB-1.1",
+      "RB-2.1",
+      "RB-2.2",
+      "RB-2.3",
+      "RB-3.1",
+      "RB-4.1"
+    ],
+    "rules_total": 6,
+    "ruleset": "russian-bank.standard",
+    "seed_base": 1
+  },
+  "scopa.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/scopa.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "SCP-1.1",
+      "SCP-2.1",
+      "SCP-2.2",
+      "SCP-2.3",
+      "SCP-2.4",
+      "SCP-4.5",
+      "SCP-6.1"
+    ],
+    "rules_total": 11,
+    "ruleset": "scopa.standard",
+    "seed_base": 1
+  },
+  "sevens.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/sevens.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "SEV-1.1",
+      "SEV-2.1",
+      "SEV-3.1",
+      "SEV-4.1"
+    ],
+    "rules_total": 4,
+    "ruleset": "sevens.standard",
+    "seed_base": 1
+  },
+  "skat.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/skat.standard.ruleset.json",
+    "phases_missing": [
+      "auction",
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "SKT-1.1",
+      "SKT-2.1",
+      "SKT-2.2",
+      "SKT-2.3",
+      "SKT-4.2",
+      "SKT-7.1",
+      "firstToAccept"
+    ],
+    "rules_total": 10,
+    "ruleset": "skat.standard",
+    "seed_base": 1
+  },
+  "spades.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 4,
+    "games": 1000,
+    "path": "inputs/rulesets/spades.standard.ruleset.json",
+    "phases_missing": [
+      "bid",
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "SPD-1.1",
+      "SPD-2.1",
+      "SPD-2.2",
+      "SPD-3.2",
+      "SPD-5.1"
+    ],
+    "rules_total": 8,
+    "ruleset": "spades.standard",
+    "seed_base": 1
+  },
+  "spider.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/rulesets/spider.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play"
+    ],
+    "rules_missing": [
+      "SP-1.1",
+      "SP-2.1",
+      "SP-2.2",
+      "SP-3.1",
+      "SP-4.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "spider.standard",
+    "seed_base": 1
+  },
+  "spite-and-malice.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 0,
+    "games": 1000,
+    "path": "inputs/rulesets/spite-and-malice.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play"
+    ],
+    "rules_missing": [
+      "SM-1.1",
+      "SM-2.1",
+      "SM-2.2",
+      "SM-2.3",
+      "SM-3.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "spite-and-malice.standard",
+    "seed_base": 1
+  },
+  "war.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/war.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "WR-1.1",
+      "WR-2.1",
+      "WR-2.2",
+      "WR-2.3",
+      "WR-4.1"
+    ],
+    "rules_total": 5,
+    "ruleset": "war.standard",
+    "seed_base": 1
+  },
+  "whist.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "inputs/rulesets/whist.standard.ruleset.json",
+    "phases_missing": [
+      "deal",
+      "play",
+      "score"
+    ],
+    "rules_missing": [
+      "WH-1.1",
+      "WH-2.2",
+      "WH-4.1"
+    ],
+    "rules_total": 4,
+    "ruleset": "whist.standard",
+    "seed_base": 1
+  }
+}
