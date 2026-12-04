@@ -171,7 +171,7 @@
     "trumpSuit() -> suit": "'D'",
     "isTrump(c: card) -> bool": "c.rank == 'J' || c.rank == 'Q' || (c.rank == '10' && c.suit == 'H') || c.suit == 'D'",
     "suitOrder(s: suit) -> int": "s == 'D' ? 4 : (s == 'H' ? 3 : (s == 'S' ? 2 : 1))",
-    "strength(c: card) -> int": "c.rank == 'J' ? 600 + suitOrder(c.suit) : (c.rank == 'Q' ? 500 + suitOrder(c.suit) : (c.rank == '10' && c.suit == 'H' ? 400 : (c.suit == 'D' ? 300 + rankIndex('natural', c.rank) : -rankIndex('natural', c.rank))))",
+    "strength(c: card) -> int": "c.rank == 'J' ? 600 + suitOrder(c.suit) : (c.rank == 'Q' ? 500 + suitOrder(c.suit) : (c.rank == '10' && c.suit == 'H' ? 400 : (c.suit == 'D' ? 300 + (c.rank == 'A' ? 7 : c.rank == '10' ? 6 : c.rank == 'K' ? 5 : c.rank == 'Q' ? 4 : c.rank == '9' ? 3 : c.rank == '8' ? 2 : 1) : -rankIndex('natural', c.rank))))",
     "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
     "qcHolders() -> int": "seats().count(s, contains(hand(s), 'QC'))",
     "effectiveSuit(c: card) -> suit": "c.suit"

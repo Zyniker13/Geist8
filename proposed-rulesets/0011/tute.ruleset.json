@@ -187,7 +187,7 @@
   },
   "defs": {
     "trumpSuit() -> suit": "lastDealt().suit",
-    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + (c.rank == '2' ? 1 : c.rank == '3' ? 2 : c.rank == '4' ? 3 : c.rank == '5' ? 4 : c.rank == '6' ? 5 : c.rank == '7' ? 6 : c.rank == 'J' ? 7 : c.rank == 'Q' ? 8 : c.rank == 'K' ? 9 : 10) : (c.rank == '2' ? 1 : c.rank == '3' ? 2 : c.rank == '4' ? 3 : c.rank == '5' ? 4 : c.rank == '6' ? 5 : c.rank == '7' ? 6 : c.rank == 'J' ? 7 : c.rank == 'Q' ? 8 : c.rank == 'K' ? 9 : 10)",
     "cardValue(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '3' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))"
   },
   "setup": {

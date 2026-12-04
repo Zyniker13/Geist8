@@ -203,7 +203,7 @@
     "calledAce() -> card": "deal.calledSuit == 'C' ? 'AC' : (deal.calledSuit == 'D' ? 'AD' : (deal.calledSuit == 'H' ? 'AH' : 'AS'))",
     "trumpSuit() -> suit": "deal.contract == 'solo' ? deal.calledSuit : 'H'",
     "isTrump(c: card) -> bool": "c.rank == 'Q' || c.rank == 'J' || c.suit == trumpSuit()",
-    "strength(c: card) -> int": "c.rank == 'Q' ? 200 + rankIndex('natural', c.suit) : (c.rank == 'J' ? 150 + rankIndex('natural', c.suit) : (c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)))",
+    "strength(c: card) -> int": "c.rank == 'Q' ? 200 + rankIndex('natural', c.suit) : (c.rank == 'J' ? 150 + rankIndex('natural', c.suit) : (c.suit == trumpSuit() ? 100 + (c.rank == '7' ? 1 : c.rank == '8' ? 2 : c.rank == '9' ? 3 : c.rank == 'K' ? 4 : c.rank == '10' ? 5 : 6) : (c.rank == '7' ? 1 : c.rank == '8' ? 2 : c.rank == '9' ? 3 : c.rank == 'K' ? 4 : c.rank == '10' ? 5 : 6)))",
     "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
     "declSide() -> int": "team(deal.declarer)",
     "declPoints() -> int": "deal.trickPoints[deal.declarer] + sum(seats().filter(s, team(s) == declSide() && s != deal.declarer).map(s, deal.trickPoints[s]))"

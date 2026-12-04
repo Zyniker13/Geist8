@@ -5,7 +5,10 @@
   "kind": "base",
   "version": "1.0.0",
   "engine": ">=1.0",
-  "name": { "key": "game.napoleon.name", "default": "Napoleon" },
+  "name": {
+    "key": "game.napoleon.name",
+    "default": "Napoleon"
+  },
   "summary": {
     "key": "game.napoleon.summary",
     "default": "A five-card English bidding game: the maker names no suit — the suit of the first card the maker leads becomes trump, and the maker plays alone against the field."
@@ -13,15 +16,50 @@
   "classification": {
     "pagat": "outplay/trick-taking/plain/napoleon",
     "objective": "capture-tricks",
-    "tags": ["trick-taking", "auction", "first-lead-trump", "maker-vs-field"]
+    "tags": [
+      "trick-taking",
+      "auction",
+      "first-lead-trump",
+      "maker-vs-field"
+    ]
   },
   "sources": [
-    { "id": "pagat", "title": "Pagat: Napoleon", "url": "https://www.pagat.com/trumps/nap.html", "role": "primary" }
+    {
+      "id": "pagat",
+      "title": "Pagat: Napoleon",
+      "url": "https://www.pagat.com/trumps/nap.html",
+      "role": "primary"
+    }
   ],
-  "players": { "counts": [3, 4, 5, 6], "default": 4, "teams": "none" },
-  "deck": { "base": "french-52" },
+  "players": {
+    "counts": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
   "orders": {
-    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
   },
   "options": [
     {
@@ -30,57 +68,121 @@
       "min": 5,
       "max": 50,
       "default": 20,
-      "label": { "key": "opt.nap.target", "default": "Game ends at" },
-      "rules": ["NAP-4.2"]
+      "label": {
+        "key": "opt.nap.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "NAP-4.2"
+      ]
     }
   ],
   "rules": [
     {
       "id": "NAP-1.1",
-      "text": { "key": "rule.nap.1.1", "default": "Five cards are dealt to each player, three then two (or two then three)." }
+      "text": {
+        "key": "rule.nap.1.1",
+        "default": "Five cards are dealt to each player, three then two (or two then three)."
+      }
     },
     {
       "id": "NAP-2.1",
-      "text": { "key": "rule.nap.2.1", "default": "Starting left of dealer and ending with the dealer, each player passes or bids Three, Four, Nap (five), or Wellington (only after a Nap); a bid must be higher than the last, and the highest bid wins the deal." }
+      "text": {
+        "key": "rule.nap.2.1",
+        "default": "Starting left of dealer and ending with the dealer, each player passes or bids Three, Four, Nap (five), or Wellington (only after a Nap); a bid must be higher than the last, and the highest bid wins the deal."
+      }
     },
     {
       "id": "NAP-2.2",
-      "text": { "key": "rule.nap.2.2", "default": "If everyone passes, the hand is not played and the next dealer deals." }
+      "text": {
+        "key": "rule.nap.2.2",
+        "default": "If everyone passes, the hand is not played and the next dealer deals."
+      }
     },
     {
       "id": "NAP-3.1",
-      "text": { "key": "rule.nap.3.1", "default": "The maker leads the first trick, and the suit of the first card the maker leads is trumps for the whole hand." }
+      "text": {
+        "key": "rule.nap.3.1",
+        "default": "The maker leads the first trick, and the suit of the first card the maker leads is trumps for the whole hand."
+      }
     },
     {
       "id": "NAP-3.2",
-      "text": { "key": "rule.nap.3.2", "default": "You must follow suit if you can; the highest trump wins the trick, otherwise the highest card of the suit led, and the winner leads next." }
+      "text": {
+        "key": "rule.nap.3.2",
+        "default": "You must follow suit if you can; the highest trump wins the trick, otherwise the highest card of the suit led, and the winner leads next."
+      }
     },
     {
       "id": "NAP-4.1",
-      "text": { "key": "rule.nap.4.1", "default": "If the maker takes at least the number of tricks bid, each other player pays the maker the bid's value (Three 3, Four 4, Nap 5, Wellington 10); if the maker fails, the maker pays each opponent the same." }
+      "text": {
+        "key": "rule.nap.4.1",
+        "default": "If the maker takes at least the number of tricks bid, each other player pays the maker the bid's value (Three 3, Four 4, Nap 5, Wellington 10); if the maker fails, the maker pays each opponent the same."
+      }
     },
     {
       "id": "NAP-4.2",
-      "text": { "key": "rule.nap.4.2", "default": "The first player to reach the target score wins the game." }
+      "text": {
+        "key": "rule.nap.4.2",
+        "default": "The first player to reach the target score wins the game."
+      }
     }
   ],
   "zones": [
-    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst" },
-    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
-    { "id": "taken", "scope": "seat", "visibility": "public", "faceDown": true }
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "public",
+      "faceDown": true
+    }
   ],
   "vars": {
-    "declarer": { "scope": "deal", "type": "seat?", "initial": "null" },
-    "bid": { "scope": "seatDeal", "type": "int", "initial": "0" },
-    "firstLeadSuit": { "scope": "deal", "type": "suit?", "initial": "null" },
-    "tricksWon": { "scope": "seatDeal", "type": "int", "initial": "0" },
-    "score": { "scope": "seatMatch", "type": "int", "initial": "0" }
+    "declarer": {
+      "scope": "deal",
+      "type": "seat?",
+      "initial": "null"
+    },
+    "bid": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "firstLeadSuit": {
+      "scope": "deal",
+      "type": "suit?",
+      "initial": "null"
+    },
+    "tricksWon": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    },
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
   },
   "defs": {
-    "strength(c: card) -> int": "c.suit == deal.firstLeadSuit ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "strength(c: card) -> int": "c.suit == deal.firstLeadSuit ? 100 + (c.rank == 'A' ? 13 : c.rank == 'K' ? 12 : c.rank == 'Q' ? 11 : c.rank == 'J' ? 10 : c.rank == '10' ? 9 : c.rank == '9' ? 8 : c.rank == '8' ? 7 : c.rank == '7' ? 6 : c.rank == '6' ? 5 : c.rank == '5' ? 4 : c.rank == '4' ? 3 : c.rank == '3' ? 2 : 1) : (c.rank == 'A' ? 13 : c.rank == 'K' ? 12 : c.rank == 'Q' ? 11 : c.rank == 'J' ? 10 : c.rank == '10' ? 9 : c.rank == '9' ? 8 : c.rank == '8' ? 7 : c.rank == '7' ? 6 : c.rank == '6' ? 5 : c.rank == '5' ? 4 : c.rank == '4' ? 3 : c.rank == '3' ? 2 : 1)",
     "bidValue() -> int": "deal.bid[deal.declarer] >= 10 ? 10 : deal.bid[deal.declarer]"
   },
-  "setup": { "firstDealer": "first", "dealerRotation": "left" },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
   "phases": [
     {
       "id": "deal",
@@ -88,8 +190,14 @@
       "rule": "NAP-1.1",
       "params": {
         "packets": [
-          { "to": "hand", "each": 3 },
-          { "to": "hand", "each": 2 }
+          {
+            "to": "hand",
+            "each": 3
+          },
+          {
+            "to": "hand",
+            "each": 2
+          }
         ]
       }
     },
@@ -105,32 +213,59 @@
             "calls": [
               {
                 "id": "pass",
-                "sets": [{ "set": "deal.bid[seat]", "to": "0" }]
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "0"
+                  }
+                ]
               },
               {
                 "id": "three",
                 "allowed": "deal.bid[seat] < 3",
-                "sets": [{ "set": "deal.bid[seat]", "to": "3" }]
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "3"
+                  }
+                ]
               },
               {
                 "id": "four",
                 "allowed": "deal.bid[seat] < 4",
-                "sets": [{ "set": "deal.bid[seat]", "to": "4" }]
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "4"
+                  }
+                ]
               },
               {
                 "id": "nap",
                 "allowed": "deal.bid[seat] < 5",
-                "sets": [{ "set": "deal.bid[seat]", "to": "5" }]
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "5"
+                  }
+                ]
               },
               {
                 "id": "wellington",
                 "allowed": "exists(s, seats(), deal.bid[s] == 5) && deal.bid[seat] < 10",
-                "sets": [{ "set": "deal.bid[seat]", "to": "10" }]
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "10"
+                  }
+                ]
               }
             ]
           }
         ],
-        "allPass": { "action": "redeal" }
+        "allPass": {
+          "action": "redeal"
+        }
       }
     },
     {
@@ -142,7 +277,10 @@
         "activeSeats": "seats()",
         "trump": "deal.firstLeadSuit",
         "strength": "strength",
-        "follow": { "mustFollow": true, "rule": "NAP-3.2" },
+        "follow": {
+          "mustFollow": true,
+          "rule": "NAP-3.2"
+        },
         "firstLeader": "deal.declarer",
         "winner": "highestTrumpElseLedSuit",
         "winnerRule": "NAP-3.2",
@@ -225,6 +363,14 @@
     "ties": "impossible",
     "rule": "NAP-4.2"
   },
-  "display": { "layout": "fourAround", "scoreSheet": ["score"] },
-  "ai": { "profile": "trick.ace-ten", "params": {} }
+  "display": {
+    "layout": "fourAround",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "trick.ace-ten",
+    "params": {}
+  }
 }

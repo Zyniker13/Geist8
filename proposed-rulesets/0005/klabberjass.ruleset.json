@@ -179,7 +179,7 @@
   },
   "defs": {
     "trumpSuit() -> suit": "lastDealt().suit",
-    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + (c.rank == 'J' ? 9 : c.rank == '9' ? 8 : c.rank == 'A' ? 7 : c.rank == '10' ? 6 : c.rank == 'K' ? 5 : c.rank == 'Q' ? 4 : c.rank == '8' ? 3 : 2) : (c.rank == 'A' ? 7 : c.rank == '10' ? 6 : c.rank == 'K' ? 5 : c.rank == 'Q' ? 4 : c.rank == '9' ? 3 : c.rank == '8' ? 2 : c.rank == 'J' ? 1 : 0)",
     "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
     "aceHolders() -> int": "seats().count(s, seats().exists(x, contains(hand(x), rankOf(x, s))))"
   },
