@@ -134,7 +134,18 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
         # The dummy's cards are played by its controller: moves carry the
         # controller as 'seat' plus 'dummy' = the exposed seat.
         return [{"seat": dummy["controller"], "dummy": turn_seat, "play": c} for c in allowed]
-    return [{"seat": turn_seat, "play": c} for c in allowed]
+    moves: list[dict[str, Any]] = [{"seat": turn_seat, "play": c} for c in allowed]
+    # Proposal 0011/0016: a player-initiated mid-deal closing of the stock
+    # (Schnapsen/Sixty-Six). One extra move on the leader's turn; the applier
+    # runs its `sets` and logs the event.
+    close_spec = params.get("closeStock")
+    if (
+        isinstance(close_spec, dict)
+        and not trick
+        and _play_expr(state, params, str(close_spec.get("allowed", "true")), "", turn_seat, trick)
+    ):
+        moves.append({"seat": turn_seat, "close": True})
+    return moves
 
 
 def _next_to_play(
@@ -173,17 +184,71 @@ def _legal_cards(
             led = _suit_of(state, led_cards[0], params, ctx)
         matching = [c for c in hand if _suit_of(state, c, params, None) == led]
         if follow.get("mustFollow") and matching:
-            return list(matching)
-    lead = not trick
-    allowed = list(hand)
+            allowed = list(matching)
+        else:
+            allowed = list(hand)
+    else:
+        allowed = list(hand)
+    if trick and str(follow.get("mode", "")) and _follow_gate(state, params, follow, seat):
+        allowed = _overtake_filter(state, params, allowed, seat, trick, str(follow["mode"]))
     for spec_key in ("leadAllowed", "playAllowed"):
         spec = params.get(spec_key)
         if spec:
             expr = spec.get("expr")
             if expr:
                 allowed = [c for c in allowed if _play_expr(state, params, expr, c, seat, trick)]
-    if lead and not allowed:
+    if not trick and not allowed:
         allowed = list(hand)  # "otherwise": any — nothing legal by expr, allow all
+    return allowed
+
+
+def _follow_gate(
+    state: GameState, params: dict[str, Any], follow: dict[str, Any], seat: Seat
+) -> bool:
+    """`follow.when` (default true) switches the overtake obligation on
+    mid-deal — Schnapsen's strict play starts when the talon is gone or
+    the stock is closed."""
+    expr = follow.get("when")
+    if not expr:
+        return True
+    return _play_expr(state, params, str(expr), "", seat, state.trick)
+
+
+def _overtake_filter(
+    state: GameState,
+    params: dict[str, Any],
+    allowed: list[Card],
+    seat: Seat,
+    trick: tuple[tuple[Seat, Card], ...],
+    mode: str,
+) -> list[Card]:
+    """Proposal 0011/0016: a player who can beat the outstanding card must
+    play one. Each candidate is tested by simulating the trick with the
+    candidate appended and asking the ordinary trick-winner logic who wins —
+    the same code that scores the trick for real, so trump, suitOf and
+    strength need no second implementation.
+
+    - `overtake` (Tute): beat the best card so far — the candidate must win
+      the trick as it would stand after playing it.
+    - `beatLed` (Schnapsen/Sixty-Six strict play, two seats): the led card
+      is the only card out, so winning the simulated trick is beating the
+      led card; a candidate that does not win may only be played when
+      nothing in the (filtered) hand wins.
+    """
+    if not allowed:
+        return allowed
+    winners = [
+        c
+        for c in allowed
+        if _trick_winner(replace(state, trick=trick + ((seat, c),)), params) == seat
+    ]
+    if mode == "beatLed":
+        # The led card beats every candidate of the led suit that is lower;
+        # discarding a non-led suit never "beats". Requiring winner == seat
+        # is exactly "beat the led card or trump it".
+        pass
+    if winners and len(winners) < len(allowed):
+        return winners
     return allowed
 
 
@@ -280,6 +345,22 @@ def _load_defs(state: GameState, ctx: Any) -> None:
 def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
     phase = _current_phase_of(state)
     params = phase.get("params", {})
+    if move.get("close"):
+        # Proposal 0011/0016: the player-initiated closing of the stock. The
+        # move carries no card; it runs its ordinary var writes (e.g.
+        # deal.closed) and logs, then the turn stays with the closing seat —
+        # closing happens instead of leading, and the same seat still leads.
+        close_spec = params.get("closeStock", {})
+        sets = close_spec.get("sets", {})
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        effects = [{"set": target, "to": value} for target, value in dict(sets).items()]
+        state = run_effects(state, effects, ctx)
+        state = replace(
+            state,
+            log=state.log + ({"event": "close", "seat": int(move["seat"])},),
+        )
+        return state
     controller = int(move["seat"])
     seat = int(move.get("dummy", controller))
     card = str(move["play"])
@@ -351,10 +432,14 @@ def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
     )
     state = replace(state, trick=(), trick_number=num)
     state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
-    # drawAfterTrick: the winner (then the loser) draws from the stock.
+    # drawAfterTrick: the winner (then the loser) draws from the stock. A
+    # `when` expression (proposal 0011/0016) turns the draw off mid-deal —
+    # Schnapsen stops drawing once the stock is closed.
     draw_spec = params.get("drawAfterTrick")
     if draw_spec:
-        state = _draw_after_trick(state, draw_spec, winner)
+        when = draw_spec.get("when")
+        if not when or _play_expr(state, params, str(when), "", winner, ()):
+            state = _draw_after_trick(state, draw_spec, winner)
     # deal cycle over when all hands are empty (untilHandsEmpty)
     if params.get("tricks") == "untilHandsEmpty":
         if all(len(state.zones.cards_of("hand", s)) == 0 for s in range(state.num_seats)):
