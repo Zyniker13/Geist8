@@ -12,11 +12,30 @@ from .expr import EvalContext, evaluate_source
 from .trick import _load_defs
 
 
-def _rotation_start(state: Any, params: dict[str, Any]) -> int:
-    expr = params.get("firstBidder", "left(dealer, 1)")
+def _rotation_start(state: Any, params: dict[str, Any], rnd: dict[str, Any] | None = None) -> int:
+    # Proposal 0004: a round may name its own opening seat ("rotateTo"), e.g.
+    # the declarer speaking alone after the bid. Falls back to firstBidder.
+    expr = (rnd or {}).get("rotateTo") or params.get("firstBidder", "left(dealer, 1)")
     state, ctx = build_ctx(state)
     _load_defs(state, ctx)
     return int(evaluate_source(str(expr), ctx))
+
+
+def _skip_when(state: Any, rnd: dict[str, Any], turn: int) -> bool:
+    """Proposal 0004: skipWhen seats the turn away from (one call per skipped
+    seat, logged) so a declarer-only round does not dead-end."""
+    expr = rnd.get("skipWhen")
+    if not expr:
+        return False
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    inner = EvalContext(
+        lookup=lambda n: turn if n == "seat" else ctx.lookup(n), functions=ctx.functions
+    )
+    try:
+        return bool(evaluate_source(str(expr), inner))
+    except Exception:
+        return False
 
 
 def _active(state: Any, seat: int) -> bool:
@@ -34,7 +53,12 @@ def legal_auction_moves(state: Any, phase: dict[str, Any]) -> list[dict[str, Any
     # 'before' moves run once when the round opens
     turn = state.mech.get("auction_turn")
     if turn is None:
-        turn = _rotation_start(state, params)
+        turn = _rotation_start(state, params, rnd)
+    # Proposal 0004: a declarer-only round excuses seats the round's skipWhen
+    # names; the excuse surfaces as an implicit skip move (pure legalMoves —
+    # the applier logs it and advances), so the phase cannot dead-end.
+    if _skip_when(state, rnd, turn):
+        return [{"seat": turn, "call": "skip"}]
     calls = rnd.get("calls", [])
     moves: list[dict[str, Any]] = []
     state, ctx = build_ctx(state)
@@ -68,6 +92,36 @@ def _call_values(state: Any, call: dict[str, Any], ctx: EvalContext) -> list[Any
 
 
 def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
+    # Proposal 0004: the implicit skip move just advances the rotation.
+    if move.get("call") == "skip":
+        seat = int(move["seat"])
+        state = replace(
+            state,
+            log=state.log + ({"event": "skip", "seat": seat},),
+            mech={
+                **state.mech,
+                "auction_turn": (seat + 1) % state.num_seats,
+                "auction_calls": int(state.mech.get("auction_calls", 0)) + 1,
+            },
+        )
+        # A full circuit of skips closes the round like any other.
+        if int(state.mech.get("auction_calls", 0)) >= state.num_seats:
+            params = _params(state)
+            rounds = params.get("rounds", [])
+            round_i = int(state.mech.get("auction_round", 0))
+            state = replace(state, mech={**state.mech, "auction_calls": 0})
+            if round_i + 1 < len(rounds):
+                state = replace(
+                    state,
+                    mech={
+                        **state.mech,
+                        "auction_round": round_i + 1,
+                        "auction_turn": _rotation_start(state, params, rounds[round_i + 1]),
+                    },
+                )
+            else:
+                state = _close_auction(state, params)
+        return state
     params = _params(state)
     rounds = params.get("rounds", [])
     round_i = state.mech.get("auction_round", 0)
@@ -127,13 +181,36 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
             pass
     if called >= state.num_seats:
         state = replace(state, mech={**state.mech, "auction_calls": 0})
+        # Proposal 0004: a round may redeal on its own all-pass (Schafkopf
+        # throws the hand in when nobody announces). Only when every call in
+        # the round was one of allPass.calls (default ["pass"]) — an announce
+        # among them means the round spoke, and play follows instead.
+        round_pass = rnd.get("allPass")
+        if round_pass is not None:
+            passive = set(round_pass.get("calls", ["pass"]))
+            # count only calls made in this round: take the last `called`
+            # call entries from the log (the counter was just reset above).
+            recent = [e for e in state.log if e.get("event") == "call"]
+            recent = recent[-called:]
+            if recent and all(e.get("call") in passive for e in recent):
+                if round_pass.get("action") == "redeal":
+                    state = replace(
+                        state,
+                        log=state.log
+                        + ({"event": "allPass", "action": "redeal", "round": round_i},),
+                        mech={**state.mech, "auction_redeal": True, "auction_done": True},
+                    )
+                    return state
+                if round_pass.get("action") == "end":
+                    state = _close_auction(state, params)
+                    return state
         if round_i + 1 < len(rounds):
             state = replace(
                 state,
                 mech={
                     **state.mech,
                     "auction_round": round_i + 1,
-                    "auction_turn": _rotation_start(state, params),
+                    "auction_turn": _rotation_start(state, params, rounds[round_i + 1]),
                 },
             )
             before = rounds[round_i + 1].get("before", [])
@@ -142,6 +219,14 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
             return state
         all_pass = params.get("allPass", {})
         action = all_pass.get("action", "end")
+        # Proposal 0004: the params-level allPass also honours allPass.calls
+        # (default ["pass"]) so a round where someone bid does not redeal.
+        passive = set(all_pass.get("calls", ["pass"]))
+        recent = [e for e in state.log if e.get("event") == "call"]
+        recent = recent[-called:]
+        if recent and not all(e.get("call") in passive for e in recent):
+            # Someone spoke: the highest bidder closes the auction normally.
+            return _close_auction(state, params)
         state = replace(state, log=state.log + ({"event": "allPass", "action": action},))
         if action == "redeal":
             # park a marker; the engine redeals this deal cycle

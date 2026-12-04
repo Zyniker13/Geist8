@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -41,6 +42,7 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     state, dealer = first_dealer(doc, state, rng)
     state = advance_rng(state, rng)
     state = apply_deal(state, rng)
+    state = _reset_deal_vars(state, doc)
     state = replace(
         state,
         mech={k: v for k, v in state.mech.items() if k in ("moves", "lastDealt")},
@@ -52,6 +54,44 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     state = _enter_first_action_phase(state)
     state = _on_phase_enter(state)
     return _check_end(state, after_deal=True)
+
+
+def _reset_deal_vars(state: GameState, doc: Mapping[str, Any]) -> GameState:
+    """Reset every deal-lifetime variable to its declared initial value.
+
+    The scope names say a deal's lifetime: `deal`, `seatDeal` and `teamDeal`
+    end when the deal cycle does. Without this, an auction-level redeal
+    (Schafkopf's all-pass, proposal 0004) leaks the previous deal's contract
+    into the next auction and every later deal all-passes. Match-lifetime
+    scopes (match, teamMatch, seatMatch) are untouched, and a ruleset that
+    rewrites its deal vars each deal (the catalogue's pattern) is unaffected.
+    """
+    from .load import _initial_value
+
+    deal_scopes = {"deal": "deal", "seatDeal": "seat", "teamDeal": "team"}
+    fresh: dict[str, dict[str, dict[Any, Any]]] = {}
+    for name, spec in doc.get("vars", {}).items():
+        scope = deal_scopes.get(str(spec.get("scope", "")))
+        if scope is None:
+            continue
+        initial = _initial_value(spec.get("initial", "0"))
+        storage = state.vars.get(scope)
+        if storage is None or name not in storage:
+            continue
+        keys = (
+            range(state.num_seats)
+            if scope == "seat"
+            else range(state.num_teams)
+            if scope == "team"
+            else [0]
+        )
+        fresh.setdefault(scope, {})[name] = {k: initial for k in keys}
+    if not fresh:
+        return state
+    vars_ = {**state.vars}
+    for scope, names in fresh.items():
+        vars_[scope] = {**vars_[scope], **names}
+    return replace(state, vars=vars_)
 
 
 def _phases(state: GameState) -> list[dict[str, Any]]:
@@ -136,6 +176,15 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_sol: GameState = solitaire_enter(state)
         return entered_sol
+    # A phase's own `before` effects (documented effect site: DSL survey
+    # "phase before/after"; the checker validates them). Runs once when the
+    # phase becomes current — e.g. team assignment after the auction named
+    # the declarer (proposal 0005's assigned teams + 0004's post-bid choice).
+    before = _current_phase(state).get("before")
+    if isinstance(before, list) and before:
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        state = run_effects(state, before, ctx)
     return state
 
 

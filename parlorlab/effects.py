@@ -12,7 +12,16 @@ from .state import Card, GameState, Zones
 
 def run_effects(state: GameState, effects: list[Any], ctx: EvalContext) -> GameState:
     for e in effects:
+        before = state
         state = _run_one(state, e, ctx)
+        # Effects rewrite the state; the next effect's reads must see the
+        # rewrite (a score phase that sets dealPoints then adds it to the
+        # match score reads its own write). Rebuild-time views close over
+        # the build state, so re-target the shared context instead of
+        # rebuilding it — a `let` bound earlier in the list must stay
+        # visible to its siblings.
+        if state is not before and ctx.refresh is not None:
+            ctx.refresh(state)
     return state
 
 

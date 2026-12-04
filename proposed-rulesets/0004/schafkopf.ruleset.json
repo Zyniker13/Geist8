@@ -1,0 +1,420 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "schafkopf.proposed",
+  "game": "bavarian-schafkopf",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.schafkopf.name",
+    "default": "Bavarian Schafkopf"
+  },
+  "summary": {
+    "key": "game.schafkopf.summary",
+    "default": "A Bavarian partnership trick-taker: the bidder calls a partner with an ace or names a solo contract, Ober and Unter lead the trump order, and card points settle the deal."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/schafkopf",
+    "objective": "capture-tricks",
+    "tags": [
+      "trick-taking",
+      "hidden-teams",
+      "partnership",
+      "post-bid-choice"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Schafkopf",
+      "url": "https://www.pagat.com/schafkopf/schafkopf.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "assigned"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C",
+      "2D",
+      "2H",
+      "2S",
+      "3C",
+      "3D",
+      "3H",
+      "3S",
+      "4C",
+      "4D",
+      "4H",
+      "4S",
+      "5C",
+      "5D",
+      "5H",
+      "5S",
+      "6C",
+      "6D",
+      "6H",
+      "6S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 3,
+      "max": 30,
+      "default": 11,
+      "label": {
+        "key": "opt.sk.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "SKP-4.2"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "SKP-1.1",
+      "text": {
+        "key": "rule.skp.1.1",
+        "default": "The 32-card pack is dealt, eight cards to each player."
+      }
+    },
+    {
+      "id": "SKP-2.1",
+      "text": {
+        "key": "rule.skp.2.1",
+        "default": "In turn each player passes or announces a game: a Rufer (call an ace, whose holder is your partner), or a Solo (name any trump suit you play alone)."
+      }
+    },
+    {
+      "id": "SKP-2.2",
+      "text": {
+        "key": "rule.skp.2.2",
+        "default": "If everyone passes, the cards are thrown in and the next dealer deals."
+      }
+    },
+    {
+      "id": "SKP-3.1",
+      "text": {
+        "key": "rule.skp.3.1",
+        "default": "In a Rufer the trump suit is hearts and the declarer's partner is the holder of the called ace; in a Solo the named suit is trump and the declarer plays alone."
+      }
+    },
+    {
+      "id": "SKP-3.2",
+      "text": {
+        "key": "rule.skp.3.3",
+        "default": "The Ober (queen) and Unter (jack) of every suit are trumps, ranked above the aces of the trump suit; the highest card of the suit led otherwise wins the trick. You must follow suit if you can."
+      }
+    },
+    {
+      "id": "SKP-4.1",
+      "text": {
+        "key": "rule.skp.4.1",
+        "default": "Card points: ace eleven, ten ten, king four, Ober three, Unter two; the declarer's side wins the deal with 61 of the 120 points."
+      }
+    },
+    {
+      "id": "SKP-4.2",
+      "text": {
+        "key": "rule.skp.4.2",
+        "default": "The declarer's side scores the game value for winning the deal and loses it otherwise; the first side to reach the target wins the match."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ],
+  "vars": {
+    "team": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "null"
+    },
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "declarer": {
+      "scope": "deal",
+      "type": "seat?",
+      "initial": "null"
+    },
+    "contract": {
+      "scope": "deal",
+      "type": "string",
+      "initial": "null"
+    },
+    "calledSuit": {
+      "scope": "deal",
+      "type": "string",
+      "initial": "null"
+    },
+    "trickPoints": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "calledAce() -> card": "deal.calledSuit == 'C' ? 'AC' : (deal.calledSuit == 'D' ? 'AD' : (deal.calledSuit == 'H' ? 'AH' : 'AS'))",
+    "trumpSuit() -> suit": "deal.contract == 'solo' ? deal.calledSuit : 'H'",
+    "isTrump(c: card) -> bool": "c.rank == 'Q' || c.rank == 'J' || c.suit == trumpSuit()",
+    "strength(c: card) -> int": "c.rank == 'Q' ? 200 + rankIndex('natural', c.suit) : (c.rank == 'J' ? 150 + rankIndex('natural', c.suit) : (c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)))",
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
+    "declSide() -> int": "team(deal.declarer)",
+    "declPoints() -> int": "deal.trickPoints[deal.declarer] + sum(seats().filter(s, team(s) == declSide() && s != deal.declarer).map(s, deal.trickPoints[s]))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SKP-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 8
+          }
+        ],
+        "then": []
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "rule": "SKP-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "announce",
+            "allPass": {
+              "action": "redeal"
+            },
+            "calls": [
+              {
+                "id": "pass",
+                "sets": []
+              },
+              {
+                "id": "rufer",
+                "allowed": "deal.contract == null",
+                "sets": [
+                  {
+                    "set": "deal.contract",
+                    "to": "'rufer'"
+                  },
+                  {
+                    "set": "deal.declarer",
+                    "to": "seat"
+                  }
+                ]
+              },
+              {
+                "id": "solo",
+                "allowed": "deal.contract == null",
+                "sets": [
+                  {
+                    "set": "deal.contract",
+                    "to": "'solo'"
+                  },
+                  {
+                    "set": "deal.declarer",
+                    "to": "seat"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "call",
+            "rotateTo": "deal.declarer",
+            "skipWhen": "seat != deal.declarer",
+            "calls": [
+              {
+                "id": "callAce",
+                "param": "suit",
+                "paramValues": [
+                  "C",
+                  "D",
+                  "S"
+                ],
+                "paramTo": "deal.calledSuit",
+                "allowed": "deal.contract == 'rufer'"
+              },
+              {
+                "id": "nameTrump",
+                "param": "suit",
+                "paramValues": [
+                  "C",
+                  "D",
+                  "H",
+                  "S"
+                ],
+                "paramTo": "deal.calledSuit",
+                "allowed": "deal.contract == 'solo'"
+              }
+            ],
+            "endWhen": "deal.calledSuit != null"
+          }
+        ],
+        "allPass": {
+          "action": "redeal"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "SKP-3.2",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "SKP-3.2"
+        },
+        "firstLeader": "deal.declarer",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "SKP-3.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[trick.winner]",
+            "value": "trick.sum(c, cardPoints(c))",
+            "rule": "SKP-4.1"
+          }
+        ]
+      },
+      "before": [
+        {
+          "forEach": "seat",
+          "do": [
+            {
+              "set": "seat.team[s]",
+              "to": "s == deal.declarer ? 1 : (deal.contract == 'rufer' && holderOf(calledAce()) == s ? 1 : 0)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "dp",
+            "be": "declPoints()"
+          },
+          {
+            "if": "dp >= 61",
+            "then": [
+              {
+                "add": "match.score[declSide()]",
+                "value": "1",
+                "rule": "SKP-4.2"
+              }
+            ]
+          },
+          {
+            "if": "dp < 61",
+            "then": [
+              {
+                "forEach": "team",
+                "do": [
+                  {
+                    "if": "t != declSide()",
+                    "then": [
+                      {
+                        "add": "match.score[t]",
+                        "value": "1",
+                        "rule": "SKP-4.2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "SKP-4.2"
+  },
+  "display": {
+    "layout": "fourAround",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.ace-ten",
+    "params": {}
+  }
+}

@@ -261,10 +261,17 @@ class EvalContext:
     `lookup` resolves dotted names (options.x, match.score, seat) and bare
     names (dealer, seat, true). `functions` resolves call targets by name.
     Built lazily by the interpreter; the evaluator is otherwise stateless.
+
+    `refresh` re-targets a context built for one state at a newer state
+    (effects rewrite the state as they run; the next effect must read the
+    rewritten values). It is set by `build_ctx` and left None by synthetic
+    child contexts, which delegate their lookups to the parent and inherit
+    the refresh through the shared lookup chain.
     """
 
     lookup: Callable[[str], Any]
     functions: dict[str, Callable[..., Any]] = field(default_factory=dict)
+    refresh: Callable[[Any], None] | None = None
 
 
 _UNSET = object()

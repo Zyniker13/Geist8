@@ -160,7 +160,21 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "cassino": _CassinoHelpers(state),
         "count": lambda lst: len(lst),
     }
-    return state, EvalContext(lookup=lookup, functions=functions)
+
+    def refresh(new_state: GameState) -> None:
+        """Re-target every closure built against `state` at `new_state`.
+
+        Closures capture the variable, not the value, so reassigning it here
+        repoints the views and helper lambdas in one step. The scalar snapshot
+        names (dealer and friends) are re-copied from the new state.
+        """
+        nonlocal state
+        state = new_state
+        lookup_names["dealer"] = state.dealer
+        lookup_names["deal_index"] = state.deal_index
+        lookup_names["leftOfDealer"] = (state.dealer + 1) % state.num_seats
+
+    return state, EvalContext(lookup=lookup, functions=functions, refresh=refresh)
 
 
 def _left(state: GameState) -> Any:
