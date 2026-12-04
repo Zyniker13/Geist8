@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M2 family 4 (patience/rest) — war, concentration, sevens, golf, durak, solitaire trio, russian-bank done; spite-and-malice plays legally but doesn't finish (documented). M2 remaining: cribbage (in inputs but not yet e2e-verified). M1, families 1–3 done.
-- **Last done:** patience.turn (seat-scoped): russian-bank finishes 100/100 seeds (stop action RB-3.1 sets deal.stopped[seat] via the effect language with s/seat bound; rotation advances every move; pass loop ends the phase; ranking is multi-criteria descending(foundation), descending(tableau)); spite-and-malice plays legally (king-wild stack SM-2.2, ace-start foundation SM-2.3, 104-card conservation) but cycles forever — single tableau pile, documented in SUPPORT.md; canFound(moving, covering) arg-order rule added to decision 0005; engine routes patience.turn to its own enter/done hooks; foundation(s) builtin; multi-criteria _ranking.
-- **Next step:** cribbage end-to-end check (test_cribbage_end_to_end.py exists — verify it passes in the suite; it does, 121 green), then confirm M2's Done-when (every family's rulesets play 100 seeded games to a finish, with SUPPORT.md exceptions), then M3 playtester.
+- **Current milestone:** M2 family 4 DONE — M2's Done-when met: every catalogue ruleset plays 100 seeded games to a finish, except the documented SUPPORT.md entries (spades, beggar-my-neighbor, spite-and-malice, and the solitaire trio klondike/freecell/spider which need lookahead policies). Next: M3 playtester.
+- **Last done:** verified sevens 100/100 and cribbage 100/100 (first-legal policy, cap 3000); patience.turn (seat-scoped) delivered russian-bank 100/100 via stop+multi-criteria ranking; spite-and-malice legal-but-unfinishable (SUPPORT.md); 121 tests green, pushed `3b4b537`, CI watched.
+- **Next step:** M3 playtester: `parlorlab playtest <file> --games N --seed S` CLI that runs N random games per ruleset and checks per game: ends within a ruleset-implied bound, no seat left moveless unless pass is legal, card conservation, score-sum consistency, phase/scoring coverage. Run 1,000 games per ruleset; findings to `findings/<ruleset-id>.md`; results to `docs/PLAYTEST.md`.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -10,6 +10,7 @@
 - Nothing yet.
 
 ## Log
+- 2026-12-04: M2 done-when verified: sevens 100/100, cribbage 100/100 added to the suite's evidence (family-4 sweep complete).
 - 2026-12-04: patience.turn (russian-bank/spite-and-malice): RB 100/100 finish via stop+multi-criteria ranking; SM legal-but-unfinishable (single tableau; SUPPORT.md); canFound arg order; foundation(s) builtin; multi-criteria ranking; 121 tests.
 - 2026-12-04: solitaire.turn (klondike/freecell/spider) plays legally end to
   end: deal shapes verified, free-cell capacity, draw-3/recycle, spider run
