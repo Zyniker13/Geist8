@@ -188,7 +188,42 @@ def _enter_first_action_phase(state: GameState) -> GameState:
 
         if _pass_offset(state, phases[idx].get("params", {})) == 0:
             idx += 1
-    return replace(state, phase_index=idx)
+    return _skip_unsatisfied(replace(state, phase_index=idx))
+
+
+def _phase_satisfied(state: GameState, phase: dict[str, Any]) -> bool:
+    """Whether a phase should actually run: its `when` holds and `skipIf`
+    doesn't (ruleset-level gating, e.g. euchre's pickup only when the upcard
+    survived the auction, hearts' pass only when passOffset != 0)."""
+    skip = phase.get("params", {}).get("skipIf")
+    if skip is not None:
+        try:
+            state, ctx = build_ctx(state)
+            _load_defs(state, ctx)
+            if bool(evaluate_source(str(skip), ctx)):
+                return False
+        except Exception:
+            pass
+    when = phase.get("when")
+    if when is None or isinstance(when, bool):
+        return when is not False
+    try:
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        return bool(evaluate_source(str(when), ctx))
+    except Exception:
+        return True  # a malformed `when` must not swallow the phase
+
+
+def _skip_unsatisfied(state: GameState) -> GameState:
+    """Advance past phases whose gating is not satisfied."""
+    phases = _phases(state)
+    idx = state.phase_index
+    while idx < len(phases) and not _phase_satisfied(state, phases[idx]):
+        idx += 1
+    if idx != state.phase_index:
+        state = replace(state, phase_index=idx)
+    return state
 
 
 def _current_phase(state: GameState) -> dict[str, Any]:
@@ -249,6 +284,7 @@ def _rng_from(state: GameState) -> random.Random:
 def _advance(state: GameState, rng: random.Random) -> GameState:
     """Move the engine forward: next phase / next deal / end check."""
     state = advance_rng(state, rng)
+    state = _skip_unsatisfied(state)
     phase = _current_phase(state)
     # Multi-seat phases are simultaneous: stay in the phase until every seat
     # has acted (exchange.pass tracks that in mech["passed"]).
@@ -375,7 +411,8 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
     # the phase is complete. Move to the next phase.
     phases = _phases(state)
     idx = state.phase_index + 1
-    state = replace(state, phase_index=idx)
+    state = _skip_unsatisfied(replace(state, phase_index=idx))
+    idx = state.phase_index
     if idx >= len(phases):
         return _after_cycle(state, rng)
     state = _on_phase_enter(state)

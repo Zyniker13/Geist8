@@ -10,6 +10,7 @@ from typing import Any
 from parlorlab.engine import apply, is_finished, legal_moves, new_game
 from parlorlab.playtest import (
     RuleRecorder,
+    _Runner,
     _capture_scores,
     _declared_rules,
     _phase_effect_list,
@@ -167,6 +168,22 @@ def test_cribbage_pegging_conserves_cards() -> None:
     play = next(m for m in ms if "play" in m)
     state = apply(state, play)
     assert _total_cards(doc, state) == 52, "pegging minted or lost a card"
+
+
+def test_euchre_round2_name_skips_pickup() -> None:
+    """When round-2 nameTrump burns the upcard via its `before` effect, the
+    pickup phase's `when: zone('upcard').size() == 1` is false — the engine
+    must skip the phase instead of wedging with no legal moves (EUC-2.2).
+    Driven through the playtester so the move policy matches the sweep."""
+    doc = _load(EXAMPLES / "euchre.standard.ruleset.json")
+    # Seeds the 1,000-game sweep found wedged in the pickup phase.
+    for seed in (15, 24, 34, 235):
+        r = _Runner(doc, seed, 20000)
+        rec = r.run()
+        assert rec.finished, (
+            f"euchre seed {seed} wedged: {r.fault} "
+            f"(stuck phase {doc['phases'][r.state.phase_index].get('id')})"
+        )
 
 
 def test_playtest_full_deal_conservation_all_families() -> None:

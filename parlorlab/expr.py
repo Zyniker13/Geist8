@@ -538,6 +538,8 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
         if not args:
             if name == "count":
                 return len(base)
+            if name == "size":
+                return len(base)
             if name == "contains":
                 return False
             if name == "sum":

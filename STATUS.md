@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 playtester — `parlorlab/playtest.py` + CLI, score guard, rule coverage, exceptions. Sweeps run clean; finishing this milestone's artifacts.
-- **Last done:** two real conservation bugs found and fixed via playtest-checker probes: (1) golf/draw.swap — the drawn card was placed in the layout AND discarded (each swap minted a card); now the swap discards only the swapped-out card, and the discard writeback reads the updated zones, so drawing from discard actually removes the drawn card (both were masked because the knock/redeal snapshot reset totals); (2) cribbage/count-play — a pegged card was added to BOTH the shared `count` and the seat's `pegged` zone; now the card lives in `count` during the run and transfers to `pegged` once at run settle. Regression tests (golf swap, cribbage pegging, whole-deal conservation incl. scopa 40-card deck) all red before, green after; full 133-test suite green; 34-ruleset × 3-game sweep: zero conservation findings.
-- **Next step:** 1,000-games-per-ruleset sweep running in background (started 05:29Z); on completion review findings/, write `docs/PLAYTEST.md`, then commit/push M3.
+- **Last done:** euchre no-legal-move wedge fixed (2 gaps): (1) expr evaluator had no no-arg `size()` on lists — `zone('upcard').size() == 1` threw, and phase gating swallowed the exception; (2) phase `when`/`skipIf` was never evaluated — added `_phase_satisfied`/`_skip_unsatisfied` called at every phase-entry point (`_enter_first_action_phase`, `_advance` top, and the auction-close/phase bump). Test driven through `_Runner` (matches sweep policy, was red, now green: seeds 15/24/34/235); full 134-test suite green; euchre 1,000-game sweep: 1000/1000 finished, clean.
+- **Next step:** full 34-ruleset × 1,000-game sweep running in background (started 07:35Z); on completion review findings/, write `docs/PLAYTEST.md`, run check.sh, commit/push M3.
 - **Blocked on:** nothing.
 - CI green on 9b4f2d3 (conservation fixes + findings scaffolding).
 
