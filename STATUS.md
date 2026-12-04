@@ -1,9 +1,9 @@
 # Status
 
-- **Current milestone:** M5 — card-based partnerships (proposal 0005, decision 0018). Proposal + schema + interpreter support pushed; Doppelkopf/Klabberjass rulesets next.
-- **Last done:** `c1ec2d6`: `teams: "assigned"` in `load.py` (numTeams, default 2); `context.py` resolves `team()`/`partner()`/`opponents()` from a seat-scoped var (named `team`, or any seat-scoped var with `assigns: true`; unset seats fall back to seat % num_teams; `team(None)` stays 0); `_team_of_seat` evaluates `team(seat)` for assigned rulesets only — pre-0005 attribution unchanged everywhere else (oh-hell/belote regression caught and fixed). 4 new tests; check.sh 148 green.
-- **Next step:** write `proposed-rulesets/0005/doppelkopf.ruleset.json` and `klabberjass.ruleset.json` with `docs/notes/0005-*.md`, then 1,000-game playtests each, then check.sh + push + CI.
-- **Design note for the rulesets:** assignment rides ordinary effects (`set seat.team[s] to contains(hand(s),'QC') ? 1 : 0`); the assigned var must declare `"initial": "null"` (0 is a real team). ctx must be rebuilt after effects (immutable state). Klabberjass's deal-until-two-aces is approximated by a fixed deal + assignment from ace holdings (documented divergence). Sheepshead rides M6 (picker/called-ace choice = decision 0004 class).
+- **Current milestone:** M5 — card-based partnerships (proposal 0005, decision 0018). Rulesets pushed; STATUS + CI check remain.
+- **Last done:** `7247b90`: Doppelkopf + Klabberjass proposed rulesets under `proposed-rulesets/0005/` with `docs/notes/0005-*.md`. Doppelkopf: euchre-24 ×2 deck, QC-holder assignment in `deal.then`, static trump-order strength def, per-seat trick points folded to assigned teams in score, target 240. Klabberjass: 32-card pack, partnership = first two ace holders in seating order (face-up deal procedure approximated — documented), trump = lastDealt().suit, deal winner = more card points, target 5. Both passed `check_proposed` and 1,000-game playtests clean (1000/1000 finished).
+- **Next step:** STATUS push for M5 rulesets, CI check on `7247b90`; then M5 closes if CI is green. Assignment-in-deal.then pattern is the M5 engine idiom (assign phase must NOT be `mechanic: score` — `_run_score_phase` runs only the first score phase per deal).
+- **Design note for the rulesets:** assignment rides ordinary effects (`set seat.team[s] to contains(hand(s),'QC') ? 1 : 0`); the assigned var must declare `"initial": "null"` (0 is a real team). ctx must be rebuilt after effects (immutable state). Sheepshead rides M6 (picker/called-ace choice = decision 0004 class).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,7 @@
 - Nothing yet.
 
 ## Log
+- 2026-12-04: M5 rulesets pushed (7247b90): doppelkopf + klabberjass under proposed-rulesets/0005/ + docs/notes/*.md; both check_proposed OK and 1,000/1,000 playtests clean.
 - 2026-12-04: Proposal 0005 + schema pushed (e35fd1d, CI green). Engine support pushed (c1ec2d6): teams assigned mode + team/partner/opponents assigned-var resolution + assigned-only _team_of_seat; 4 tests; check.sh 148 green.
 - 2026-12-04: M4 closed: CI green on 758dc41 (four proposed rulesets, 4×1,000 games clean, checker wired into CI). M5 next: card-based partnerships.
 - 2026-12-04: M4 rulesets: kalooki/canasta/hand-and-foot/contract-rummy under proposed-rulesets/0001/ + docs/notes/*.md (source links, simplifications); each 1,000-game playtest finished clean; melding.wilds set-branch de-dup fix + deal.melded var; check_proposed wired into check.sh/CI.
