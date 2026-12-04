@@ -87,7 +87,9 @@ def render(raw: dict[str, dict[str, Any]]) -> str:
                 + ", ".join(str(m) for m in miss)
             )
         lines += [""]
-    missing_phases = [(rid, raw[rid]["phases_missing"]) for rid in ids if raw[rid]["phases_missing"]]
+    missing_phases = [
+        (rid, raw[rid]["phases_missing"]) for rid in ids if raw[rid]["phases_missing"]
+    ]
     if missing_phases:
         lines += ["## Phases never entered", ""]
         for rid, miss in missing_phases:
