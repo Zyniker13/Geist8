@@ -56,7 +56,7 @@ def test_non_turn_seat_may_say_coinche():
     assert any(m["seat"] != turn for m in coinche_moves) or len(coinche_moves) > 1
 
 
-def test_coinche_does_not_advance_the_rotation():
+def test_coinche_jumps_to_the_surcoinche_round():
     doc = _coinche_doc()
     st = new_game(doc, seed=1)
     for _ in range(40):
@@ -66,13 +66,13 @@ def test_coinche_does_not_advance_the_rotation():
             st = apply(st, bid)
             break
         st = apply(st, ms[0])
-    turn_before = st.mech.get("auction_turn")
     coinche = next(m for m in legal_moves(st) if m.get("call") == "coinche")
     st = apply(st, coinche)
-    assert st.mech.get("auction_turn") == turn_before, (
-        "an anyTime call must not advance the turn rotation"
-    )
+    # the coinche jumps to the surcoinche-round (its own `after`), turning to the declarer
+    assert st.mech.get("auction_round") == 1
     assert any(e.get("call") == "coinche" for e in st.log), "coinche logged"
+    calls_now = {m.get("call") for m in legal_moves(st)}
+    assert calls_now <= {"surcoinche", "pass", "skip"}, f"got {calls_now}"
 
 
 def test_coinche_closes_the_auction():
@@ -91,6 +91,24 @@ def test_coinche_closes_the_auction():
     # round, which the doc sets to the surcoinche round; then the reply
     # round is current and the surcoinche is the only call).
     calls_now = {m.get("call") for m in legal_moves(st)}
-    assert calls_now <= {"surcoinche", "skip"} or st.mech.get("auction_done"), (
+    assert calls_now <= {"surcoinche", "pass", "skip"} or st.mech.get("auction_done"), (
         f"a coinche must end the bidding except for a surcoinche; got {calls_now}"
     )
+
+
+def test_surcoinche_reachable_after_coinche():
+    """After a coinche, the surcoinche reply must still be offered (per-call-id guard)."""
+    doc = _coinche_doc()
+    st = new_game(doc, seed=1)
+    for _ in range(40):
+        ms = legal_moves(st)
+        bid = _bid_move(ms)
+        if bid is not None:
+            st = apply(st, bid)
+            break
+        st = apply(st, ms[0])
+    coinche = next(m for m in legal_moves(st) if m.get("call") == "coinche")
+    st = apply(st, coinche)
+    ms = legal_moves(st)
+    sur = [m for m in ms if m.get("call") == "surcoinche"]
+    assert sur, f"surcoinche must be legal after a coinche; moves={ms}"

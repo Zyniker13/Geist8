@@ -93,12 +93,15 @@ def _anytime_moves(state: Any, params: dict[str, Any], ctx: EvalContext) -> list
     spec = params.get("anyTime")
     if not isinstance(spec, dict):
         return []
-    if state.mech.get("anytime_spent"):
-        return []
+    spent = state.mech.get("anytime_spent") or {}
+    if not isinstance(spent, dict):
+        spent = {}
     out: list[dict[str, Any]] = []
     for seat in range(state.num_seats):
         inner = EvalContext(lookup=_seat_lookup(ctx, seat), functions=ctx.functions)
         for call in spec.get("calls", []):
+            if call.get("id") in spent:
+                continue
             allowed = call.get("allowed", "true")
             if str(allowed) != "true":
                 try:
@@ -162,9 +165,12 @@ def _apply_anytime_call(state: Any, any_spec: dict[str, Any], move: dict[str, An
     state = replace(
         state,
         log=state.log + ({"event": "call", "seat": seat, "call": move["call"]},),
-        mech={**state.mech, "anytime_spent": True},
+        mech={
+            **state.mech,
+            "anytime_spent": {**(state.mech.get("anytime_spent") or {}), move["call"]: True},
+        },
     )
-    after = any_spec.get("after")
+    after = call.get("after") or any_spec.get("after")
     if after:
         rounds = state.ruleset["phases"][_params_phase_index(state)]["params"].get("rounds", [])
         for j, r in enumerate(rounds):

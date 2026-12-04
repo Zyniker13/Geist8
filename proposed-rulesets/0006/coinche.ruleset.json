@@ -27,7 +27,7 @@
   "sources": [
     {
       "id": "pagat",
-      "title": "Pagat: Coinche (Belote Contrée)",
+      "title": "Pagat: Coinche (Belote Contr\u00e9e)",
       "url": "https://www.pagat.com/jass/coinche.html",
       "role": "primary"
     }
@@ -42,16 +42,38 @@
   "deck": {
     "base": "french-52",
     "remove": [
-      "2C", "2D", "2H", "2S",
-      "3C", "3D", "3H", "3S",
-      "4C", "4D", "4H", "4S",
-      "5C", "5D", "5H", "5S",
-      "6C", "6D", "6H", "6S"
+      "2C",
+      "2D",
+      "2H",
+      "2S",
+      "3C",
+      "3D",
+      "3H",
+      "3S",
+      "4C",
+      "4D",
+      "4H",
+      "4S",
+      "5C",
+      "5D",
+      "5H",
+      "5S",
+      "6C",
+      "6D",
+      "6H",
+      "6S"
     ]
   },
   "orders": {
     "natural": [
-      "7", "8", "9", "10", "J", "Q", "K", "A"
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
     ]
   },
   "options": [
@@ -265,6 +287,39 @@
                 "paramTo": "deal.bidSuit[seat]"
               }
             ]
+          },
+          {
+            "id": "surcoinche-round",
+            "rotateTo": "seats().filter(p, deal.bid[p] == seats().max(q, deal.bid[q]))[0]",
+            "calls": [
+              {
+                "id": "pass",
+                "sets": [
+                  {
+                    "set": "deal.bid[seat]",
+                    "to": "0"
+                  }
+                ]
+              },
+              {
+                "id": "surcoinche",
+                "allowed": "deal.coinched && !deal.surcoinched && team(seat) == team(deal.declarer)",
+                "sets": [
+                  {
+                    "set": "deal.surcoinched",
+                    "to": "true"
+                  }
+                ],
+                "rule": "CCH-2.2"
+              }
+            ],
+            "allPass": {
+              "action": "end",
+              "calls": [
+                "pass",
+                "surcoinche"
+              ]
+            }
           }
         ],
         "anyTime": {
@@ -278,7 +333,8 @@
                   "to": "true"
                 }
               ],
-              "rule": "CCH-2.2"
+              "rule": "CCH-2.2",
+              "after": "surcoinche-round"
             },
             {
               "id": "surcoinche",
