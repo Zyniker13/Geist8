@@ -1,10 +1,11 @@
 # Status
 
-- **Current milestone:** M11 — forced overtake / closed stock (decision 0016, Schnapsen + Sixty-Six). Delivered: rulesets 1,000/1,000 clean, notes `docs/notes/0016-*.md`, no schema delta.
+- **Current milestone:** M12 — Napoleon (decision 0020). Delivered: ruleset 1,000/1,000 clean, note 0020-napoleon, no schema delta.
+- **Last done (M12):** Napoleon (0020) — `proposed-rulesets/0020/napoleon.ruleset.json` 1000/1000 finished clean; notes `docs/notes/0020-napoleon.md`; playtest 1000/1000 clean (2026-12-05).
 - **Last done (M11):** 0016 closed — `proposed-rulesets/0016/schnapsen.ruleset.json` 1000/1000 finished clean, `sixty-six.ruleset.json` 1000/1000 finished clean; notes `docs/notes/0016-schnapsen.md` + `0016-sixty-six.md`; proposal 0011 + decision 0011 documented (no schema delta); check_proposed OK.
 - **Last done (M8 fix):** per-id `anytime_spent` set (was single boolean), `after` read from the call (was block), coinche `anyTime` gains `after: surcoinche-round`; ruleset adds a `surcoinche-round` with `pass`/`surcoinche` calls and `rotateTo` the declarer; 4/4 anytime tests pass; coinche 1000/1000 finished clean.
 - **Last done (M7):** (all 12 proposed rulesets verified at 1,000 games with true coverage; kalooki summary `3a4d133`). M8: `_anytime_moves`/`_apply_anytime_call` in `parlorlab/auction.py` — anyTime calls offered to every seat gated by `allowed` (seat bound), run `sets` without advancing rotation, `closes` evaluated after a context re-build (staleness class of the M6 fix), `mech["anytime_spent"]` single-shot guard; `proposed-rulesets/0006/coinche.ruleset.json` 1000/1000 finished clean, `rules_total 8`, `phases_missing []`/`rules_missing []`; notes `docs/notes/0006-coinche.md`.
-- **Next step (M11):** Whatever remains in COVERAGE.md in scope, one mechanic per milestone, in order of how many games each unblocks.
+- **Next step (M13):** Bid Euchre (0022) — the numeric-bid model now exists (Napoleon). Candidate M13: ascending numeric bid for trick-count + trump suit.
 - **M6 state:** M6 closed — CI green on `8890765`/`6742f14` (engine rotateTo/skipWhen/round-allPass, phase before-effects, deal-var reset + ctx-refresh fixes, schafkopf/napoleon rulesets 1000/1000 clean each, notes, decision 0006 no-schema-delta).
 - **Design notes:** `end.when` must use method-form folds (`seats().exists(p, …)`), not `exists(p, seats(), …)` — the free-function form is not in the grammar. DSL detail: `{if, set}` flat is a no-op; nest `set` under `then`. **Latent score-phase bug fixed:** `run_effects` now re-targets the eval context after each effect that changes state (`ctx.refresh`); before, a score phase's `set dealPoints` followed by `add match.score += dealPoints` read the PRE-effect value (hearts scored from the stale previous-deal table — only passed tests because the stale value was nonzero; the deal-var reset zeroed it and exposed the bug). Vars read back via the ctx now chain correctly. **rankIndex contract:** never read `orders.natural` positionally in defs; give strength defs their own rank chains (decision 0012). No `argmax`; `seats().max(p, …)` returns the value — winner selection: `seats().filter(p, deal.cardPoints[p] == seats().max(q, deal.cardPoints[q]))[0]`.
 - **Blocked on:** M9 games — French Tarot / Königrufen / Dreiertarock stay blocked pending a tarot deck (proposal 0015) and two-phase play (proposal 0044). No code shipped.
@@ -16,6 +17,7 @@
 - Catalogue finding (no action expected, FYI): `findings/catalogue-strength-defs-assume-ace-high.json` — eight Geist3 snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex` under an A-high game). Fixed only on the Geist8 side; `inputs/` is read-only.
 
 ## Log
+- 2026-12-05: M12 closed — Napoleon (0020): ruleset 1000/1000 finished clean; note 0020-napoleon; no schema delta (decision 0006 covers 0004/0020 family).
 - 2026-12-05: M11 closed — Schnapsen + Sixty-Six: rulesets 1000/1000 clean each, notes 0016-schnapsen + 0016-sixty-six, proposal 0011 + decision 0011 (no schema delta) already in repo.
 - 2026-12-05: M10 closed — Tressette un-blocked: proposal 0017 + decision 0017 + proposed-rulesets/0017/tressette.ruleset.json + notes 0017-tressette; check_proposed OK; playtest 1,000/1,000 clean.
 - 2026-12-04: M9 closed — record-only milestone: proposal 0015 + decision 0015 (no schema delta, no rulesets; GAMES stay blocked).
