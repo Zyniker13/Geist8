@@ -10,10 +10,12 @@
 
 ## Needs the Maintainer
 
+- Tressette un-blocked (2026-12-05, this session): the M9-era decision-0017 record claimed the DSL had no division operator; the expression language already floors with `/` — new proposal 0017 (`docs/proposals/0017-fractional-scoring.md`) and decision 0017 (`docs/decisions/0017-no-schema-delta-for-fractional-scoring.md`) document the working idiom; proposed-rulesets/0017/tressette.ruleset.json validated and 20/20 playtests clean.
 - M9 tarot games (French Tarot, Königrufen, Dreiertarock): catalogue records 0015 and 0044 are blocked — no expressible base exists (22-trump deck + Fool, two-phase play, contracts with Excuse penalty shift, bouts with complex scoring). See `docs/proposals/0015-tarot-decks-and-two-phase-play.md` and `docs/decisions/0015-no-schema-delta-for-tarot-blockers.md`.
 - Catalogue finding (no action expected, FYI): `findings/catalogue-strength-defs-assume-ace-high.json` — eight Geist3 snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex` under an A-high game). Fixed only on the Geist8 side; `inputs/` is read-only.
 
 ## Log
+- 2026-12-05: Tressette un-blocked: proposal 0017 + decision 0017 + proposed-rulesets/0017/tressette.ruleset.json; check_proposed OK; playtest 20/20 clean.
 - 2026-12-04: M9 closed — record-only milestone: proposal 0015 + decision 0015 (no schema delta, no rulesets; GAMES stay blocked).
 - 2026-12-04: M8 closed — surface `after` per call + per-id anyTime guard + surcoinche-round (`355cb86`).
 - 2026-12-04: M8 opened: anyTime auction calls (engine, test-first `tests/test_anytime_calls.py` 3 tests) + coinche ruleset draft; 1000/1000 clean, `rules_missing []`; notes 0006-coinche. Kalooki summary committed `3a4d133` (M7 fully closed — 12/12 proposed rulesets verified).

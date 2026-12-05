@@ -1,0 +1,309 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "tressette.proposed",
+  "game": "tressette",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.tressette.name",
+    "default": "Tressette"
+  },
+  "summary": {
+    "key": "game.tressette.summary",
+    "default": "An Italian partnership point-trick game played on the 40-card pack (sevens through aces in each suit). The last card dealt names the trump suit; cards are worth points in thirds \u2014 ace 1 point, king/queen/jack/three/two 1/3, trick of last tricks worth 1 point \u2014 and the side winning the deal scores the difference."
+  },
+  "classification": {
+    "pagat": "trumps/tressette",
+    "objective": "point-trick",
+    "tags": [
+      "trick-taking",
+      "point-trick",
+      "partnership"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Tressette",
+      "url": "https://www.pagat.com/tressette/tressette.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "8C",
+      "8D",
+      "8H",
+      "8S",
+      "9C",
+      "9D",
+      "9H",
+      "9S",
+      "10C",
+      "10D",
+      "10H",
+      "10S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 200,
+      "default": 100,
+      "label": {
+        "key": "opt.tressette.target",
+        "default": "Game ends at"
+      },
+      "rules": [
+        "TRE-7.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "TRE-1.1",
+      "text": {
+        "key": "rule.tre.1.1",
+        "default": "The 40-card pack (sevens through aces in each suit) is dealt out, ten cards to each of the four players."
+      }
+    },
+    {
+      "id": "TRE-1.2",
+      "text": {
+        "key": "rule.tre.1.2",
+        "default": "The suit of the last card dealt is the trump suit."
+      }
+    },
+    {
+      "id": "TRE-2.1",
+      "text": {
+        "key": "rule.tre.2.1",
+        "default": "The four players sit in two partnerships of opposite seats; each player plays for their own side."
+      }
+    },
+    {
+      "id": "TRE-3.1",
+      "text": {
+        "key": "rule.tre.3.1",
+        "default": "The player to the dealer's left leads; the winner of each trick leads the next; ten tricks are played."
+      }
+    },
+    {
+      "id": "TRE-3.2",
+      "text": {
+        "key": "rule.tre.3.2",
+        "default": "A player must follow the led suit if they can; the highest trump played wins the trick, or the highest card of the led suit if no trump is played."
+      }
+    },
+    {
+      "id": "TRE-4.1",
+      "text": {
+        "key": "rule.tre.4.1",
+        "default": "Card values: the ace is worth 3 thirds, and the three, two, king, queen and jack each 1 third; all other cards are worth 0. The trick won last is worth 3 thirds more. Whole-point score is the floor of the thirds total."
+      }
+    },
+    {
+      "id": "TRE-5.1",
+      "text": {
+        "key": "rule.tre.5.1",
+        "default": "At the end of the deal each side's total is the floor of its trick points plus last-trick points; the side with the higher total scores the difference in whole points."
+      }
+    },
+    {
+      "id": "TRE-7.1",
+      "text": {
+        "key": "rule.tre.7.1",
+        "default": "The first side to reach the target score wins the game."
+      }
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "teamMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "teamDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 3 : (c.rank == 'K' ? 1 : (c.rank == 'Q' ? 1 : (c.rank == 'J' ? 1 : (c.rank == '3' ? 1 : (c.rank == '2' ? 1 : 0)))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "TRE-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": true,
+          "rule": "TRE-3.2"
+        },
+        "firstLeader": "left(dealer)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "TRE-3.2",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toTeam": "team(trick.winner)",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardValue(c))",
+            "rule": "TRE-4.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "let": "t",
+            "be": "team(dealer)"
+          },
+          {
+            "let": "o",
+            "be": "opponents(t)"
+          },
+          {
+            "let": "tt",
+            "be": "deal.trickPoints[t] + (team(lastTrick.winner) == t ? 3 : 0)"
+          },
+          {
+            "let": "ot",
+            "be": "deal.trickPoints[o] + (team(lastTrick.winner) == o ? 3 : 0)"
+          },
+          {
+            "let": "twhole",
+            "be": "tt / 3"
+          },
+          {
+            "let": "owhole",
+            "be": "ot / 3"
+          },
+          {
+            "if": "twhole > owhole",
+            "then": [
+              {
+                "add": "match.score[t]",
+                "value": "twhole - owhole",
+                "rule": "TRE-5.1"
+              }
+            ]
+          },
+          {
+            "if": "owhole > twhole",
+            "then": [
+              {
+                "add": "match.score[o]",
+                "value": "owhole - twhole",
+                "rule": "TRE-5.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "TRE-7.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.partnership",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "tre.l1-trump",
+      "tre.l2-points",
+      "tre.l3-margin"
+    ]
+  },
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "team",
+      "visibility": "public",
+      "faceDown": true
+    }
+  ]
+}

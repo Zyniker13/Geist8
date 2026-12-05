@@ -1,0 +1,13 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 20,
+  "games": 20,
+  "path": "proposed-rulesets/0017/tressette.ruleset.json",
+  "phases_missing": [],
+  "rules_missing": [],
+  "rules_total": 5,
+  "ruleset": "tressette.proposed",
+  "seed_base": 1
+}
