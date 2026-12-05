@@ -1,7 +1,7 @@
 # Status
 
-- **Current milestone:** M10 — fractional scoring (Tressette, decision 0017). Delivered: proposal + decision + ruleset + notes; validated and 1,000/1,000 playtests clean.
-- **Last done (M10):** Tressette ruleset 1,000/1,000 finished clean; check_proposed OK; notes `docs/notes/0017-tressette.md`; decision 0017 + proposal 0017.
+- **Current milestone:** M11 — forced overtake / closed stock (decision 0016, Schnapsen + Sixty-Six). Delivered: rulesets 1,000/1,000 clean, notes `docs/notes/0016-*.md`, no schema delta.
+- **Last done (M11):** 0016 closed — `proposed-rulesets/0016/schnapsen.ruleset.json` 1000/1000 finished clean, `sixty-six.ruleset.json` 1000/1000 finished clean; notes `docs/notes/0016-schnapsen.md` + `0016-sixty-six.md`; proposal 0011 + decision 0011 documented (no schema delta); check_proposed OK.
 - **Last done (M8 fix):** per-id `anytime_spent` set (was single boolean), `after` read from the call (was block), coinche `anyTime` gains `after: surcoinche-round`; ruleset adds a `surcoinche-round` with `pass`/`surcoinche` calls and `rotateTo` the declarer; 4/4 anytime tests pass; coinche 1000/1000 finished clean.
 - **Last done (M7):** (all 12 proposed rulesets verified at 1,000 games with true coverage; kalooki summary `3a4d133`). M8: `_anytime_moves`/`_apply_anytime_call` in `parlorlab/auction.py` — anyTime calls offered to every seat gated by `allowed` (seat bound), run `sets` without advancing rotation, `closes` evaluated after a context re-build (staleness class of the M6 fix), `mech["anytime_spent"]` single-shot guard; `proposed-rulesets/0006/coinche.ruleset.json` 1000/1000 finished clean, `rules_total 8`, `phases_missing []`/`rules_missing []`; notes `docs/notes/0006-coinche.md`.
 - **Next step (M11):** Whatever remains in COVERAGE.md in scope, one mechanic per milestone, in order of how many games each unblocks.
@@ -16,6 +16,7 @@
 - Catalogue finding (no action expected, FYI): `findings/catalogue-strength-defs-assume-ace-high.json` — eight Geist3 snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex` under an A-high game). Fixed only on the Geist8 side; `inputs/` is read-only.
 
 ## Log
+- 2026-12-05: M11 closed — Schnapsen + Sixty-Six: rulesets 1000/1000 clean each, notes 0016-schnapsen + 0016-sixty-six, proposal 0011 + decision 0011 (no schema delta) already in repo.
 - 2026-12-05: M10 closed — Tressette un-blocked: proposal 0017 + decision 0017 + proposed-rulesets/0017/tressette.ruleset.json + notes 0017-tressette; check_proposed OK; playtest 1,000/1,000 clean.
 - 2026-12-04: M9 closed — record-only milestone: proposal 0015 + decision 0015 (no schema delta, no rulesets; GAMES stay blocked).
 - 2026-12-04: M8 closed — surface `after` per call + per-id anyTime guard + surcoinche-round (`355cb86`).
