@@ -47,6 +47,8 @@ def _deck_size_with_jokers(base_decks: dict) -> callable:  # type: ignore[valid-
         size_ = (len(ranks) * len(suits) - len(deck.get("remove", []))) * copies
         size_ += len(deck.get("add", []))
         size_ += int(deck.get("jokers", 0))
+        size_ += int(deck.get("trumps", 0))
+        size_ += 1 if deck.get("fool") else 0
         return size_
 
     return size
