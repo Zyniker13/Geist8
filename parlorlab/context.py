@@ -14,6 +14,10 @@ def _rank(card: Card) -> str:
     # Jokers (proposal 0001): id "JokerN", rank the literal "Joker", no suit.
     if card.startswith("Joker"):
         return "Joker"
+    if card == "Fool":
+        return "Fool"
+    if card.startswith("Trump"):
+        return "T" + card[len("Trump") :]
     return card[:2] if card.startswith("10") else card[0]
 
 
@@ -29,6 +33,10 @@ def rank_index(order: str, rank: str) -> int:
     # by id (Bid Whist's big joker above the little one).
     if rank == "Joker":
         return len(ranks) + 1
+    if rank == "Fool":
+        return 0
+    if rank.startswith("T") and rank[1:].isdigit():
+        return len(ranks) + 2 + int(rank[1:])
     try:
         # Suit letters follow the same low-to-high convention the catalogue
         # uses for jack ordering (C < D < H < S).

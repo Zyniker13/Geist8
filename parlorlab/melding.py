@@ -27,11 +27,19 @@ def _rank(card: str) -> str:
     # Jokers (proposal 0001): id "JokerN", rank the literal "Joker", no suit.
     if card.startswith("Joker"):
         return "Joker"
+    if card == "Fool":
+        return "Fool"
+    if card.startswith("Trump"):
+        return "T" + card[len("Trump") :]
     return card[:2] if card.startswith("10") else card[0]
 
 
 def _suit(card: str) -> str:
     if card.startswith("Joker"):
+        return ""
+    if card == "Fool":
+        return ""
+    if card.startswith("Trump"):
         return ""
     return card[-1]
 

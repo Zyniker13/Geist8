@@ -443,6 +443,22 @@ def _member(base: Any, name: str, ctx: EvalContext) -> Any:
                 return ""
             if name == "id":
                 return base
+        # Tarot extension (proposal 0015): ids TrumpN (rank "T<n>", no suit)
+        # and Fool (rank "Fool", no suit).
+        if base == "Fool":
+            if name == "rank":
+                return "Fool"
+            if name == "suit":
+                return ""
+            if name == "id":
+                return base
+        if base.startswith("Trump"):
+            if name == "rank":
+                return "T" + base[len("Trump") :]
+            if name == "suit":
+                return ""
+            if name == "id":
+                return base
         if name == "rank":
             return base[:2] if base.startswith("10") else base[0]
         if name == "suit":

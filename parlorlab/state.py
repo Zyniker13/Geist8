@@ -47,6 +47,11 @@ def deck_cards(deck: Mapping[str, Any]) -> list[Card]:
     # Jokers (proposed deck.jokers, proposal 0001): distinct cards appended
     # after the base copies, ids Joker1..JokerN, rank "Joker", no suit.
     cards.extend(f"Joker{i}" for i in range(1, int(deck.get("jokers", 0)) + 1))
+    # Tarot extension (proposal 0015): numbered trumps Trump1..TrumpN appended
+    # after the jokers, ids TrumpN, no suit, rank "T<n>"; plus a Fool (rank 0).
+    cards.extend(f"Trump{i}" for i in range(1, int(deck.get("trumps", 0)) + 1))
+    if deck.get("fool"):
+        cards.append("Fool")
     return cards
 
 
