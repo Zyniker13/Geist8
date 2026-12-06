@@ -1,6 +1,6 @@
 # Status
 
-- **Current milestone:** v0.1.0 — wrap-up. Delivered: docs/SUMMARY.md + CHANGELOG.md; tag v0.1.0 pending CI.
+- **Current milestone:** v0.1.0 — done. docs/SUMMARY.md + CHANGELOG.md written; tag v0.1.0 pushed with CI green (47605176337).
 - **Last done (M12):** Napoleon (0020) — `proposed-rulesets/0020/napoleon.ruleset.json` 1000/1000 finished clean; notes `docs/notes/0020-napoleon.md`; playtest 1000/1000 clean (2026-12-05).
 - **Last done (M11):** 0016 closed — `proposed-rulesets/0016/schnapsen.ruleset.json` 1000/1000 finished clean, `sixty-six.ruleset.json` 1000/1000 finished clean; notes `docs/notes/0016-schnapsen.md` + `0016-sixty-six.md`; proposal 0011 + decision 0011 documented (no schema delta); check_proposed OK.
 - **Last done (M8 fix):** per-id `anytime_spent` set (was single boolean), `after` read from the call (was block), coinche `anyTime` gains `after: surcoinche-round`; ruleset adds a `surcoinche-round` with `pass`/`surcoinche` calls and `rotateTo` the declarer; 4/4 anytime tests pass; coinche 1000/1000 finished clean.
@@ -47,4 +47,4 @@
 - 2026-12-03: game-log format + replay tests (`7180196`); hearts house overlay e2e; M1 done.
 - 2026-12-02: M1 expr evaluator, state, loader with overlay patches + tests; M0 skeleton + CI; repo set up with catalogue snapshot in `inputs/`.
 - 2026-12-05: Bid Euchre investigation — 0022 stays blocked (see docs/decisions/0023-bid-euchre-investigation.md). Napoleon's fixed-ladder numeric-bid idiom does NOT generalize: Bid Euchre needs a bidder-chosen integer trick-count + trump suit/no-trump with "exceed previous count" comparison; auction.ladder has strain-inner ordering (wrong) and auction.rounds has one param (no count+suit combo). M13 deferred.
-- 2026-12-05: v0.1.0 wrap-up — docs/SUMMARY.md + CHANGELOG.md written; tag pending CI. All in-scope blocked records (tarot, Bid Euchre, Preferans, Ninety-Nine, Thirty-One, Chinchón, Pedro/Cinch, Escoba, Brisca, Schieber Jass, Klaverjassen, Mus, Piquet, Bezique, Écarté, Ninety-Nine Adding) remain blocked on new DSL mechanics.
+- 2026-12-05: v0.1.0 tagged — docs/SUMMARY.md + CHANGELOG.md pushed; CI green on 47605176337; tag v0.1.0 pushed. All in-scope blocked records (tarot, Bid Euchre, Preferans, Ninety-Nine, Thirty-One, Chinchón, Pedro/Cinch, Escoba, Brisca, Schieber Jass, Klaverjassen, Mus, Piquet, Bezique, Écarté, Ninety-Nine Adding) remain blocked on new DSL mechanics.
