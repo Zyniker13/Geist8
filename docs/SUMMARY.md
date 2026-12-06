@@ -1,0 +1,85 @@
+# Parlor Rules Lab — Summary (v0.1.0)
+
+Parlor Rules Lab is a reference interpreter and playtester for Parlor's
+card-game ruleset format, plus worked proposals for the schema extensions
+that would let Parlor play the games its catalogue can't express yet.
+The interpreter plays the catalogue's rulesets (and the proposed ones)
+with seeded random players; the playtester finds faults in the catalogue's
+rulesets and in each proposal.
+
+## Proposal results
+
+### 0001 — Jokers and wild cards (M4)
+Unblocks decisions 0021, 0028, 0029, 0030 (Five Hundred, Hand and Foot,
+Contract Rummy, Kalooki) and — partially, pending the kitty/auction half —
+0042 (Bid Whist) and 0043 (Canasta).
+Schema change (two new optional `deckSpec` properties): `deck.jokers`
+(distinct joker cards added to the pack) and `deck.wilds` (ordinary cards
+that act as wilds when melded), plus a `wildsWorth` param on melding.
+Interpreter support: wild-aware melding, jokers in deck/rank/expr/strength
+handling, `wildsWorth` scoring.
+Rulesets (1000-game playtests, zero findings): canasta, contract-rummy,
+hand-and-foot, kalooki.
+
+### 0005 — Card-based partnerships (M5)
+Unblocks decisions 0005 and 0018 (Sheepshead, Doppelkopf, Klabberjass).
+Schema change: one new value for the `players.teams` string
+(`"assigned"`) and three context functions (`team()`, `partner()`,
+`opponents()`) that consult a per-seat team table. No other schema delta.
+Interpreter support: assigned-mode team resolution in `_team_of_seat` and
+team/partner/opponents functions.
+Rulesets (1000-game playtests, zero findings): doppelkopf, klabberjass.
+
+### 0004 — Declarer choices after the bid (M6)
+Unblocks decision 0004 (Bavarian Schafkopf).
+Schema change: two new optional params on an `auction.rounds` round —
+`rotateTo` (the round rotates to a different seat/dealer) and `skipWhen`
+(a round is skipped unless the condition holds), plus per-call `after`.
+Interpreter support: round-level rotation/skip, before-effects, deal-var
+reset, eval-context refresh.
+Rulesets (1000-game playtests, zero findings): schafkopf, napoleon (0020,
+same blocker class via the fixed-ladder idiom).
+
+### 0011 — Forced overtake and closing the stock (M7)
+Unblocks decision 0011 (Tute) and decision 0016 (Schnapsen, Sixty-Six).
+Schema change: `follow.mode` (`overtake` / `beatLed`) and `closeStock` /
+`activate` actions; no base-schema delta.
+Interpreter support: dynamic forced-overtake legality, closeStock and
+activate actions, draw-after-trick-when.
+Rulesets (1000-game playtests, zero findings): tute, schnapsen, sixty-six.
+
+### 0006 — Out-of-turn auction calls (M8)
+Unblocks decision 0006 (Coinche) and the out-of-turn half of 0018
+(Klabberjass Kontra/Re/Schenken — in scope of the mechanic but not part of
+the landed ruleset).
+Schema change: one optional `anyTime` block on `auction.rounds` — calls
+offered to any seat while the auction is open, gated by `allowed`, with
+per-call `after` and a single-shot `anytime_spent` guard.
+Interpreter support: `_anytime_moves` / `_apply_anytime_call` in
+`parlorlab/auction.py`.
+Rulesets (1000-game playtests, zero findings): coinche.
+
+### 0017 — Fractional scoring (M10)
+Unblocks decision 0017 (Tressette).
+Schema change: none — integer thirds + floor division (`/`) in the DSL do
+the arithmetic (the blocked record's "no division" claim was stale).
+Rulesets (1000-game playtests, zero findings): tressette.
+
+### 0015 — Tarot decks and two-phase play (M9, record-only)
+Unblocks decisions 0015 and 0044 (Königrufen, French Tarot, Dreiertarock).
+Schema change: none shipped — the games stay blocked. The proposal records
+the shape of the eventual change (22-trump deck + Fool, two-phase play,
+contracts with Excuse penalty shift, bouts); no rulesets landed.
+
+## Coverage
+- 34 catalogue rulesets play end to end (docs/PLAYTEST.md).
+- 13 proposed rulesets (1000-game playtests, zero findings each).
+- Blocked records: tarot (0015, 0044), and — with new mechanics not in the
+  current DSL — Klaverjassen/Schieber Jass/Brisca/Escoba/Mus/Piquet/Bezique/
+  Écarté/Pedro-Cinch/Preferans/Ninety-Nine/Thirty-One/Chinchón/Bid Euchre
+  (decision 0023). See docs/decisions/ and inputs/docs/COVERAGE.md.
+
+## Known findings
+`findings/catalogue-strength-defs-assume-ace-high.json` — eight Geist3
+snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex`
+under an A-high game). Fixed only on the Geist8 side; `inputs/` untouched.
