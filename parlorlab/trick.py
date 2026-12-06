@@ -94,10 +94,6 @@ def _first_leader(state: GameState, params: dict[str, Any]) -> int:
     state, ctx = build_ctx(state)
     _load_defs(state, ctx)
     return int(evaluate_source(str(expr), ctx))
-    expr = params.get("firstLeader")
-    state, ctx = build_ctx(state)
-    _load_defs(state, ctx)
-    return int(evaluate_source(str(expr), ctx))
 
 
 def _active_seats(state: GameState, params: dict[str, Any]) -> list[Seat]:
