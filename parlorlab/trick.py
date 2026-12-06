@@ -13,7 +13,14 @@ from .state import Card, GameState, Seat
 
 
 def _suit_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any) -> str:
-    """Effective suit, honoring a suitOf def (euchre's left bower)."""
+    """Effective suit, honoring a suitOf def (euchre's left bower).
+
+    Tarot extension (proposal 0015): TrumpN and Fool belong to a trump
+    set, not to a suit — their effective suit is the literal "trump" so a
+    ruleset can declare `trump: "trump"` and compare them by strength.
+    """
+    if card == "Fool" or card.startswith("Trump"):
+        return "trump"
     card_suit = card[-1]
     suit_of = params.get("suitOf")
     if suit_of:
@@ -39,6 +46,10 @@ def _strength_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any)
     if not strength:
         from .context import rank_index
 
+        if card == "Fool":
+            return 0
+        if card.startswith("Trump"):
+            return int(card[len("Trump"):])
         rank = card[:2] if card.startswith("10") else card[0]
         return rank_index("natural", rank)
     fn = _def_fn(state, str(strength))
