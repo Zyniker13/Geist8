@@ -49,7 +49,7 @@ def _strength_of(state: GameState, card: Card, params: dict[str, Any], ctx: Any)
         if card == "Fool":
             return 0
         if card.startswith("Trump"):
-            return int(card[len("Trump"):])
+            return int(card[len("Trump") :])
         rank = card[:2] if card.startswith("10") else card[0]
         return rank_index("natural", rank)
     fn = _def_fn(state, str(strength))
