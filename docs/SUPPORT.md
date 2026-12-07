@@ -64,6 +64,15 @@ green arrow through the naive/greedy playtest would claim a win the
 game doesn't reliably give; recorded for the same playtester milestone
 as klondike.
 
+## forty-thieves (solitaire.turn)
+
+**Status: plays legally end to end; does not reach a finish under the
+reference harness's naive policies (2026-12-07).** Two decks (104 cards),
+eight tableau columns of 13 with the top card of each face up, king-to-ace
+opposite-colour stacking, eight foundations (one per suit per deck copy).
+Same mechanism class as klondike/golf; recorded for the same playtester
+milestone.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first

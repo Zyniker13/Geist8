@@ -1,0 +1,233 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "forty-thieves.standard",
+  "game": "forty-thieves",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.forty-thieves.name",
+    "default": "Forty Thieves"
+  },
+  "summary": {
+    "key": "game.forty-thieves.summary",
+    "default": "Two decks dealt into eight tableau columns of thirteen; build the suits up to the king and clear the eight foundations."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/fortythieves",
+    "objective": "build-foundations",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "foundations",
+      "two-deck"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Forty Thieves",
+      "url": "https://www.pagat.com/solitaire/fortythieves.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "copies": 2
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "draw",
+      "type": "enum",
+      "values": [
+        "1"
+      ],
+      "default": "1",
+      "label": {
+        "key": "opt.forty-thieves.draw",
+        "default": "Cards drawn from the stock"
+      },
+      "rules": [
+        "FT-2.2"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "FT-1.1",
+      "text": {
+        "key": "rule.forty-thieves.1.1",
+        "default": "Two decks (one hundred and four cards) are dealt into eight tableau columns of thirteen cards each, the top card of each column face up."
+      }
+    },
+    {
+      "id": "FT-2.1",
+      "text": {
+        "key": "rule.forty-thieves.2.1",
+        "default": "A card or a run of cards may be moved to a tableau column if it is one rank lower and of the opposite colour."
+      }
+    },
+    {
+      "id": "FT-2.2",
+      "text": {
+        "key": "rule.forty-thieves.2.2",
+        "default": "The top card of the stock is drawn to the waste and may be played onto the tableau or a foundation."
+      }
+    },
+    {
+      "id": "FT-3.1",
+      "text": {
+        "key": "rule.forty-thieves.3.1",
+        "default": "Each foundation is built up from the ace to the king, one foundation per suit; the two copies of each card in two decks form the double-suit."
+      }
+    },
+    {
+      "id": "FT-3.2",
+      "text": {
+        "key": "rule.forty-thieves.3.2",
+        "default": "The top card of an empty tableau column may be a king or a run led by a king."
+      }
+    },
+    {
+      "id": "FT-4.1",
+      "text": {
+        "key": "rule.forty-thieves.4.1",
+        "default": "The game is won when all one hundred and four cards are on the four suits (eight foundations)."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "isRed(s: suit) -> bool": "s == 'H' || s == 'D'",
+    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1 && isRed(a.suit) != isRed(b.suit)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "FT-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "columns": 8,
+            "distribution": "13-13-13-13-13-13-13-13",
+            "allFaceUp": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "params": {
+        "draw": {
+          "from": "stock",
+          "to": "waste",
+          "count": "options.draw",
+          "rule": "FT-2.2"
+        },
+        "moves": [
+          {
+            "to": "tableau",
+            "legal": "canStack",
+            "rule": "GO-2.1"
+          },
+          {
+            "from": "tableau",
+            "to": "tableau",
+            "legal": "canStack",
+            "rule": "FT-2.1"
+          },
+          {
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "GO-3.1"
+          },
+          {
+            "from": "tableau",
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "FT-3.1"
+          }
+        ],
+        "emptyColumn": {
+          "accepts": "kingOrKingRun",
+          "rule": "FT-3.2"
+        }
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "foundations().count() == 104",
+    "rank": "ascending(moves)",
+    "ties": "impossible",
+    "rule": "FT-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "forty-thieves",
+    "scoreSheet": [
+      "moves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.klondike",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "ft.l1-moves",
+      "ft.l2-foundations"
+    ]
+  }
+}

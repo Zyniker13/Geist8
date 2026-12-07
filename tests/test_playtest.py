@@ -119,7 +119,9 @@ def test_exception_ids_are_actual_ruleset_ids() -> None:
 
     ids = {
         _load(p)["id"]
-        for p in sorted(RULESETS.glob("*.ruleset.json")) + sorted(EXAMPLES.glob("*.ruleset.json"))
+        for p in sorted(RULESETS.glob("*.ruleset.json"))
+        + sorted(EXAMPLES.glob("*.ruleset.json"))
+        + sorted((REPO / "proposed-rulesets").glob("*/*.ruleset.json"))
     }
     stale = pt.EXCEPTION_IDS - ids
     assert not stale, f"EXCEPTION_IDS names no ruleset: {sorted(stale)}"

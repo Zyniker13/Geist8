@@ -12,3 +12,13 @@ All ten Pagat per-game pages return HTTP 404 (verified 2026-12-07); the index at
 
 - Each game doc names sources as links that do not resolve today; if Pagat is back, the links can be re-verified.
 - The build proceeds one game at a time. Games whose mechanics are not expressible in the base DSL will be recorded as blocked with the reason, and the rest go on.
+
+## Yukon (blocked, 2026-12-07)
+
+Standard Yukon is king-to-ace in a single suit-agnostic foundation, dealt
+all-face-up with no stock/waste. The `solitaire.turn` base mechanism hardcodes
+a per-suit ace-up foundation (`_foundation_ok`) and a stock/waste draw loop.
+There is no supported foundation-behavior flag in `solitaire.turn` that would
+make one shared foundation suit-agnostic. Same class of block as Canfield /
+Pyramid / Aces Up: would need a generic foundation-mode in the interpreter, not
+a ruleset clone.
