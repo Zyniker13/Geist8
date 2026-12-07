@@ -30,7 +30,7 @@ Tarot adds a second mechanic (two-phase play) and a third
 (contracts with the Excuse penalty-shift) and a fourth (bouts with
 complex scoring).
 
-## The smallest change (proposed, not shipped)
+## The smallest change (deck extension shipped; rest proposed, not shipped)
 
 1. **A trump deck**: `deck.base: "tarot"` (or a `trumps` count on `deckSpec`,
    reusing the jokers mechanism from proposal 0001) so the 22 trumps are
@@ -53,17 +53,9 @@ complex scoring).
 ## Status
 
 **Deck extension shipped (M9, 2026-12-06):** `deck.trumps` and `deck.fool`
-(proposed schema `schema/proposed/0015-...schema.json`), trump/Fool card
-ids in the deck, effective suit "trump" and natural strength in the trick path.
-Two-phase trick play, Excuse penalty-shift and bouts remain blocked.
+(proposed schema `schema/proposed/0015-tarot-decks-and-two-phase-play.schema.json`), trump/Fool card ids in the deck, effective suit "trump" and natural strength in the trick path, deck-size check counts trumps/Fool.
 
-## Status: blocked
-
-The catalogue records both games as blocked (0015, 0044). No expressible
-base exists: every feature above is a distinct engine addition, none is
-ably reskinned onto an existing ruleset. Per the M4+ milestone shape this
-proposal delivers the record, not an implementation — no rulesets are
-proposed and no schema delta is shipped.
+**Not shipped (blocked):** two-phase trick play, Excuse penalty-shift and bouts — the catalogue records for Königrufen, Dreiertarock and French Tarot remain blocked on those mechanics. No rulesets landed.
 
 ## Alternatives considered
 
@@ -82,5 +74,5 @@ proposed and no schema delta is shipped.
 
 ## What is and is not unblocked
 
-- Not unblocked: all three games (French Tarot, Königrufen, Dreiertarock).
-- The existing expressible core is untouched; this proposal adds no code.
+- Unblocked: the trump deck itself — a ruleset can declare `deck.base: "tarot"` (or `trumps` count) and the interpreter materialises `Trump1..TrumpN` / `Fool` with effective suit "trump" and natural strength; the deck-size check counts them.
+- Not unblocked: two-phase trick play, the Excuse penalty-shift, and bouts — no rulesets landed yet. Königrufen, Dreiertarock and French Tarot stay blocked on those mechanics.
