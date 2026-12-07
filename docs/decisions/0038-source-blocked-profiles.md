@@ -22,3 +22,12 @@ There is no supported foundation-behavior flag in `solitaire.turn` that would
 make one shared foundation suit-agnostic. Same class of block as Canfield /
 Pyramid / Aces Up: would need a generic foundation-mode in the interpreter, not
 a ruleset clone.
+
+## Gaps / Montana and La Belle Lucie (blocked, 2026-12-07)
+
+Both are the same class as Yukon / Canfield / Pyramid / Aces Up: a single
+suit-agnostic foundation pile (ace-to-king, all cards in one pile) and a
+deal shape the base DSL does not express. `solitaire.turn`'s `_foundation_ok`
+hardcodes a per-suit ace-up foundation; there is no supported
+foundation-mode flag in the interpreter. Building either game would need a
+generic foundation-mode, not just a ruleset.
