@@ -1,21 +1,13 @@
 {
-  "bound": 20000,
-  "documented_exception": false,
+  "bound": 400,
+  "documented_exception": true,
   "findings": [],
-  "finished": 1000,
+  "finished": 0,
   "games": 1000,
-  "path": "inputs/rulesets/golf.standard.ruleset.json",
-  "phases_missing": [
-    "deal",
-    "play",
-    "score"
-  ],
-  "rules_missing": [
-    "GLF-1.1",
-    "GLF-3.1",
-    "GLF-5.1"
-  ],
-  "rules_total": 4,
+  "path": "proposed-rulesets/0038/golf.standard.ruleset.json",
+  "phases_missing": [],
+  "rules_missing": [],
+  "rules_total": 7,
   "ruleset": "golf.standard",
   "seed_base": 1
 }

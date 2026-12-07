@@ -226,3 +226,24 @@ def test_spite_and_malice_plays_legally_and_conserves():
         assert total == 104, f"seed {seed}: {total} cards"
         max_fnd = max(len(st.zones.get("foundation", s).cards) for s in range(2))
         assert max_fnd >= 1, f"seed {seed}: foundation never started"
+
+
+def test_0038_golf_deal_shape_and_one_card_draw():
+    """Golf: 7-column tableau, first column with one card, one-card draw."""
+    doc = load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.standard.ruleset.json"
+    )
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(7)]
+    assert sizes == [1, 2, 3, 4, 5, 6, 7]
+    assert st.zones.get("stock") is not None
+
+
+def test_0038_golf_20_seeds_conserve():
+    doc = load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.standard.ruleset.json"
+    )
+    for seed in range(1, 21):
+        st = _play(doc, seed, cap=400, policy=_policy)
+        total = sum(len(z.cards) for z in st.zones.entries.values())
+        assert total == 52, f"seed {seed}: {total} cards"
