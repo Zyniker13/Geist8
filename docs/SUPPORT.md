@@ -64,6 +64,13 @@ green arrow through the naive/greedy playtest would claim a win the
 game doesn't reliably give; recorded for the same playtester milestone
 as klondike.
 
+## bakers-dozen (solitaire.turn)
+
+**Status: plays legally end to end; does not reach a finish under the
+reference harness's naive policies (2026-12-07).** Thirteen tableau columns
+of four (52 cards), king-to-ace opposite-colour stacking, four suit
+foundations. Same mechanism class as klondike/golf/forty-thieves.
+
 ## forty-thieves (solitaire.turn)
 
 **Status: plays legally end to end; does not reach a finish under the

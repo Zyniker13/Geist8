@@ -70,6 +70,7 @@ EXCEPTION_IDS = frozenset(
         "klondike.standard",
         "golf.standard",
         "forty-thieves.standard",
+        "bakers-dozen.standard",
         "freecell.standard",
         "spider.standard",
         # Same naive-bidding class as spades: equal random players' contracts

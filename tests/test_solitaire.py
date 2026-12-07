@@ -262,3 +262,18 @@ def test_0038_forty_thieves_deal_shape_and_conservation():
         st = _play(doc, seed, cap=400, policy=_policy)
         total = sum(len(z.cards) for z in st.zones.entries.values())
         assert total == 104, f"seed {seed}: {total} cards"
+
+
+def test_0038_bakers_dozen_deal_shape_and_conservation():
+    """Baker's Dozen: 13 columns of 4 (all face up), 52 cards conserved."""
+    doc = load_ruleset(
+        Path(__file__).resolve().parents[1]
+        / "proposed-rulesets/0038/bakers-dozen.standard.ruleset.json"
+    )
+    st = engine.new_game(doc, seed=13)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(13)]
+    assert sizes == [4] * 13, f"got {sizes}"
+    for seed in range(1, 21):
+        st = _play(doc, seed, cap=400, policy=_policy)
+        total = sum(len(z.cards) for z in st.zones.entries.values())
+        assert total == 52, f"seed {seed}: {total} cards"

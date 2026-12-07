@@ -1,0 +1,226 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "bakers-dozen.standard",
+  "game": "bakers-dozen",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.bakers-dozen.name",
+    "default": "Baker's Dozen"
+  },
+  "summary": {
+    "key": "game.bakers-dozen.summary",
+    "default": "Thirteen tableau columns of four cards; build the four suit foundations up to the king."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/bakersdozen",
+    "objective": "build-foundations",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "foundations"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Baker's Dozen",
+      "url": "https://www.pagat.com/solitaire/bakersdozen.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "draw",
+      "type": "enum",
+      "values": [
+        "1"
+      ],
+      "default": "1",
+      "label": {
+        "key": "opt.bakers-dozen.draw",
+        "default": "Cards drawn from the stock"
+      },
+      "rules": [
+        "BD-2.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "BD-1.1",
+      "text": {
+        "key": "rule.bakers-dozen.1.1",
+        "default": "The deck (French 52) is dealt face up into thirteen tableau columns of four cards each."
+      }
+    },
+    {
+      "id": "BD-2.1",
+      "text": {
+        "key": "rule.bakers-dozen.2.1",
+        "default": "A card or a run of cards may be moved to a tableau column if it is one rank lower and of the opposite colour."
+      }
+    },
+    {
+      "id": "BD-2.2",
+      "text": {
+        "key": "rule.bakers-dozen.2.2",
+        "default": "A card may be moved to a foundation if it is the next rank up from the top foundation card (ace first, then through the king)."
+      }
+    },
+    {
+      "id": "BD-3.1",
+      "text": {
+        "key": "rule.bakers-dozen.3.1",
+        "default": "The top card of an empty tableau column may be a king or a run led by a king."
+      }
+    },
+    {
+      "id": "BD-4.1",
+      "text": {
+        "key": "rule.bakers-dozen.4.1",
+        "default": "The game is won when all cards are on the four suit foundations."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "isRed(s: suit) -> bool": "s == 'H' || s == 'D'",
+    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1 && isRed(a.suit) != isRed(b.suit)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BD-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "columns": 13,
+            "distribution": "4-4-4-4-4-4-4-4-4-4-4-4-4",
+            "allFaceUp": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "params": {
+        "draw": {
+          "from": "stock",
+          "to": "waste",
+          "count": "options.draw",
+          "rule": "BD-2.1"
+        },
+        "moves": [
+          {
+            "from": "waste",
+            "to": "tableau",
+            "legal": "canStack",
+            "rule": "BD-2.1"
+          },
+          {
+            "from": "tableau",
+            "to": "tableau",
+            "legal": "canStack",
+            "rule": "BD-2.1"
+          },
+          {
+            "from": "waste",
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "BD-3.1"
+          },
+          {
+            "from": "tableau",
+            "to": "foundation",
+            "legal": "foundationNext",
+            "rule": "BD-3.1"
+          }
+        ],
+        "emptyColumn": {
+          "accepts": "kingOrKingRun",
+          "rule": "BD-3.1"
+        }
+      }
+    }
+  ],
+  "end": {
+    "check": "continuous",
+    "when": "foundations().count() == 52",
+    "rank": "ascending(moves)",
+    "ties": "impossible",
+    "rule": "BD-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "bakers-dozen",
+    "scoreSheet": [
+      "moves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.klondike",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "bd.l1-moves",
+      "bd.l2-foundations"
+    ]
+  }
+}
