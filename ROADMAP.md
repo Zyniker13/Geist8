@@ -62,3 +62,16 @@ Order (games from the blocked records):
 ## Last: 0.1.0
 `docs/SUMMARY.md` gives, for each proposal, the games it unblocks, the schema change in one paragraph, and the playtest results. `CHANGELOG.md`, and tag `v0.1.0`.
 Done when: the tag is pushed with CI green. Then list "Review the proposals for Parlor" under Needs the Maintainer.
+
+## 0.2.0: The rest of the in-scope catalogue
+Added 2026-12-07. Version 0.1.0 stopped with 35 in-scope games still blocked in `inputs/docs/COVERAGE.md`, and M11 ("whatever remains, one mechanic per milestone") still applies to them. Each milestone below delivers the same four things as M4 and on (proposal, proposed schema if any, interpreter support, rulesets with notes). Each is done when its rulesets pass the snapshot's checker and a 1,000-game playtest. If a milestone needs no schema change, its proposal and a decision record say so, as 0011 and 0017 did. If a game stays blocked after an honest try, write a decision record saying exactly which rule can't be expressed and why, and go on to the next milestone.
+
+- **M13: Patience profiles** (0038; Pyramid, Golf, Canfield, Yukon, Forty Thieves, Accordion, Baker's Dozen, Gaps, La Belle Lucie, Aces Up). The blocker is choosing a profile, not a mechanic. The lab may propose one: for each game, choose the most widely documented standard form, and name its sources by link in `docs/notes/<id>.md` together with the common variants left out. Record the choice in `docs/proposals/0038-patience-profiles.md` for Mahler's review, then build each game in the style of the snapshot's Klondike, FreeCell and Spider. A solitaire playtest is clean when every game ends in a win or a position with no legal move, never in an error or a loop.
+- **M14: Tarot completion** (0015, 0044; French Tarot, Königrufen, Dreiertarock). The tarot deck already shipped in M9. What remains is two-phase play with table collection, the Excuse and its penalty shift, contracts, and bouts with their scoring. Take them one mechanic per step, each with its tests, until the three games play.
+- **M15: Numeric bids** (0022, 0023; Bid Euchre). Propose a DSL idiom for a bid that is an integer trick count plus a suit, chosen by the bidder. Check Pedro / Cinch (0023 in the catalogue numbering) and Preferans (0024) for the same need, and include them if it fits.
+- **M16 and on: one mechanic per milestone,** in the order of how many games each unblocks, then catalogue order: Klaverjassen roem (0007), Schieber Jass push (0008), Brisca mid-trick exchange and arrastre (0009), Escoba complement capture (0010), Piquet repique and pique (0013), Bezique meld reuse (0014), Écarté proposal exchange (0019), Pedro purge and replenish (0023), Preferans whist round (0024), Ninety-Nine premium round (0025), Ninety-Nine adding (0026), Thirty-One knock and lives (0027), Chinchón run of seven (0031), Michigan three-part session (0037).
+- Still out of scope: real-time games, betting and bluffing games (now including Mus, 0012), Newmarket (0036), and the casino pack.
+
+## Last: 0.2.0
+`docs/SUMMARY.md` updated for every new proposal, `CHANGELOG.md`, and tag `v0.2.0`.
+Done when: the tag is pushed with CI green. Then update "Review the proposals for Parlor" under Needs the Maintainer with the new proposals.
