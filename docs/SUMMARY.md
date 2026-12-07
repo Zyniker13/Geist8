@@ -65,11 +65,14 @@ Schema change: none — integer thirds + floor division (`/`) in the DSL do
 the arithmetic (the blocked record's "no division" claim was stale).
 Rulesets (1000-game playtests, zero findings): tressette.
 
-### 0015 — Tarot decks and two-phase play (M9, record-only)
+### 0015 — Tarot decks and two-phase play (M9)
 Unblocks decisions 0015 and 0044 (Königrufen, French Tarot, Dreiertarock).
-Schema change: none shipped — the games stay blocked. The proposal records
-the shape of the eventual change (22-trump deck + Fool, two-phase play,
-contracts with Excuse penalty shift, bouts); no rulesets landed.
+Schema change: `deck.trumps` (Trump1..TrumpN) + `deck.fool` (Fool) proposed
+(`schema/proposed/0015-tarot-decks-and-two-phase-play.schema.json`) and
+supported by the interpreter (deck materialises trumps/Fool; trump and Fool
+cards have effective suit "trump" and natural strength Trump1..N, Fool = 0).
+Two-phase trick play, Excuse penalty-shift and bouts are not shipped — the
+games stay blocked pending those mechanics. No rulesets landed.
 
 ## Coverage
 - 34 catalogue rulesets play end to end (docs/PLAYTEST.md).

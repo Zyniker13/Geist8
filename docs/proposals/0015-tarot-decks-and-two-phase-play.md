@@ -50,6 +50,13 @@ complex scoring).
 4. **Bouts**: a multi-hand session with a non-monotonic score
    (same class as decision 0026 / 0037 — out of scope for M9).
 
+## Status
+
+**Deck extension shipped (M9, 2026-12-06):** `deck.trumps` and `deck.fool`
+(proposed schema `schema/proposed/0015-...schema.json`), trump/Fool card
+ids in the deck, effective suit "trump" and natural strength in the trick path.
+Two-phase trick play, Excuse penalty-shift and bouts remain blocked.
+
 ## Status: blocked
 
 The catalogue records both games as blocked (0015, 0044). No expressible
