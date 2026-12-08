@@ -20,6 +20,7 @@
 - Catalogue finding (no action expected, FYI): `findings/catalogue-strength-defs-assume-ace-high.json` — eight Geist3 snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex` under an A-high game). Fixed only on the Geist8 side; `inputs/` is read-only.
 
 ## Log
+- 2026-12-07: docs: proposal 0022 — numeric-bid idiom for Bid Euchre (5eb5abc).
 - 2026-12-07: M14 — no code change; two-phase trick play / Excuse penalty-shift / contracts / bouts stay blocked per decision 0015 (new engine class, not a schema delta). STATUS/Needs-Maintainer updated.
 - 2026-12-07: M13 closed — golf/forty-thieves/bakers-dozen shipped (0/1000 documented exceptions, clean, CI green); seven games blocked with decision records; 0038 proposal recorded for Mahler's review.
 - 2026-12-07: M13 profile proposal 0038 pushed (`bf43e32`) — standard form per game chosen + sources named; no gameset built yet.
