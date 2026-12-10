@@ -75,6 +75,12 @@ def legal_auction_moves(state: Any, phase: dict[str, Any]) -> list[dict[str, Any
                 ok = True
             if not ok:
                 continue
+        if call.get("kind") == "numericBid":
+            # Decision 0045: a bidder-chosen integer trick-count plus a suit.
+            # The count must strictly exceed the highest count bid so far.
+            for pair in _numeric_bid_values(call, _current_bid_count(state)):
+                moves.append({"seat": turn, "call": call["id"], "param": pair})
+            continue
         if "param" in call:
             values = _call_values(state, call, inner)
             for v in values:
@@ -205,6 +211,37 @@ def _call_values(state: Any, call: dict[str, Any], ctx: EvalContext) -> list[Any
     return list(spec)
 
 
+def _numeric_bid_values(call: dict[str, Any], current_count: int) -> list[dict[str, Any]]:
+    """The (count, suit) pairs a numericBid call may offer (decision 0045).
+
+    A numericBid bid is a bidder-chosen integer trick-count plus a trump suit
+    (or NT). The count must STRICTLY exceed the highest count bid so far
+    (current_count); the suit may be anything in `suits`. So the offered moves
+    are every (count, suit) with count in (current_count, max].
+    """
+    lo = int(call.get("min", 1))
+    hi = int(call.get("max", 9))
+    suits = call.get("suits", ["H", "D", "C", "S", "NT"])
+    out: list[dict[str, Any]] = []
+    for count in range(max(lo, current_count + 1), hi + 1):
+        for suit in suits:
+            out.append({"count": count, "suit": suit})
+    return out
+
+
+def _current_bid_count(state: Any) -> int:
+    """The highest trick-count bid so far this deal (0 before any bid).
+
+    The bid var's storage scope comes from its declaration (a `seatDeal` bid
+    lives in the seat scope, a `deal` bid in the deal scope), so read the
+    declared scope rather than assuming the `deal.` display prefix.
+    """
+    scope = state.var_scope.get("bid", "deal")
+    bid_table = state.vars.get(scope, {}).get("bid", {})
+    counts = [int(v) for v in bid_table.values() if v is not None]
+    return max(counts) if counts else 0
+
+
 def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
     # Proposal 0004: the implicit skip move just advances the rotation.
     if move.get("call") == "skip":
@@ -250,7 +287,13 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
     state, ctx = build_ctx(state)
     _load_defs(state, ctx)
     seat = int(move["seat"])
-    call_view = {"id": move["call"], "param": move.get("param")}
+    param = move.get("param")
+    # Decision 0045: a numericBid param is a {count, suit} pair; expose its
+    # fields as call.count / call.suit so a ruleset's sets can target them.
+    call_view: dict[str, Any] = {"id": move["call"], "param": param}
+    if isinstance(param, dict):
+        call_view["count"] = param.get("count")
+        call_view["suit"] = param.get("suit")
     inner = EvalContext(
         lookup=lambda n: call_view if n == "call" else (seat if n == "seat" else ctx.lookup(n)),
         functions=ctx.functions,
@@ -261,7 +304,7 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
             continue
         to_src = set_effect.get("to", "true")
         if to_src == "param":
-            value: Any = move.get("param")
+            value: Any = param
         else:
             value = evaluate_source(str(to_src), inner)
         state = _assign_effect(state, set_effect["set"], value, inner)
