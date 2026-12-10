@@ -411,6 +411,40 @@ class _TrickView:
         """The trick's (seat, card) pairs, in play order — supports folds."""
         return list(self._state.trick)
 
+    def call_method(self, name: str, args: list[Any]) -> Any:
+        """Trick-level set predicates (decision 0047: Klaverjassen roem).
+
+        `trick.hasRun(order, suit, length)` is True when the trick's cards of
+        `suit` contain `length` consecutive ranks under the ruleset's declared
+        `order` (a roem run). `trick.hasFour(suit)` is True when four cards of
+        `suit` are in the trick. These read the cards as a SET, which the
+        fold primitives (sum/filter/exists) cannot express on their own.
+        """
+        state = self._state
+        cards = [card for _seat, card in state.trick]
+        if name == "hasRun":
+            order, suit, length = str(args[0]), str(args[1]), int(args[2])
+
+            # The rank token is two chars for "10"/"NB", else one char.
+            def _rank(card: str) -> str:
+                return card[:2] if card[:2] in ("10", "NB") else card[0]
+
+            run_ranks = sorted(
+                rank_index_for(state.ruleset, order, _rank(card))
+                for card in cards
+                if card[-1] == suit
+            )
+            if len(run_ranks) < length:
+                return False
+            return any(
+                run_ranks[i + length - 1] - run_ranks[i] == length - 1
+                for i in range(len(run_ranks) - length + 1)
+            )
+        if name == "hasFour":
+            suit = str(args[0])
+            return sum(1 for card in cards if card[-1] == suit) >= 4
+        raise ValueError(f"unknown trick method {name!r}")
+
 
 def shuffle_rng(state: GameState) -> random.Random:
     """Rebuild the seeded RNG from the state's recorded rng_state."""

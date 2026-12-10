@@ -538,7 +538,15 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
     """
     # Namespaced helper objects (bridge.score(...), scopa.prime(...)) route
     # through their attribute: the arg nodes are evaluated as a plain call.
-    if not isinstance(base, (list, tuple)) and hasattr(base, "call_method"):
+    # List-like views (trick) fold over their cards via as_items(); only a view
+    # with a call_method that does NOT also fold (a pure set predicate) routes
+    # here first, so trick.sum(c, ...) keeps folding instead of hitting the
+    # set-predicate path.
+    if (
+        not isinstance(base, (list, tuple))
+        and hasattr(base, "call_method")
+        and not hasattr(base, "as_items")
+    ):
         args_vals = [evaluate(a, ctx) for a in args]
         return base.call_method(name, args_vals)
     if isinstance(base, (list, tuple)):
@@ -589,6 +597,11 @@ def _method(base: Any, name: str, args: list[Node], ctx: EvalContext) -> Any:
             return _fold(items, name, binder, body, ctx, filt_i)
         if not args and name == "sum":
             return sum(_as_int(item) for item in items)
+        # A view that also carries call_method (trick's set predicates
+        # hasRun/hasFour) routes the non-fold methods there.
+        if hasattr(base, "call_method"):
+            args_vals = [evaluate(a, ctx) for a in args]
+            return base.call_method(name, args_vals)
         raise ExprError(f"unknown view method {name!r} with {len(args)} args")
     raise ExprError(f"cannot call method {name!r} on {type(base).__name__}")
 
