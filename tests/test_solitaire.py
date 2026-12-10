@@ -609,6 +609,67 @@ def _set_belle_lucie_fans(doc, fans):
     return _replace(st, zones=zones)
 
 
+# ------------------------------------------------- Accordion (AC-x)
+
+
+def _accordion_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1]
+        / "proposed-rulesets/0038/accordion.standard.ruleset.json"
+    )
+
+
+def test_accordion_deal_shape_and_conservation():
+    """AC-1.1: the whole deck (52 cards) in a single line of piles, one card
+    each; 52 cards conserved."""
+    doc = _accordion_doc()
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(52)]
+    assert sizes[:52] == [1] * 52, f"got {sizes[:52]}"
+    total = sum(len(z.cards) for z in st.zones.entries.values())
+    assert total == 52
+
+
+def test_accordion_moves_match_suit_or_rank():
+    """AC-2.1: a pile moves onto its immediate left neighbour or three piles
+    to its left when the top cards share suit or rank."""
+    from parlorlab.solitaire import _accordion_can_move
+
+    assert _accordion_can_move("6S", "5S") is True  # same suit (spades)
+    assert _accordion_can_move("5H", "5S") is True  # same rank (5)
+    assert _accordion_can_move("6H", "5S") is False  # neither suit nor rank
+    assert _accordion_can_move("7D", "5S") is False  # neither suit nor rank
+
+
+def test_accordion_wins_when_one_pile():
+    """AC-4.1: the game is won when all cards compress into one pile."""
+    from parlorlab.solitaire import accordion_done
+
+    doc = _accordion_doc()
+    st = _set_accordion_line(doc, [["5S"], ["5H"]])
+    assert accordion_done(st) is False  # two piles, not won
+    st2 = _set_accordion_line(doc, [["5S", "5H"]])
+    assert accordion_done(st2) is True  # one pile, won
+
+
+def _set_accordion_line(doc, piles):
+    """Build a state whose tableau line holds the given piles."""
+    from dataclasses import replace as _replace
+
+    from parlorlab.state import Zone
+
+    st = engine.new_game(doc, seed=1)
+    zones = st.zones
+    for i in range(52):
+        zones = zones.put("tableau", i, Zone())
+    for i, cards in enumerate(piles):
+        zone = Zone()
+        for card in cards:
+            zone = zone.add(card, True)
+        zones = zones.put("tableau", i, zone)
+    return _replace(st, zones=zones)
+
+
 # ------------------------------------------------- Yukon (YK-x): tail moves
 
 

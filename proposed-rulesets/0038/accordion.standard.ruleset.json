@@ -1,0 +1,213 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "accordion.standard",
+  "game": "accordion",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.accordion.name",
+    "default": "Accordion"
+  },
+  "summary": {
+    "key": "game.accordion.summary",
+    "default": "The whole deck in a single line of piles; a pile moves onto its immediate left neighbour or three piles to its left when the top cards share suit or rank. The game is won when all cards compress into one pile."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/accordion",
+    "objective": "compress-to-one-pile",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "accordion"
+    ]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Accordion (card game)",
+      "url": "https://en.wikipedia.org/wiki/Accordion_(card_game)",
+      "role": "primary"
+    },
+    {
+      "id": "bathe",
+      "title": "Bathe: Card & Dice Games (2004), Accordion p.7",
+      "url": "https://www.worldcat.org/isbn/1889752061",
+      "role": "secondary"
+    },
+    {
+      "id": "morehead",
+      "title": "Morehead: Hoyle's Rules of Games (3rd ed., 2001), Accordion p.202",
+      "url": "https://www.worldcat.org/isbn/0071367857",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
+      "label": {
+        "key": "opt.accordion.holes",
+        "default": "Deals (holes) per match"
+      },
+      "rules": [
+        "AC-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "AC-1.1",
+      "text": {
+        "key": "rule.accordion.1.1",
+        "default": "The cards from the entire deck (French 52) are spread out in a single line of piles, one card to each pile."
+      }
+    },
+    {
+      "id": "AC-2.1",
+      "text": {
+        "key": "rule.accordion.2.1",
+        "default": "A pile can be moved on top of another pile immediately to its left, or three piles to its left, when the top cards of the two piles have the same suit or the same rank. Gaps left behind are filled by moving piles to the left."
+      }
+    },
+    {
+      "id": "AC-3.1",
+      "text": {
+        "key": "rule.accordion.3.1",
+        "default": "The player is not required to make a particular move if they prefer not to."
+      }
+    },
+    {
+      "id": "AC-4.1",
+      "text": {
+        "key": "rule.accordion.4.1",
+        "default": "The game is won when all cards are compressed into one pile."
+      }
+    },
+    {
+      "id": "AC-5.1",
+      "text": {
+        "key": "rule.accordion.5.1",
+        "default": "A match is the option's number of deals (nine by default); the player with the fewest total moves across the deals wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    },
+    "totalMoves": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "AC-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "columns": 52,
+            "each": 1,
+            "allFaceUp": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "rule": "AC-2.1",
+      "params": {
+        "style": "accordion"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "AC-5.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.totalMoves",
+            "value": "deal.moves",
+            "rule": "AC-5.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalMoves)",
+    "ties": "impossible",
+    "rule": "AC-5.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "accordion",
+    "scoreSheet": [
+      "totalMoves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.accordion",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "ac.l1-line",
+      "ac.l2-compress"
+    ]
+  }
+}

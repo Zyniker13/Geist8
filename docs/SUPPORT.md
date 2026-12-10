@@ -189,6 +189,19 @@ refilled, even with a king. Mechanic `solitaire.turn` style `belleLucie`
 `each`, remainder as one extra fan). The M13 clean criterion met: every deal
 ends with no fan's top playable.
 
+## accordion (solitaire.turn, style accordion)
+
+**Status: plays and finishes — 1,000/1,000 seeded deals clean (2026-12-10).**
+
+The real Accordion (The Idle Year / Tower of Babel): the whole deck in a single
+line of 52 single-card piles; a pile moves onto its immediate left neighbour or
+three piles to its left when the top cards share suit or rank; gaps fill by
+moving left; the deal ends when no pile can move or all cards are in one pile,
+scored by moves. Mechanic `solitaire.turn` style `accordion`
+(`_accordion_moves`/`_accordion_can_move`/`_accordion_apply`/`accordion_done`).
+The M13 clean criterion met: every deal ends with no pile movable or all cards
+compressed.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first

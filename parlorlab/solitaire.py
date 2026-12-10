@@ -347,11 +347,97 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return _gaps_moves(state, params)
     if style == "belleLucie":
         return _belle_lucie_moves(state, params)
+    if style == "accordion":
+        return _accordion_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+# Accordion geometry: the whole deck in a single line of piles (one card each
+# at the deal). A pile moves onto its immediate left neighbour or three piles
+# to its left when the top cards share suit or rank (AC-2.1).
+_ACCORDION_LINE = 52
+
+
+def _accordion_can_move(moving: str, target: str) -> bool:
+    """AC-2.1: may `moving` be placed on `target`? The top cards share suit
+    or rank. `moving` is the card being placed, `target` the card already on
+    the pile."""
+    return moving[-1] == target[-1] or _rank(moving) == _rank(target)
+
+
+def _accordion_pile_top(state: GameState, slot: int) -> str | None:
+    cards = state.zones.get("tableau", slot).cards
+    return cards[-1] if cards else None
+
+
+def _accordion_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Accordion: a pile moves onto its immediate left neighbour or three
+    piles to its left when the top cards share suit or rank (AC-2.1). The
+    game is won when all cards compress into one pile (AC-4.1)."""
+    seat = 0
+    del params
+    moves: list[dict[str, Any]] = []
+    # A pile at slot i can move left onto i-1 (immediate) or i-3 (three left).
+    for i in range(1, _ACCORDION_LINE):
+        src = state.zones.get("tableau", i)
+        if not src.cards:
+            continue  # an empty pile has nothing to move
+        card = src.cards[-1]
+        for dist in (1, 3):
+            j = i - dist
+            if j < 0:
+                continue
+            target = _accordion_pile_top(state, j)
+            if target is None:
+                continue  # only occupied piles accept (gaps fill by moving left)
+            if _accordion_can_move(card, target):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": card,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+    return moves
+
+
+def _accordion_apply(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    """Apply an accordion move: a pile's top onto a left neighbour."""
+    del rng
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    src = int(move["fromCol"])
+    card = str(move["card"])
+    dst = int(move["toCol"])
+    zones = zones.put("tableau", src, zones.get("tableau", src).remove_all((card,)))
+    zones = zones.put("tableau", dst, zones.get("tableau", dst).add(card, True))
+    state = replace(
+        state,
+        zones=zones,
+        log=state.log + ({"event": "move", "seat": seat, "card": card, "toCol": dst},),
+    )
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def accordion_done(state: GameState) -> bool:
+    """The deal is over when no pile can move (stuck) or all cards are in one
+    pile (won, AC-4.1)."""
+    piles = sum(1 for i in range(_ACCORDION_LINE) if state.zones.get("tableau", i).cards)
+    if piles <= 1:
+        return True  # won: everything compressed into one pile
+    from .engine import _current_phase
+
+    return not _accordion_moves(state, _current_phase(state))
 
 
 # La Belle Lucie geometry: seventeen fans of three plus a single (18 fans).
@@ -1118,6 +1204,8 @@ def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameStat
         return _gaps_apply(state, move, rng)
     if style == "belleLucie":
         return _belle_lucie_apply(state, move, rng)
+    if style == "accordion":
+        return _accordion_apply(state, move, rng)
     del rng  # solitaire moves are deterministic
     seat = int(move.get("seat", 0))
     zones = state.zones
@@ -1218,6 +1306,8 @@ def sol_done(state: GameState) -> bool:
         return gaps_done(state)
     if phase.get("params", {}).get("style") == "belleLucie":
         return belle_lucie_done(state)
+    if phase.get("params", {}).get("style") == "accordion":
+        return accordion_done(state)
     return not legal_sol_moves(state, phase)
 
 
