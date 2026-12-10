@@ -444,19 +444,21 @@ def _member(base: Any, name: str, ctx: EvalContext) -> Any:
             if name == "id":
                 return base
         # Tarot extension (proposal 0015): ids TrumpN (rank "T<n>", no suit)
-        # and Fool (rank "Fool", no suit).
+        # and Fool (rank "Fool", no suit). Their effective suit is the literal
+        # "trump" (matching the trick engine's _suit_of), so a ruleset's
+        # strength/isTrump defs can compare c.suit == 'trump'.
         if base == "Fool":
             if name == "rank":
                 return "Fool"
             if name == "suit":
-                return ""
+                return "trump"
             if name == "id":
                 return base
         if base.startswith("Trump"):
             if name == "rank":
                 return "T" + base[len("Trump") :]
             if name == "suit":
-                return ""
+                return "trump"
             if name == "id":
                 return base
         if name == "rank":

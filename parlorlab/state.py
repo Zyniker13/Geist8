@@ -21,6 +21,14 @@ BASE_DECKS: dict[str, tuple[list[str], list[str]]] = {
         ["C", "D", "H", "S"],
     ),
     "euchre-24": (["9", "10", "J", "Q", "K", "A"], ["C", "D", "H", "S"]),
+    # Tarot ordinary suit (proposal 0015): 14 ranks x 4 suits = 56 cards. The
+    # Cavalier's token is "V" (not "C", which is the clubs suit letter); the
+    # pip "1" is the tarot ace. Tarot games add the numbered trumps and the
+    # Fool via deck.trumps / deck.fool.
+    "tarot-56": (
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "V", "Q", "K"],
+        ["C", "D", "H", "S"],
+    ),
 }
 
 

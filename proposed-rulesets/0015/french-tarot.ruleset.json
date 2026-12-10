@@ -1,0 +1,209 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "french-tarot.standard",
+  "game": "french-tarot",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.french-tarot.name",
+    "default": "French Tarot"
+  },
+  "summary": {
+    "key": "game.french-tarot.summary",
+    "default": "Four players bid for the taker's role on a 78-card tarot deck (56 ordinary cards in four 14-rank suits, 21 numbered trumps and the Fool); the taker plays alone against the defenders, the Fool excuses its player from following suit, and the bout is scored against the number of oudlers the taker holds."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/tarot/french-tarot",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "tarot", "trump", "bidding", "four-player"]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: French Tarot",
+      "url": "https://en.wikipedia.org/wiki/French_Tarot",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [4],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "tarot-56",
+    "trumps": 21,
+    "fool": true
+  },
+  "orders": {
+    "natural": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "V", "Q", "K"]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "FT-1.1",
+      "text": {
+        "key": "rule.ft.1.1",
+        "default": "Deal 18 cards to each of four players; the remaining cards form the stock and the dog."
+      }
+    },
+    {
+      "id": "FT-2.1",
+      "text": {
+        "key": "rule.ft.2.1",
+        "default": "The taker is chosen by an increasing bid (prise, petite, garde); a pass closes a seat to bidding; all-pass redeals."
+      }
+    },
+    {
+      "id": "FT-3.1",
+      "text": {
+        "key": "rule.ft.3.1",
+        "default": "Trick play with two-phase optional second cards; the Fool is always playable and never wins; the taker's card points accumulate per trick."
+      }
+    },
+    {
+      "id": "FT-4.1",
+      "text": {
+        "key": "rule.ft.4.1",
+        "default": "The bout: the taker needs a threshold of points that depends on the oudlers held; made scores +1, not made -1."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "dog", "scope": "shared", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "passed": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "takerPoints": {"scope": "deal", "type": "int", "initial": "0"},
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "trumpSuit() -> suit": "'trump'",
+    "isTrump(c: card) -> bool": "c.suit == 'trump'",
+    "strength(c: card) -> int": "c.suit == 'trump' ? (c.rank == 'T21' ? 121 : c.rank == 'T20' ? 120 : c.rank == 'T19' ? 119 : c.rank == 'T18' ? 118 : c.rank == 'T17' ? 117 : c.rank == 'T16' ? 116 : c.rank == 'T15' ? 115 : c.rank == 'T14' ? 114 : c.rank == 'T13' ? 113 : c.rank == 'T12' ? 112 : c.rank == 'T11' ? 111 : c.rank == 'T10' ? 110 : c.rank == 'T9' ? 109 : c.rank == 'T8' ? 108 : c.rank == 'T7' ? 107 : c.rank == 'T6' ? 106 : c.rank == 'T5' ? 105 : c.rank == 'T4' ? 104 : c.rank == 'T3' ? 103 : c.rank == 'T2' ? 102 : c.rank == 'T1' ? 101 : 100) : (c.rank == 'K' ? 14 : c.rank == 'Q' ? 13 : c.rank == 'V' ? 12 : c.rank == 'J' ? 11 : c.rank == '10' ? 10 : c.rank == '9' ? 9 : c.rank == '8' ? 8 : c.rank == '7' ? 7 : c.rank == '6' ? 6 : c.rank == '5' ? 5 : c.rank == '4' ? 4 : c.rank == '3' ? 3 : c.rank == '2' ? 2 : c.rank == '1' ? 1 : 0)",
+    "cardPoints(c: card) -> int": "c.id == 'Fool' || c.rank == 'T21' || c.rank == 'T1' ? 5 : (c.rank == 'K' ? 5 : (c.rank == 'Q' ? 4 : (c.rank == 'V' ? 3 : (c.rank == 'J' ? 2 : 1))))"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "FT-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 18},
+          {"to": "dog", "count": 6},
+          {"to": "stock", "count": 30}
+        ]
+      }
+    },
+    {
+      "id": "contract",
+      "mechanic": "auction.rounds",
+      "rule": "FT-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {
+                "id": "pass",
+                "allowed": "deal.passed[seat] == false",
+                "sets": [
+                  {"set": "deal.bid[seat]", "to": "0"},
+                  {"set": "deal.passed[seat]", "to": "true"}
+                ]
+              },
+              {
+                "id": "prise",
+                "allowed": "deal.bid[seat] < 1 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "1"}]
+              },
+              {
+                "id": "petite",
+                "allowed": "deal.bid[seat] < 2 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "2"}]
+              },
+              {
+                "id": "garde",
+                "allowed": "deal.bid[seat] < 3 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "3"}]
+              }
+            ]
+          }
+        ],
+        "allPass": {"action": "redeal"}
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "FT-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {"mustFollow": true},
+        "firstLeader": "deal.declarer",
+        "winner": "highestOfLedSuit",
+        "nextLeader": "winner",
+        "phase2": {"optional": true},
+        "excuse": {"card": "Fool"},
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner"}},
+          {
+            "if": "trick.winner == deal.declarer",
+            "then": [
+              {"add": "deal.takerPoints", "value": "trick.sum(c, cardPoints(c))"}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "FT-4.1",
+      "params": {
+        "effects": [
+          {
+            "if": "deal.takerPoints >= 36",
+            "then": [
+              {"add": "match.score[deal.declarer]", "value": "1"},
+              {"add": "match.score[0]", "value": "-1"}
+            ],
+            "else": [
+              {"add": "match.score[deal.declarer]", "value": "-1"},
+              {"add": "match.score[0]", "value": "1"}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= 1)",
+    "rank": "descending(match.score)",
+    "ties": "impossible"
+  },
+  "display": {
+    "layout": "four-players"
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}

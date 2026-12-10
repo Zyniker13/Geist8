@@ -54,6 +54,28 @@ def _deck_size_with_jokers(base_decks: dict) -> callable:  # type: ignore[valid-
     return size
 
 
+def _patch_snapshot_tarot(snap: ModuleType) -> None:  # type: ignore[valid-type]
+    """Teach the read-only snapshot checker the tarot deck (proposal 0015).
+
+    The snapshot's BASE_DECKS has no tarot base and its CARD_ID_RE allows only
+    the 13 french-52 rank tokens, so a tarot ruleset (a 14-rank ordinary suit
+    with the Cavalier token "V" and the pip "1", plus deck.trumps/deck.fool)
+    would fail check_ruleset on an unknown base and on any literal card id.
+    The snapshot under inputs/ is never edited; the tarot deck and its card-id
+    pattern are added here, on the Geist8 side, the same way deck_size is
+    patched above.
+    """
+    import re
+
+    tarot_ranks = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "V", "Q", "K"]
+    snap.BASE_DECKS = dict(snap.BASE_DECKS)  # type: ignore[attr-defined]
+    snap.BASE_DECKS["tarot-56"] = (tarot_ranks, ["C", "D", "H", "S"])  # type: ignore[attr-defined]
+    # The tarot card id is a tarot rank plus a suit letter; the tarot ranks add
+    # "1" (the tarot ace) and "V" (the Cavalier) to the french-52 tokens, keeping
+    # "A" so existing rulesets that reference aces still validate.
+    snap.CARD_ID_RE = re.compile(r"^((?:10|[A123456789JQKV]))([CDHS])$")  # type: ignore[attr-defined]
+
+
 def _load_snapshot_checker() -> ModuleType:
     import importlib.util
 
@@ -69,6 +91,8 @@ def main(argv: list[str]) -> int:
     snap = _load_snapshot_checker()
     # Patch the deck-size formula in the snapshot checker's module dict.
     snap.deck_size = _deck_size_with_jokers(snap.BASE_DECKS)  # type: ignore[attr-defined]
+    # Teach the snapshot checker the tarot deck (proposal 0015).
+    _patch_snapshot_tarot(snap)  # type: ignore[attr-defined]
 
     import jsonschema
 
