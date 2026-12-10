@@ -83,14 +83,22 @@ search, so naive play neither wins nor reaches a truly dead position. Recorded
 as a documented exception. Mechanic `solitaire.turn` style `bakersDozen`; the
 deal mechanic gained a `kingsToBottom` packet option.
 
-## forty-thieves (solitaire.turn)
+## forty-thieves (solitaire.turn, style fortyThieves)
 
 **Status: plays legally end to end; does not reach a finish under the
-reference harness's naive policies (2026-12-07).** Two decks (104 cards),
-eight tableau columns of 13 with the top card of each face up, king-to-ace
-opposite-colour stacking, eight foundations (one per suit per deck copy).
-Same mechanism class as klondike/golf; recorded for the same playtester
-milestone.
+reference harness's naive policies (2026-12-10).** Two decks (104 cards) into
+ten columns of four, all face up (the forty); build down by the same suit, one
+card at a time; any card fills an empty column; eight foundations ace-up, two
+per suit; the stock drawn one at a time to a playable waste, passed once. The
+real game (Wikipedia's Napoleon at St Helena, Morehead & Mott-Smith p.118,
+Crépeau pp.258-260), rebuilt per the 2026-12-08 correction — the earlier
+ruleset (eight columns of thirteen, opposite-colour stacking, no stock) was the
+wrong game. The foundation rule gained a `runs` parameter (default 1; Forty
+Thieves passes 2) so a suit holds two incomplete runs. Like klondike/freecell/
+spider, Forty Thieves is a hard two-deck patience game (about one deal in ten
+is winnable), so naive play neither wins nor reaches a truly dead position.
+Recorded as a documented exception. Mechanic `solitaire.turn` style
+`fortyThieves`.
 
 ## russian-bank, spite-and-malice (patience.turn)
 

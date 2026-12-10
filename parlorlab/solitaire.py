@@ -62,20 +62,39 @@ def _foundation_owner(state: GameState, seat: int) -> Any:
     return seat if state.zones.scopes.get("foundation") == "seat" else None
 
 
-def _foundation_ok(state: GameState, card: str, seat: int) -> bool:
-    """foundationNext: ace-up, one suit per pile, exactly the next rank.
+def _foundation_ok(state: GameState, card: str, seat: int, runs: int = 1) -> bool:
+    """foundationNext: ace-up, exactly the next rank, up to `runs` runs per
+    suit (one for the single-deck games, two for the two-deck games like
+    Forty Thieves, which build eight foundations).
 
-    One shared foundation zone holds one growing sequence per suit; a
-    card is legal when its suit is absent and it is an ace, or the best
-    card of its suit is exactly one rank lower.
+    One shared foundation zone holds the runs interleaved; a card is legal
+    when it is an ace and the suit has fewer than `runs` runs started, or it
+    continues one of the suit's incomplete runs (top exactly one rank lower).
     """
     zone = state.zones.get("foundation", _foundation_owner(state, seat))
     suit = card[-1]
     seq = [c for c in zone.cards if c[-1] == suit]
+    if _rank(card) == "A":
+        aces = sum(1 for c in seq if _rank(c) == "A")
+        return aces < runs
     if not seq:
-        return _rank(card) == "A"
-    best = max(rank_index("natural", _rank(c)) for c in seq)
-    return rank_index("natural", _rank(card)) == best + 1
+        return False
+    # Rebuild the suit's runs in zone order; a run ends when the next card is
+    # not its continuation (rank_index is 0-based: A=0 .. K=12). A run is
+    # incomplete while its top is below the king (12).
+    tops: list[int] = []
+    top: int | None = None
+    for c in seq:
+        r = rank_index("natural", _rank(c))
+        if top is None or r == top + 1:
+            top = r
+        else:
+            if top is not None and top < 12:
+                tops.append(top)
+            top = r
+    if top is not None and top < 12:
+        tops.append(top)
+    return (rank_index("natural", _rank(card)) - 1) in tops
 
 
 def on_phase_enter(state: GameState) -> GameState:
@@ -299,13 +318,87 @@ def _spider_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, An
 
 def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
     params = phase.get("params", {})
-    if params.get("style") == "bakersDozen":
+    style = params.get("style")
+    if style == "bakersDozen":
         return _bakers_moves(state, params)
+    if style == "fortyThieves":
+        return _ft_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+def _ft_can_stack(covering: str, moving: str) -> bool:
+    """FT-2.1: a card may be placed on a lower card of the SAME suit, one card
+    at a time. `covering` is the card already on the pile, `moving` the card
+    being placed (the canStack convention: covering, moving)."""
+    return (
+        covering[-1] == moving[-1]
+        and rank_index("natural", _rank(covering)) == rank_index("natural", _rank(moving)) + 1
+    )
+
+
+def _ft_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Forty Thieves: single-card moves onto a lower card of the same suit,
+    onto the foundations (two runs per suit), and any card into an empty
+    column (FT-3.2). The stock is drawn one at a time and passed once (no
+    recycle); the waste's top is playable."""
+    seat = 0
+    runs = int(params.get("foundationRuns", 1))
+    stock = state.zones.get("stock", None)
+    if stock.cards:
+        moves: list[dict[str, Any]] = [{"seat": seat, "call": "draw"}]
+    else:
+        moves = []
+    wtop = _top(state, "waste")
+    cols = _columns(state, "tableau")
+    tops = {c: _top(state, "tableau", c) for c in range(cols)}
+    for col in range(cols):
+        top = tops[col]
+        if wtop is not None:
+            if top is None or _ft_can_stack(top, wtop):
+                moves.append(
+                    {"seat": seat, "from": "waste", "card": wtop, "to": "tableau", "toCol": col}
+                )
+        if top is not None and _foundation_ok(state, top, seat, runs):
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": col, "card": top, "to": "foundation"}
+            )
+    if wtop is not None and _foundation_ok(state, wtop, seat, runs):
+        moves.append({"seat": seat, "from": "waste", "card": wtop, "to": "foundation"})
+    for i in range(cols):
+        ti = tops[i]
+        if ti is None:
+            continue
+        for j in range(cols):
+            if j == i:
+                continue
+            tj = tops[j]
+            if tj is None:
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+            elif _ft_can_stack(tj, ti):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+    return moves
 
 
 def _bakers_can_stack(covering: str, moving: str) -> bool:

@@ -3,11 +3,11 @@
   "documented_exception": true,
   "findings": [],
   "finished": 0,
-  "games": 1000,
+  "games": 100,
   "path": "proposed-rulesets/0038/forty-thieves.standard.ruleset.json",
   "phases_missing": [],
   "rules_missing": [],
-  "rules_total": 8,
+  "rules_total": 4,
   "ruleset": "forty-thieves.standard",
   "seed_base": 1
 }

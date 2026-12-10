@@ -252,18 +252,56 @@ def test_0038_golf_20_seeds_conserve():
 
 
 def test_0038_forty_thieves_deal_shape_and_conservation():
-    """Forty Thieves: 8 columns of 13 (all face up), 104 cards conserved."""
+    """Forty Thieves: ten columns of four (all face up), 104 cards conserved."""
     doc = load_ruleset(
         Path(__file__).resolve().parents[1]
         / "proposed-rulesets/0038/forty-thieves.standard.ruleset.json"
     )
     st = engine.new_game(doc, seed=11)
-    sizes = [len(st.zones.get("tableau", i).cards) for i in range(8)]
-    assert sizes == [13] * 8, f"got {sizes}"
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(10)]
+    assert sizes == [4] * 10, f"got {sizes}"
+    assert len(st.zones.get("stock").cards) == 64  # 104 - 40 tableau
     for seed in range(1, 21):
         st = _play(doc, seed, cap=400, policy=_policy)
         total = sum(len(z.cards) for z in st.zones.entries.values())
         assert total == 104, f"seed {seed}: {total} cards"
+
+
+def test_forty_thieves_builds_down_by_suit_single_card():
+    """FT-2.1: the top card moves onto a lower card of the SAME suit, one card
+    at a time; any card may fill an empty column (FT-3.2)."""
+    from parlorlab.solitaire import _ft_can_stack
+
+    assert _ft_can_stack("9H", "8H") is True  # same suit, one lower
+    assert _ft_can_stack("9H", "8D") is False  # different suit
+    assert _ft_can_stack("9H", "9D") is False  # same rank
+    assert _ft_can_stack("9H", "7H") is False  # two lower
+
+
+def test_forty_thieves_foundations_hold_two_runs_per_suit():
+    """FT-3.1: two decks build eight foundations — two runs per suit. A second
+    ace of a suit already started is legal while that run is incomplete."""
+    from dataclasses import replace
+
+    from parlorlab.solitaire import _foundation_ok
+    from parlorlab.state import Zone
+
+    doc = load_ruleset(
+        Path(__file__).resolve().parents[1]
+        / "proposed-rulesets/0038/forty-thieves.standard.ruleset.json"
+    )
+    st = engine.new_game(doc, seed=1)
+    # Clubs run 1 started (AC,2C): a second AC may start run 2.
+    fnd = Zone(("AC", "2C"), (True, True))
+    st2 = replace(st, zones=st.zones.put("foundation", None, fnd))
+    assert _foundation_ok(st2, "AC", 0, runs=2) is True
+    # Both club runs complete (AC..AK twice): no third run, no continuation.
+    ranks = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
+    full = tuple(f"{r}C" for r in ranks) * 2
+    st3 = replace(st, zones=st.zones.put("foundation", None, Zone(full, (True,) * len(full))))
+    assert _foundation_ok(st3, "AC", 0, runs=2) is False
+    # One run per suit stays the default (klondike/freecell/spider unchanged).
+    assert _foundation_ok(st2, "AC", 0) is False
 
 
 def test_0038_bakers_dozen_deal_shape_and_conservation():

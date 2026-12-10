@@ -11,7 +11,7 @@
   },
   "summary": {
     "key": "game.forty-thieves.summary",
-    "default": "Two decks dealt into eight tableau columns of thirteen; build the suits up to the king and clear the eight foundations."
+    "default": "Two decks dealt into ten columns of four (the forty); build the eight foundations up by suit from the ace, moving single cards down by suit and drawing the stock one at a time, passed once."
   },
   "classification": {
     "pagat": "outplay/solitaire/fortythieves",
@@ -25,10 +25,22 @@
   },
   "sources": [
     {
-      "id": "pagat",
-      "title": "Pagat: Forty Thieves",
-      "url": "https://www.pagat.com/solitaire/fortythieves.html",
+      "id": "wikipedia",
+      "title": "Wikipedia: Napoleon at St Helena (Forty Thieves)",
+      "url": "https://en.wikipedia.org/wiki/Napoleon_at_St_Helena",
       "role": "primary"
+    },
+    {
+      "id": "morehead",
+      "title": "Morehead & Mott-Smith: Hoyle's Rules of Games (1949), p.118",
+      "url": "https://www.worldcat.org/isbn/0071367857",
+      "role": "secondary"
+    },
+    {
+      "id": "crepeau",
+      "title": "Crépeau: The Encyclopedia of Card Games (2001), pp.258-260",
+      "url": "https://www.worldcat.org/isbn/0812931 82",
+      "role": "secondary"
     }
   ],
   "players": {
@@ -61,18 +73,17 @@
   },
   "options": [
     {
-      "id": "draw",
-      "type": "enum",
-      "values": [
-        "1"
-      ],
-      "default": "1",
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
       "label": {
-        "key": "opt.forty-thieves.draw",
-        "default": "Cards drawn from the stock"
+        "key": "opt.forty-thieves.holes",
+        "default": "Deals (holes) per match"
       },
       "rules": [
-        "FT-2.2"
+        "FT-5.1"
       ]
     }
   ],
@@ -81,42 +92,49 @@
       "id": "FT-1.1",
       "text": {
         "key": "rule.forty-thieves.1.1",
-        "default": "Two decks (one hundred and four cards) are dealt into eight tableau columns of thirteen cards each, the top card of each column face up."
+        "default": "Two decks (one hundred and four cards) are dealt into ten tableau columns of four cards each, all face up (the forty); the remaining sixty-four cards form the stock."
       }
     },
     {
       "id": "FT-2.1",
       "text": {
         "key": "rule.forty-thieves.2.1",
-        "default": "A card or a run of cards may be moved to a tableau column if it is one rank lower and of the opposite colour."
+        "default": "Only the top card of each column may be moved. It may be placed on a lower card of the same suit, one card at a time."
       }
     },
     {
       "id": "FT-2.2",
       "text": {
         "key": "rule.forty-thieves.2.2",
-        "default": "The top card of the stock is drawn to the waste and may be played onto the tableau or a foundation."
+        "default": "One card at a time is drawn from the stock to the waste; the top of the waste may be played to the tableau or a foundation. The stock is passed through only once."
       }
     },
     {
       "id": "FT-3.1",
       "text": {
         "key": "rule.forty-thieves.3.1",
-        "default": "Each foundation is built up from the ace to the king, one foundation per suit; the two copies of each card in two decks form the double-suit."
+        "default": "Eight foundations are built up from the ace to the king, two per suit (one per deck); a completed suit run is moved to its foundation."
       }
     },
     {
       "id": "FT-3.2",
       "text": {
         "key": "rule.forty-thieves.3.2",
-        "default": "The top card of an empty tableau column may be a king or a run led by a king."
+        "default": "Any card may be placed in an empty tableau column."
       }
     },
     {
       "id": "FT-4.1",
       "text": {
         "key": "rule.forty-thieves.4.1",
-        "default": "The game is won when all one hundred and four cards are on the four suits (eight foundations)."
+        "default": "The deal is won when all one hundred and four cards are on the eight foundations."
+      }
+    },
+    {
+      "id": "FT-5.1",
+      "text": {
+        "key": "rule.forty-thieves.5.1",
+        "default": "A match is the option's number of deals (nine by default); the player with the fewest total moves across the deals wins."
       }
     }
   ],
@@ -126,6 +144,17 @@
       "scope": "shared",
       "visibility": "public",
       "ordered": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "waste",
+      "scope": "shared",
+      "visibility": "public"
     },
     {
       "id": "foundation",
@@ -139,12 +168,14 @@
       "scope": "deal",
       "type": "int",
       "initial": "0"
+    },
+    "totalMoves": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
     }
   },
-  "defs": {
-    "isRed(s: suit) -> bool": "s == 'H' || s == 'D'",
-    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1 && isRed(a.suit) != isRed(b.suit)"
-  },
+  "defs": {},
   "setup": {
     "firstDealer": "first",
     "dealerRotation": "none"
@@ -158,8 +189,8 @@
         "packets": [
           {
             "to": "tableau",
-            "columns": 8,
-            "distribution": "13-13-13-13-13-13-13-13",
+            "columns": 10,
+            "each": 4,
             "allFaceUp": true
           }
         ]
@@ -168,60 +199,49 @@
     {
       "id": "play",
       "mechanic": "solitaire.turn",
+      "rule": "FT-2.1",
       "params": {
+        "style": "fortyThieves",
+        "foundationRuns": 2,
         "draw": {
           "from": "stock",
           "to": "waste",
-          "count": "options.draw",
+          "count": "1",
           "rule": "FT-2.2"
-        },
-        "moves": [
-          {
-            "to": "tableau",
-            "legal": "canStack",
-            "rule": "GO-2.1"
-          },
-          {
-            "from": "tableau",
-            "to": "tableau",
-            "legal": "canStack",
-            "rule": "FT-2.1"
-          },
-          {
-            "to": "foundation",
-            "legal": "foundationNext",
-            "rule": "GO-3.1"
-          },
-          {
-            "from": "tableau",
-            "to": "foundation",
-            "legal": "foundationNext",
-            "rule": "FT-3.1"
-          }
-        ],
-        "emptyColumn": {
-          "accepts": "kingOrKingRun",
-          "rule": "FT-3.2"
         }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "FT-5.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.totalMoves",
+            "value": "deal.moves",
+            "rule": "FT-5.1"
+          }
+        ]
       }
     }
   ],
   "end": {
-    "check": "continuous",
-    "when": "foundations().count() == 104",
-    "rank": "ascending(moves)",
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalMoves)",
     "ties": "impossible",
-    "rule": "FT-4.1"
+    "rule": "FT-5.1"
   },
   "display": {
     "layout": "solitaire",
     "board": "forty-thieves",
     "scoreSheet": [
-      "moves"
+      "totalMoves"
     ]
   },
   "ai": {
-    "profile": "solitaire.klondike",
+    "profile": "solitaire.forty-thieves",
     "params": {}
   },
   "teaching": {
