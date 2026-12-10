@@ -76,6 +76,7 @@ Added 2026-12-07. The numbers in parentheses are the catalogue's decision record
   - Several M16 blockers are mechanics M6 and M7 already shipped: check `follow.mode` overtake/beatLed and `closeStock` (Bezique's forced win after the close, Écarté's forced overtake) and `rotateTo` (Schieber's push) before writing new schema. For Bid Euchre, try a Napoleon-style count ladder plus the declarer naming trump after the auction before adding `auction.numericBid`.
   - M14 and M15: build the mechanics, not only proposals. Ship Bid Euchre with the simplest idiom that plays it (`auction.numericBid` is approved if the existing ones can't).
   - M16 and on: implement each proposal in the listed order. A decision record that a game stays blocked needs a real attempt (code and tests that show exactly which rule fails), not only a written argument.
+- **Maintainer decision, 2026-12-10 (Mahler): the tarot Cavalier's rank token is `N`** (for kNight). Add a `tarot-56` base deck whose ordinary suits have 14 ranks in the ladder 1 (written `A`), 2 to 10, `J`, `N`, `Q`, `K`, extend `CARD_ID_RE` to accept `N` as a rank, and make the strength path honor the tarot ladder the way `climbing._rank_higher` reads a declared order. Record it as a decision with tests, then finish the M14 rulesets (French Tarot, Königrufen, Dreiertarock) with notes and 1,000-game playtests. The Cavalier blocker no longer needs the maintainer.
 - Still out of scope: real-time games, betting and bluffing games (now including Mus, 0012), Newmarket (0036), and the casino pack.
 
 ## Last: 0.2.0
