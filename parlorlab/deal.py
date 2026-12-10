@@ -214,6 +214,26 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
             remaining[col] -= 1
             face_up = all_face_up or (top_face_up and remaining[col] == 0)
             zones = zones.put(target, col, zones.get(target, col).add(card, face_up))
+    if packet.get("kingsToBottom"):
+        # Baker's Dozen (BD-1.1): a king dealt into the top or middle of a
+        # column moves to the bottom before play; several kings in one
+        # column keep their order. Non-kings stay on top, in order.
+        for col in range(len(dist)):
+            zone = zones.get(target, col)
+            if not zone.cards:
+                continue
+            kings = [
+                (c, f) for c, f in zip(zone.cards, zone.faces, strict=False) if _rank(c) == "K"
+            ]
+            if not kings:
+                continue
+            rest = [(c, f) for c, f in zip(zone.cards, zone.faces, strict=False) if _rank(c) != "K"]
+            ordered = rest + kings
+            zones = zones.put(
+                target,
+                col,
+                Zone(tuple(c for c, _ in ordered), tuple(f for _, f in ordered)),
+            )
     return zones
 
 

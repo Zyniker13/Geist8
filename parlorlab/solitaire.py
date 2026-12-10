@@ -299,11 +299,55 @@ def _spider_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, An
 
 def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
     params = phase.get("params", {})
+    if params.get("style") == "bakersDozen":
+        return _bakers_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+def _bakers_can_stack(covering: str, moving: str) -> bool:
+    """BD-2.1: a card may be placed on a higher rank regardless of suit, one
+    card at a time. `covering` is the card already on the pile, `moving` the
+    card being placed (the canStack convention: covering, moving)."""
+    return rank_index("natural", _rank(covering)) == rank_index("natural", _rank(moving)) + 1
+
+
+def _bakers_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Baker's Dozen: single-card moves onto a higher rank (any suit), onto
+    the foundations, and never into an empty column (BD-3.1). No stock."""
+    seat = 0
+    cols = _columns(state, "tableau")
+    tops = {c: _top(state, "tableau", c) for c in range(cols)}
+    moves: list[dict[str, Any]] = []
+    for i in range(cols):
+        ti = tops[i]
+        if ti is None:
+            continue
+        if _foundation_ok(state, ti, seat):
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": i, "card": ti, "to": "foundation"}
+            )
+        for j in range(cols):
+            if j == i:
+                continue
+            tj = tops[j]
+            if tj is None:
+                continue  # BD-3.1: an emptied column is never refilled
+            if _bakers_can_stack(tj, ti):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+    return moves
 
 
 def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:

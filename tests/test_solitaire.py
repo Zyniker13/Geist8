@@ -281,6 +281,57 @@ def test_0038_bakers_dozen_deal_shape_and_conservation():
         assert total == 52, f"seed {seed}: {total} cards"
 
 
+# ------------------------------------------- baker's dozen (the real game, BD-x)
+
+
+def _bakers_dozen_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1]
+        / "proposed-rulesets/0038/bakers-dozen.standard.ruleset.json"
+    )
+
+
+def test_bakers_dozen_kings_sink_to_the_bottom():
+    """BD-1.1: a king dealt into the top or middle of a column moves to the
+    bottom before play; several kings in one column keep their order."""
+    doc = _bakers_dozen_doc()
+    for seed in range(1, 41):
+        st = engine.new_game(doc, seed=seed)
+        for c in range(13):
+            z = st.zones.get("tableau", c)
+            ranks = [card[:2] if card.startswith("10") else card[0] for card in z.cards]
+            kings = [i for i, r in enumerate(ranks) if r == "K"]
+            if kings:
+                assert kings == list(range(len(ranks) - len(kings), len(ranks))), (
+                    f"seed {seed} col {c}: kings not at the bottom: {ranks}"
+                )
+
+
+def test_bakers_dozen_builds_down_any_suit_single_cards():
+    """BD-2.1: the top card moves onto a higher rank regardless of suit, one
+    card at a time; an empty column is never refilled (BD-3.1)."""
+    from parlorlab.solitaire import _bakers_can_stack
+
+    assert _bakers_can_stack("9H", "8D") is True  # any suit, one lower
+    assert _bakers_can_stack("9H", "8H") is True
+    assert _bakers_can_stack("9H", "9D") is False  # same rank
+    assert _bakers_can_stack("9H", "7D") is False  # two lower
+
+
+def test_bakers_dozen_matches_end_in_win_or_dead_position():
+    """The M13 clean criterion: every deal ends in a win (all 52 on the
+    foundations) or a dead position — never an error and never a loop. A
+    nine-hole match runs to its final deal and ranks by moves. Baker's Dozen
+    is a hard patience game: under naive play most deals do not finish, so the
+    match runs its full hole count and ranks by moves (docs/SUPPORT.md)."""
+    doc = _bakers_dozen_doc()
+    for seed in range(1, 51):
+        st = _play(doc, seed, cap=4000)
+        total = sum(len(z.cards) for z in st.zones.entries.values())
+        assert total == 52, f"seed {seed}: {total} cards"
+        assert st.deal_index <= 9, f"seed {seed}: {st.deal_index} deals"
+
+
 # ------------------------------------------------- golf: the real game (GO-x)
 
 

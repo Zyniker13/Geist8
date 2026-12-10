@@ -68,12 +68,20 @@ by the cards left in the columns; a nine-hole match ranks by total. This is
 The earlier klondike-style `golf.standard` ruleset (0/1000, documented
 exception) was the wrong game and is replaced.
 
-## bakers-dozen (solitaire.turn)
+## bakers-dozen (solitaire.turn, style bakersDozen)
 
 **Status: plays legally end to end; does not reach a finish under the
-reference harness's naive policies (2026-12-07).** Thirteen tableau columns
-of four (52 cards), king-to-ace opposite-colour stacking, four suit
-foundations. Same mechanism class as klondike/golf/forty-thieves.
+reference harness's naive policies (2026-12-10).** Thirteen columns of four,
+all face up, with every king sunk to the bottom of its column at deal; build
+down regardless of suit, one card at a time; four suit foundations ace-up; no
+stock; an emptied column is never refilled. The real game (Wikipedia/PySolFC/
+Morehead p.199), rebuilt per the 2026-12-08 correction — the earlier
+klondike-style ruleset (opposite-colour stacking, a stock, king-to-ace empty
+fills) was the wrong game. Like klondike/freecell/spider, Baker's Dozen is a
+hard patience game: about one deal in two is winnable, but only with deep
+search, so naive play neither wins nor reaches a truly dead position. Recorded
+as a documented exception. Mechanic `solitaire.turn` style `bakersDozen`; the
+deal mechanic gained a `kingsToBottom` packet option.
 
 ## forty-thieves (solitaire.turn)
 

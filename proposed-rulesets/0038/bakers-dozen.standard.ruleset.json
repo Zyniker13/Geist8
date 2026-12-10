@@ -11,7 +11,7 @@
   },
   "summary": {
     "key": "game.bakers-dozen.summary",
-    "default": "Thirteen tableau columns of four cards; build the four suit foundations up to the king."
+    "default": "Thirteen columns of four cards, all face up, with every king sunk to the bottom of its column before play. Build the four suit foundations up from the ace, moving single cards down regardless of suit; an emptied column is never refilled. There is no stock."
   },
   "classification": {
     "pagat": "outplay/solitaire/bakersdozen",
@@ -24,10 +24,22 @@
   },
   "sources": [
     {
-      "id": "pagat",
-      "title": "Pagat: Baker's Dozen",
-      "url": "https://www.pagat.com/solitaire/bakersdozen.html",
+      "id": "wikipedia",
+      "title": "Wikipedia: Baker's Dozen (card game)",
+      "url": "https://en.wikipedia.org/wiki/Baker%27s_Dozen_(card_game)",
       "role": "primary"
+    },
+    {
+      "id": "pysolfc",
+      "title": "PySolFC: Rules for Baker's Dozen",
+      "url": "https://pysolfc.sourceforge.net/doc/rules/bakersdozen.html",
+      "role": "secondary"
+    },
+    {
+      "id": "morehead",
+      "title": "Morehead: Hoyle's Rules of Games (3rd ed., 2001), Baker's Dozen p.199",
+      "url": "https://www.worldcat.org/isbn/0071367857",
+      "role": "secondary"
     }
   ],
   "players": {
@@ -59,18 +71,17 @@
   },
   "options": [
     {
-      "id": "draw",
-      "type": "enum",
-      "values": [
-        "1"
-      ],
-      "default": "1",
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
       "label": {
-        "key": "opt.bakers-dozen.draw",
-        "default": "Cards drawn from the stock"
+        "key": "opt.bakers-dozen.holes",
+        "default": "Deals (holes) per match"
       },
       "rules": [
-        "BD-2.1"
+        "BD-5.1"
       ]
     }
   ],
@@ -79,35 +90,42 @@
       "id": "BD-1.1",
       "text": {
         "key": "rule.bakers-dozen.1.1",
-        "default": "The deck (French 52) is dealt face up into thirteen tableau columns of four cards each."
+        "default": "The deck (French 52) is dealt face up into thirteen tableau columns of four cards each; a king dealt into the top or middle of a column is placed on its bottom before play, and two kings mixed into one column keep their order."
       }
     },
     {
       "id": "BD-2.1",
       "text": {
         "key": "rule.bakers-dozen.2.1",
-        "default": "A card or a run of cards may be moved to a tableau column if it is one rank lower and of the opposite colour."
+        "default": "Only the top card of each column may be moved. It may be placed on a higher rank regardless of suit, one card at a time."
       }
     },
     {
       "id": "BD-2.2",
       "text": {
         "key": "rule.bakers-dozen.2.2",
-        "default": "A card may be moved to a foundation if it is the next rank up from the top foundation card (ace first, then through the king)."
+        "default": "A card may be moved to a foundation if it is the next rank up from the top foundation card (ace first, then through the king), one suit per foundation."
       }
     },
     {
       "id": "BD-3.1",
       "text": {
         "key": "rule.bakers-dozen.3.1",
-        "default": "The top card of an empty tableau column may be a king or a run led by a king."
+        "default": "Once all cards are taken out of a column, the column is never filled again."
       }
     },
     {
       "id": "BD-4.1",
       "text": {
         "key": "rule.bakers-dozen.4.1",
-        "default": "The game is won when all cards are on the four suit foundations."
+        "default": "The deal is won when all fifty-two cards are on the four suit foundations; it is lost when no card can be played and the columns still hold cards."
+      }
+    },
+    {
+      "id": "BD-5.1",
+      "text": {
+        "key": "rule.bakers-dozen.5.1",
+        "default": "A match is the option's number of deals (nine by default); the player with the fewest total moves across the deals wins."
       }
     }
   ],
@@ -130,12 +148,14 @@
       "scope": "deal",
       "type": "int",
       "initial": "0"
+    },
+    "totalMoves": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
     }
   },
-  "defs": {
-    "isRed(s: suit) -> bool": "s == 'H' || s == 'D'",
-    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1 && isRed(a.suit) != isRed(b.suit)"
-  },
+  "defs": {},
   "setup": {
     "firstDealer": "first",
     "dealerRotation": "none"
@@ -151,7 +171,8 @@
             "to": "tableau",
             "columns": 13,
             "distribution": "4-4-4-4-4-4-4-4-4-4-4-4-4",
-            "allFaceUp": true
+            "allFaceUp": true,
+            "kingsToBottom": true
           }
         ]
       }
@@ -159,62 +180,42 @@
     {
       "id": "play",
       "mechanic": "solitaire.turn",
+      "rule": "BD-2.1",
       "params": {
-        "draw": {
-          "from": "stock",
-          "to": "waste",
-          "count": "options.draw",
-          "rule": "BD-2.1"
-        },
-        "moves": [
+        "style": "bakersDozen"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "BD-5.1",
+      "params": {
+        "effects": [
           {
-            "from": "waste",
-            "to": "tableau",
-            "legal": "canStack",
-            "rule": "BD-2.1"
-          },
-          {
-            "from": "tableau",
-            "to": "tableau",
-            "legal": "canStack",
-            "rule": "BD-2.1"
-          },
-          {
-            "from": "waste",
-            "to": "foundation",
-            "legal": "foundationNext",
-            "rule": "BD-3.1"
-          },
-          {
-            "from": "tableau",
-            "to": "foundation",
-            "legal": "foundationNext",
-            "rule": "BD-3.1"
+            "add": "match.totalMoves",
+            "value": "deal.moves",
+            "rule": "BD-5.1"
           }
-        ],
-        "emptyColumn": {
-          "accepts": "kingOrKingRun",
-          "rule": "BD-3.1"
-        }
+        ]
       }
     }
   ],
   "end": {
-    "check": "continuous",
-    "when": "foundations().count() == 52",
-    "rank": "ascending(moves)",
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalMoves)",
     "ties": "impossible",
-    "rule": "BD-4.1"
+    "rule": "BD-5.1"
   },
   "display": {
     "layout": "solitaire",
     "board": "bakers-dozen",
     "scoreSheet": [
-      "moves"
+      "totalMoves"
     ]
   },
   "ai": {
-    "profile": "solitaire.klondike",
+    "profile": "solitaire.bakers-dozen",
     "params": {}
   },
   "teaching": {
