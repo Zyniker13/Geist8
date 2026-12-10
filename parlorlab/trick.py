@@ -142,6 +142,19 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
         # controller as 'seat' plus 'dummy' = the exposed seat.
         return [{"seat": dummy["controller"], "dummy": turn_seat, "play": c} for c in allowed]
     moves: list[dict[str, Any]] = [{"seat": turn_seat, "play": c} for c in allowed]
+    # Proposal 0015 (M14): two-phase trick play — the optional second card.
+    # A seat that has already played in this trick may add a second card (a
+    # "handful") or decline with `pass`; the trick ends when every active
+    # seat has played and declined (or has no card left).
+    phase2 = params.get("phase2")
+    if isinstance(phase2, dict) and phase2.get("optional"):
+        played_seats = {s for s, _ in trick}
+        if turn_seat in played_seats:
+            extra = [c for c in allowed if c not in {pc for ps, pc in trick if ps == turn_seat}]
+            if extra:
+                moves.extend({"seat": turn_seat, "play": c, "phase": 2} for c in extra)
+            if len(state.zones.cards_of("hand", turn_seat)) > 0:
+                moves.append({"seat": turn_seat, "pass": True, "phase": 2})
     # Proposal 0011/0016: a player-initiated mid-deal closing of the stock
     # (Schnapsen/Sixty-Six). One extra move on the leader's turn; the applier
     # runs its `sets` and logs the event.
@@ -171,6 +184,19 @@ def _next_to_play(
     for seat in order:
         if seat not in played and len(state.zones.cards_of("hand", seat)) > 0:
             return seat
+    # Proposal 0015 (M14): two-phase trick play. Every seat has played its
+    # first card; cycle back to any seat that has not yet taken its optional
+    # second-card turn (played but not declined and still holding a card).
+    phase2 = params.get("phase2")
+    if isinstance(phase2, dict) and phase2.get("optional"):
+        declined = set(state.mech.get("phase2_declined", ()))
+        for seat in order:
+            if (
+                seat in played
+                and seat not in declined
+                and len(state.zones.cards_of("hand", seat)) > 0
+            ):
+                return seat
     return None
 
 
@@ -368,6 +394,23 @@ def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameSt
             log=state.log + ({"event": "close", "seat": int(move["seat"])},),
         )
         return state
+    # Proposal 0015 (M14): two-phase trick play — a declined second card.
+    # The seat keeps its first card in the trick and is marked declined so
+    # the turn cycle does not return to it; the trick ends when every active
+    # seat has played and declined (or has no card left).
+    if move.get("pass") and isinstance(params.get("phase2"), dict):
+        seat = int(move["seat"])
+        declined = list(state.mech.get("phase2_declined", ()))
+        if seat not in declined:
+            declined.append(seat)
+        state = replace(state, mech={**state.mech, "phase2_declined": tuple(declined)})
+        state = replace(
+            state,
+            log=state.log + ({"event": "phase2Decline", "seat": seat},),
+        )
+        if _next_to_play(state, params) is None:
+            state = _finish_trick(state, params)
+        return state
     controller = int(move["seat"])
     seat = int(move.get("dummy", controller))
     card = str(move["play"])
@@ -438,6 +481,8 @@ def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
         mech={**state.mech, "last_trick_winner": winner, "trick_winner": winner},
     )
     state = replace(state, trick=(), trick_number=num)
+    # Reset the two-phase decline tracking for the next trick (proposal 0015).
+    state = replace(state, mech={**state.mech, "phase2_declined": ()})
     state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
     # drawAfterTrick: the winner (then the loser) draws from the stock. A
     # `when` expression (proposal 0011/0016) turns the draw off mid-deal —
