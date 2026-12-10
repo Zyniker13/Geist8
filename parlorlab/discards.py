@@ -25,9 +25,28 @@ def build_ctx_pair(state: Any) -> tuple[Any, Any]:
     return state, ctx
 
 
+def _active_seats(state: Any, params: dict[str, Any]) -> list[int]:
+    """The seats that discard, honoring an optional `seats` filter.
+
+    Dreiertarock's declarer discards three from hand after picking up the
+    talon, alone; the default (no `seats`) is every seat, the pre-existing
+    behaviour. `seats` is a ruleset expression evaluated per deal (e.g.
+    "[deal.declarer]" so only the declarer discards).
+    """
+    seats_expr = params.get("seats")
+    if not seats_expr:
+        return list(range(state.num_seats))
+    from .expr import evaluate_source
+
+    state2, ctx = build_ctx_pair(state)
+    value = evaluate_source(str(seats_expr), ctx)
+    return [int(s) for s in value]
+
+
 def discard_complete(state: Any) -> bool:
     done = state.mech.get("discarded", {})
-    return bool(done) and all(bool(done.get(s)) for s in range(state.num_seats))
+    params = _current_phase(state).get("params", {})
+    return bool(done) and all(bool(done.get(s)) for s in _active_seats(state, params))
 
 
 def legal_discard_moves(state: Any, phase: dict[str, Any]) -> list[dict[str, Any]]:
@@ -35,7 +54,7 @@ def legal_discard_moves(state: Any, phase: dict[str, Any]) -> list[dict[str, Any
     n = _count(state, params)
     done = state.mech.get("discarded", {})
     moves: list[dict[str, Any]] = []
-    for seat in range(state.num_seats):
+    for seat in _active_seats(state, params):
         if done.get(seat):
             continue
         hand = list(state.zones.cards_of("hand", seat))

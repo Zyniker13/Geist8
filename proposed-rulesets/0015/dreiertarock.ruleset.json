@@ -1,0 +1,221 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "dreiertarock.standard",
+  "game": "dreiertarock",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.dreiertarock.name",
+    "default": "Dreiertarock"
+  },
+  "summary": {
+    "key": "game.dreiertarock.summary",
+    "default": "Three players bid on a 54-card Austrian Tarock deck (32 suit cards in four 8-rank suits, 22 numbered trumps with the Skues, Mond and Pagat); the declarer picks up one talon packet, discards three, and plays solo against the other two, scoring the 70 card points in sets of three against a 36-point threshold."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/tarot/dreiertarock",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "tarot", "trump", "bidding", "three-player", "point-trick"]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Dreiertarock",
+      "url": "https://en.wikipedia.org/wiki/Dreiertarock",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [3],
+    "default": 3,
+    "teams": "assigned"
+  },
+  "deck": {
+    "base": "tarock-54",
+    "trumps": 22
+  },
+  "orders": {
+    "natural": ["K", "Q", "NB", "J", "10", "9", "8", "7"]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "DT-1.1",
+      "text": {
+        "key": "rule.dt.1.1",
+        "default": "Deal eight cards to each of three players, then two packets of three face down as the talon, then eight more to each player."
+      }
+    },
+    {
+      "id": "DT-2.1",
+      "text": {
+        "key": "rule.dt.2.1",
+        "default": "Forehand bids Einser or passes; the others may raise or hold; the winner is the declarer and may pick up one talon packet."
+      }
+    },
+    {
+      "id": "DT-3.1",
+      "text": {
+        "key": "rule.dt.3.1",
+        "default": "The declarer picks up one talon packet and discards three cards; then trick play, one card per trick, begins."
+      }
+    },
+    {
+      "id": "DT-4.1",
+      "text": {
+        "key": "rule.dt.4.1",
+        "default": "Trick play, one card per trick; the 22 trumps outrank all suits, the Skues is the highest trump."
+      }
+    },
+    {
+      "id": "DT-5.1",
+      "text": {
+        "key": "rule.dt.5.1",
+        "default": "The bout: the declarer's side counts the 70 card points taken in sets of three; a positive contract needs 36 points."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "talon", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "discard", "scope": "shared", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "passed": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "declarerPoints": {"scope": "deal", "type": "int", "initial": "0"},
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "trumpSuit() -> suit": "'trump'",
+    "isTrump(c: card) -> bool": "c.suit == 'trump'",
+    "strength(c: card) -> int": "c.suit == 'trump' ? (c.rank == 'T22' ? 122 : c.rank == 'T21' ? 121 : c.rank == 'T20' ? 120 : c.rank == 'T19' ? 119 : c.rank == 'T18' ? 118 : c.rank == 'T17' ? 117 : c.rank == 'T16' ? 116 : c.rank == 'T15' ? 115 : c.rank == 'T14' ? 114 : c.rank == 'T13' ? 113 : c.rank == 'T12' ? 112 : c.rank == 'T11' ? 111 : c.rank == 'T10' ? 110 : c.rank == 'T9' ? 109 : c.rank == 'T8' ? 108 : c.rank == 'T7' ? 107 : c.rank == 'T6' ? 106 : c.rank == 'T5' ? 105 : c.rank == 'T4' ? 104 : c.rank == 'T3' ? 103 : c.rank == 'T2' ? 102 : c.rank == 'T1' ? 101 : 100) : (c.rank == 'K' ? 17 : c.rank == 'Q' ? 16 : c.rank == 'NB' ? 15 : c.rank == 'J' ? 14 : c.rank == '10' ? 10 : c.rank == '9' ? 9 : c.rank == '8' ? 8 : c.rank == '7' ? 7 : c.rank == '6' ? 6 : c.rank == '5' ? 5 : c.rank == '4' ? 4 : c.rank == '3' ? 3 : c.rank == '2' ? 2 : c.rank == '1' ? 1 : 0)",
+    "cardPoints(c: card) -> int": "c.id == 'Trump22' || c.id == 'Trump21' || c.id == 'Trump1' || c.rank == 'K' ? 5 : (c.rank == 'Q' ? 4 : (c.rank == 'NB' ? 3 : (c.rank == 'J' ? 2 : 1)))"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "DT-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 8},
+          {"to": "talon", "count": 6},
+          {"to": "hand", "each": 8}
+        ]
+      }
+    },
+    {
+      "id": "contract",
+      "mechanic": "auction.rounds",
+      "rule": "DT-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {
+                "id": "pass",
+                "allowed": "deal.passed[seat] == false",
+                "sets": [
+                  {"set": "deal.bid[seat]", "to": "0"},
+                  {"set": "deal.passed[seat]", "to": "true"}
+                ]
+              },
+              {
+                "id": "einser",
+                "allowed": "deal.bid[seat] < 1 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "1"}]
+              },
+              {
+                "id": "zweier",
+                "allowed": "deal.bid[seat] < 2 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "2"}]
+              }
+            ]
+          }
+        ],
+        "allPass": {"action": "redeal"}
+      }
+    },
+    {
+      "id": "talon",
+      "mechanic": "exchange.discardTo",
+      "rule": "DT-3.1",
+      "before": [
+        {"move": {"from": "talon", "to": "hand", "toSeat": "deal.declarer", "cards": "all"}}
+      ],
+      "params": {
+        "count": 3,
+        "to": "discard",
+        "seats": "[deal.declarer]"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "DT-4.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {"mustFollow": true},
+        "firstLeader": "deal.declarer",
+        "winner": "highestOfLedSuit",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner"}},
+          {
+            "if": "team(trick.winner) == team(deal.declarer)",
+            "then": [
+              {"add": "deal.declarerPoints", "value": "trick.sum(c, cardPoints(c))"}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "DT-5.1",
+      "params": {
+        "effects": [
+          {
+            "if": "deal.declarerPoints >= 36",
+            "then": [
+              {"add": "match.score[deal.declarer]", "value": "1"},
+              {"add": "match.score[0]", "value": "-1"}
+            ],
+            "else": [
+              {"add": "match.score[deal.declarer]", "value": "-1"},
+              {"add": "match.score[0]", "value": "1"}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= 1)",
+    "rank": "descending(match.score)",
+    "ties": "impossible"
+  },
+  "display": {
+    "layout": "three-players"
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}
