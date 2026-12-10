@@ -222,6 +222,14 @@ def _legal_cards(
             allowed = list(hand)
     else:
         allowed = list(hand)
+    # Proposal 0015 (M14): the Excuse. The named card (the Fool) may be
+    # played on any trick, excusing the player from following suit; it never
+    # wins the trick (its strength is 0).
+    excuse = params.get("excuse")
+    if isinstance(excuse, dict) and excuse.get("card"):
+        special = str(excuse["card"])
+        if special in hand and special not in allowed:
+            allowed = allowed + [special]
     if trick and str(follow.get("mode", "")) and _follow_gate(state, params, follow, seat):
         allowed = _overtake_filter(state, params, allowed, seat, trick, str(follow["mode"]))
     for spec_key in ("leadAllowed", "playAllowed"):
