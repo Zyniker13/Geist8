@@ -114,7 +114,7 @@ def _deal_packet(
     every card placed so `lastDealt()` resolves."""
     target = packet["to"]
     scope = zones.scopes.get(target, "shared")
-    if "columns" in packet or "distribution" in packet:
+    if "columns" in packet or "distribution" in packet or "pyramid" in packet:
         return _deal_columns(zones, packet, target, scope)
     if "each" in packet:
         per = int(packet["each"])
@@ -205,6 +205,19 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
     A columned zone is keyed by column index as its owner, whether the zone is
     seat-scoped or shared (klondike's tableau is shared but columned).
     """
+    if "pyramid" in packet:
+        # Pyramid (PY-1.1): a triangular deal, rows 1..N, dealt row-major so
+        # slot i in row r is column (r*(r+1))//2 + c. All cards face up.
+        rows = int(packet["pyramid"])
+        slot = 0
+        for r in range(rows):
+            for _c in range(r + 1):
+                if len(zones.get("stock").cards) == 0:
+                    return zones
+                zones, card = _draw_top(zones, "stock")
+                zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
+                slot += 1
+        return zones
     cols = int(packet.get("columns", len(str(packet.get("distribution", "")).split("-"))))
     dist = _column_distribution(packet, cols)
     top_face_up = bool(packet.get("topFaceUp"))

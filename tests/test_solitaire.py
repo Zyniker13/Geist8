@@ -413,6 +413,82 @@ def _set_aces_up_piles(doc, piles):
     return _replace(st, zones=zones)
 
 
+# ------------------------------------------------- Pyramid (PY-x): 13-pairs
+
+
+def _pyramid_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/pyramid.standard.ruleset.json"
+    )
+
+
+def test_pyramid_deal_shape_and_conservation():
+    """PY-1.1: a 28-card pyramid (rows 1-7), all face up; 24-card stock;
+    52 cards conserved."""
+    doc = _pyramid_doc()
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(28)]
+    assert sizes == [1] * 28, f"got {sizes[:5]}..."
+    assert len(st.zones.get("stock").cards) == 24
+    total = sum(len(z.cards) for z in st.zones.entries.values())
+    assert total == 52
+
+
+def test_pyramid_uncovered_and_pairs():
+    """PY-2.1: a card is uncovered when the two cards beneath it in the next
+    row are gone; pairs totalling 13 (or a lone king) remove to the
+    foundation."""
+    from parlorlab.solitaire import _pyramid_pair_ok, _pyramid_uncovered
+
+    doc = _pyramid_doc()
+    st = _set_pyramid(doc, {0: ["AH"], 1: ["2H"], 3: ["QH"], 4: ["KS"]})
+    # Row 0: card 0. Row 1: cards 1,2. Row 2: cards 3,4,5.
+    # Card 0 is covered by 1 and 2; 2 is absent, 1 present -> covered.
+    assert _pyramid_uncovered(st, 0) is False
+    # Card 1 is covered by 3 and 4 (both present) -> covered.
+    assert _pyramid_uncovered(st, 1) is False
+    # Card 3 (row 2) has nothing beneath it in row 3 -> uncovered.
+    assert _pyramid_uncovered(st, 3) is True
+    # Pair values: A=1 .. K=13; 13-pairs remove; a lone king removes alone.
+    assert _pyramid_pair_ok("AH", "QC") is True  # 1 + 12? no: A=1,Q=12 -> 13
+    assert _pyramid_pair_ok("2H", "QC") is False  # 2 + 12 = 14
+    assert _pyramid_pair_ok("KS", None) is True  # lone king
+    assert _pyramid_pair_ok("QH", None) is False  # lone queen is not a king
+
+
+def test_pyramid_draws_to_waste_and_matches_waste_top():
+    """PY-2.2/PY-2.3: draw one stock card to the waste; the waste's top may
+    pair with any uncovered pyramid card."""
+    doc = _pyramid_doc()
+    st = _set_pyramid(doc, {0: ["AH"], 3: ["QH"]})  # AH uncovered (row 0 top)
+    moves = engine.legal_moves(st)
+    assert any(m.get("call") == "draw" for m in moves)
+    # After drawing, the waste top can pair with the uncovered AH.
+    draw = next(m for m in moves if m.get("call") == "draw")
+    st2 = engine.apply(st, draw)
+    assert len(st2.zones.get("waste").cards) == 1
+    moves2 = engine.legal_moves(st2)
+    assert any(m.get("from") == "waste" and m.get("to") == "foundation" for m in moves2)
+
+
+def _set_pyramid(doc, cards_by_index):
+    """Build a state whose 28 pyramid slots hold the given cards (others empty)."""
+    from dataclasses import replace as _replace
+
+    from parlorlab.state import Zone
+
+    st = engine.new_game(doc, seed=1)
+    zones = st.zones
+    for c in range(28):
+        zones = zones.put("tableau", c, Zone())
+    for c, card in cards_by_index.items():
+        zone = Zone()
+        for cd in card:
+            zone = zone.add(cd, True)
+        zones = zones.put("tableau", c, zone)
+    return _replace(st, zones=zones)
+
+
 # ------------------------------------------------- Yukon (YK-x): tail moves
 
 

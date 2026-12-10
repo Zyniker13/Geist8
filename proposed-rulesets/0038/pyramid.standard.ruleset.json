@@ -1,0 +1,229 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pyramid.standard",
+  "game": "pyramid",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.pyramid.name",
+    "default": "Pyramid"
+  },
+  "summary": {
+    "key": "game.pyramid.summary",
+    "default": "A 28-card pyramid (rows 1-7), all face up; remove pairs of uncovered cards whose values total 13 (a lone king removes alone); draw the stock to the waste and match the waste's top with any uncovered card. Win by clearing every card."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/pyramid",
+    "objective": "clear-pyramid",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "pyramid"
+    ]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Pyramid (solitaire)",
+      "url": "https://en.wikipedia.org/wiki/Pyramid_(solitaire)",
+      "role": "primary"
+    },
+    {
+      "id": "runningpress",
+      "title": "Running Press: The Little Book of Solitaire (2002), Pyramid pp.70-73",
+      "url": "https://www.worldcat.org/isbn/0762413816",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
+      "label": {
+        "key": "opt.pyramid.holes",
+        "default": "Deals (holes) per match"
+      },
+      "rules": [
+        "PY-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "PY-1.1",
+      "text": {
+        "key": "rule.pyramid.1.1",
+        "default": "One card is dealt face up at the top, then two beneath it, then three, and so on to a row of seven — 28 cards in a pyramid, all face up; the remaining 24 form the stock."
+      }
+    },
+    {
+      "id": "PY-2.1",
+      "text": {
+        "key": "rule.pyramid.2.1",
+        "default": "Pairs of uncovered cards may be removed to the foundation when their values total 13 (aces 1, kings 13); a king may be removed alone. A card is uncovered when the two cards beneath it in the next row are gone."
+      }
+    },
+    {
+      "id": "PY-2.2",
+      "text": {
+        "key": "rule.pyramid.2.2",
+        "default": "One card at a time may be drawn from the stock to the waste; the stock is passed through only once."
+      }
+    },
+    {
+      "id": "PY-2.3",
+      "text": {
+        "key": "rule.pyramid.2.3",
+        "default": "The top card of the waste may be matched with any uncovered pyramid card at any time."
+      }
+    },
+    {
+      "id": "PY-4.1",
+      "text": {
+        "key": "rule.pyramid.4.1",
+        "default": "The deal is over when the stock is exhausted and no more pairs can be made; the fewer cards left in the pyramid, the better — a perfect score clears every card."
+      }
+    },
+    {
+      "id": "PY-5.1",
+      "text": {
+        "key": "rule.pyramid.5.1",
+        "default": "A match is the option's number of deals (nine by default); the player with the fewest total cards left across the deals wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "waste",
+      "scope": "shared",
+      "visibility": "public"
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    },
+    "totalLeft": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PY-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "pyramid": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "rule": "PY-2.1",
+      "params": {
+        "style": "pyramid"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "PY-5.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.totalLeft",
+            "value": "zoneAll('tableau').count()",
+            "rule": "PY-5.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalLeft)",
+    "ties": "impossible",
+    "rule": "PY-5.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "pyramid",
+    "scoreSheet": [
+      "totalLeft"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.pyramid",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "py.l1-pairs",
+      "py.l2-waste"
+    ]
+  }
+}

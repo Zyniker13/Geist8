@@ -147,6 +147,20 @@ foundation, no stock cycling. Mechanic `solitaire.turn` style `acesUp`
 clean criterion met: every deal ends with the stock exhausted and nothing
 playable, scored by cards left.
 
+## pyramid (solitaire.turn, style pyramid)
+
+**Status: plays and finishes — 1,000/1,000 seeded deals clean (2026-12-10).**
+
+The real Pyramid: a 28-card pyramid (rows 1-7), all face up; remove pairs of
+uncovered cards whose values total 13 (aces 1, kings 13; a lone king removes
+alone); draw the stock to the waste and match the waste's top with any
+uncovered card; the deal ends when the stock is exhausted and no pairs remain,
+scored by cards left in the pyramid. Mechanic `solitaire.turn` style `pyramid`
+(`_pyramid_moves`/`_pyramid_uncovered`/`_pyramid_pair_ok`/`_pyramid_apply`);
+the deal mechanic gained a `pyramid` packet option (triangular row-major deal).
+The M13 clean criterion met: every deal ends with the stock exhausted and no
+pairs left.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first

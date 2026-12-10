@@ -341,11 +341,168 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return _canfield_moves(state, params)
     if style == "acesUp":
         return legal_aces_up_moves(state, params)
+    if style == "pyramid":
+        return _pyramid_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+# Pyramid slot geometry: row r holds r+1 cards, row-major from slot 0.
+_PYRAMID_ROWS = 7
+
+
+def _pyramid_slot_row(slot: int) -> int:
+    """The row of pyramid slot `slot` (row r starts at slot r*(r+1)//2)."""
+    r = 0
+    start = 0
+    while r < _PYRAMID_ROWS:
+        nxt = start + (r + 1)
+        if slot < nxt:
+            return r
+        start = nxt
+        r += 1
+    return r
+
+
+def _pyramid_children(slot: int) -> list[int]:
+    """The two slots beneath pyramid slot `slot` (the cards that cover it)."""
+    r = _pyramid_slot_row(slot)
+    c = slot - (r * (r + 1)) // 2
+    base = ((r + 1) * (r + 2)) // 2
+    return [base + c, base + c + 1]
+
+
+def _pyramid_uncovered(state: GameState, slot: int) -> bool:
+    """PY-2.1: a pyramid card is uncovered when both cards beneath it in the
+    next row are gone."""
+    if not state.zones.get("tableau", slot).cards:
+        return False
+    for child in _pyramid_children(slot):
+        if state.zones.get("tableau", child).cards:
+            return False
+    return True
+
+
+def _pyramid_value(card: str) -> int:
+    """PY-2.1 card value: A=1 .. K=13."""
+    return rank_index("natural", _rank(card)) + 1
+
+
+def _pyramid_pair_ok(a: str | None, b: str | None) -> bool:
+    """PY-2.1: two cards remove when their values total 13; a lone king
+    removes alone."""
+    if a is None and b is None:
+        return False
+    if b is None:
+        return a is not None and _rank(a) == "K"
+    if a is None:
+        return b is not None and _rank(b) == "K"
+    return _pyramid_value(a) + _pyramid_value(b) == 13
+
+
+def _pyramid_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Pyramid: remove pairs of uncovered cards (or a lone king) totalling 13,
+    draw the stock to the waste, and match the waste's top with any uncovered
+    pyramid card (PY-2.1 to PY-2.3)."""
+    seat = 0
+    del params
+    moves: list[dict[str, Any]] = []
+    slots = _PYRAMID_ROWS * (_PYRAMID_ROWS + 1) // 2
+    uncovered = [s for s in range(slots) if _pyramid_uncovered(state, s)]
+    wtop = _top(state, "waste")
+    # Pairs of uncovered pyramid cards totalling 13 (or a lone king).
+    for i, a in enumerate(uncovered):
+        ca = state.zones.get("tableau", a).cards[-1]
+        if _rank(ca) == "K":
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": a, "card": ca, "to": "foundation"}
+            )
+            continue
+        for b in uncovered[i + 1 :]:
+            cb = state.zones.get("tableau", b).cards[-1]
+            if _pyramid_pair_ok(ca, cb):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": a,
+                        "card": ca,
+                        "to": "foundation",
+                        "pairFrom": b,
+                        "pairCard": cb,
+                    }
+                )
+    # The waste's top pairs with any uncovered pyramid card.
+    if wtop is not None:
+        for a in uncovered:
+            ca = state.zones.get("tableau", a).cards[-1]
+            if _pyramid_pair_ok(wtop, ca):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "waste",
+                        "card": wtop,
+                        "to": "foundation",
+                        "pairFrom": a,
+                        "pairCard": ca,
+                    }
+                )
+    # Draw the stock to the waste (one at a time, passed once).
+    stock = state.zones.get("stock", None)
+    if stock.cards:
+        moves.append({"seat": seat, "call": "draw"})
+    return moves
+
+
+def _pyramid_apply(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    """Apply a pyramid move: remove a pair (or lone king) to the foundation,
+    or draw the stock to the waste."""
+    del rng
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    if move.get("call") == "draw":
+        stock = zones.get("stock", None)
+        stock_after, taken = stock.take_top(1)
+        zones = zones.put("stock", None, stock_after)
+        zones = zones.put("waste", None, zones.get("waste", None).add(taken[0], True))
+        log = ({"event": "draw", "seat": seat, "card": taken[0]},)
+    else:
+        # A pair (or lone king) to the foundation. The move carries the
+        # pyramid slot in fromCol (tableau source) or comes from the waste.
+        card = str(move["card"])
+        removed: list[str] = [card]
+        if "fromCol" in move:
+            col = int(move["fromCol"])
+            zones = zones.put("tableau", col, zones.get("tableau", col).remove_all((card,)))
+        elif move.get("from") == "waste":
+            waste = zones.get("waste", None)
+            zones = zones.put("waste", None, waste.remove_all((card,)))
+        if "pairFrom" in move:
+            pcol = int(move["pairFrom"])
+            pcard = str(move["pairCard"])
+            zones = zones.put("tableau", pcol, zones.get("tableau", pcol).remove_all((pcard,)))
+            removed.append(pcard)
+        zones = zones.put(
+            "foundation",
+            _foundation_owner(state, seat),
+            zones.get("foundation").extend(tuple(removed), True),
+        )
+        log = ({"event": "match", "seat": seat, "cards": removed},)
+    state = replace(state, zones=zones, log=state.log + log)
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def pyramid_done(state: GameState) -> bool:
+    """The deal is over when no pair can be removed and the stock is empty."""
+    from .engine import _current_phase
+
+    return not _pyramid_moves(state, _current_phase(state))
 
 
 def _aces_up_rank(card: str) -> int:
@@ -771,6 +928,8 @@ def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameStat
     style = _current_phase(state).get("params", {}).get("style")
     if style == "acesUp":
         return apply_aces_up_move(state, move, rng)
+    if style == "pyramid":
+        return _pyramid_apply(state, move, rng)
     del rng  # solitaire moves are deterministic
     seat = int(move.get("seat", 0))
     zones = state.zones
@@ -865,6 +1024,8 @@ def sol_done(state: GameState) -> bool:
     phase = _current_phase(state)
     if phase.get("params", {}).get("style") == "acesUp":
         return aces_up_done(state)
+    if phase.get("params", {}).get("style") == "pyramid":
+        return pyramid_done(state)
     return not legal_sol_moves(state, phase)
 
 
