@@ -462,7 +462,8 @@ def _member(base: Any, name: str, ctx: EvalContext) -> Any:
             if name == "id":
                 return base
         if name == "rank":
-            return base[:2] if base.startswith("10") else base[0]
+            # Two-char ranks: "10" (the ten) and "NB" (the Knight, tarock).
+            return base[:2] if base[:2] in ("10", "NB") else base[0]
         if name == "suit":
             return base[-1]
         if name == "id":

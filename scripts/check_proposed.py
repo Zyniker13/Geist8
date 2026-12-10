@@ -70,10 +70,22 @@ def _patch_snapshot_tarot(snap: ModuleType) -> None:  # type: ignore[valid-type]
     tarot_ranks = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "V", "Q", "K"]
     snap.BASE_DECKS = dict(snap.BASE_DECKS)  # type: ignore[attr-defined]
     snap.BASE_DECKS["tarot-56"] = (tarot_ranks, ["C", "D", "H", "S"])  # type: ignore[attr-defined]
+    # Austrian Tarock 54 (decision 0015): 32 suit cards + 22 trumps. The ordinary
+    # ranks are asymmetric by suit colour — black (C, S) rank K,Q,NB,J,10,9,8,7
+    # and red (D, H) rank K,Q,NB,J,1,2,3,4 — so the base tuple lists the black
+    # ranks; deck_size counts len(ranks)*len(suits) per base, which would be wrong
+    # here (32 suit cards, not 8*4=32 — actually 8 ranks * 4 suits = 32, correct),
+    # but the snapshot deck_size uses the base tuple, so register the black ranks
+    # (8) x 4 suits = 32 suit cards. The 22 trumps come from deck.trumps.
+    snap.BASE_DECKS["tarock-54"] = (
+        ["K", "Q", "NB", "J", "10", "9", "8", "7"],
+        ["C", "S", "D", "H"],
+    )  # type: ignore[attr-defined]
     # The tarot card id is a tarot rank plus a suit letter; the tarot ranks add
     # "1" (the tarot ace) and "V" (the Cavalier) to the french-52 tokens, keeping
-    # "A" so existing rulesets that reference aces still validate.
-    snap.CARD_ID_RE = re.compile(r"^((?:10|[A123456789JQKV]))([CDHS])$")  # type: ignore[attr-defined]
+    # "A" so existing rulesets that reference aces still validate. "NB" (the
+    # tarock Knight) is added for the tarock-54 base.
+    snap.CARD_ID_RE = re.compile(r"^((?:10|NB|[A123456789JQKV]))([CDHS])$")  # type: ignore[attr-defined]
 
 
 def _load_snapshot_checker() -> ModuleType:

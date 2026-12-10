@@ -18,7 +18,8 @@ def _rank(card: Card) -> str:
         return "Fool"
     if card.startswith("Trump"):
         return "T" + card[len("Trump") :]
-    return card[:2] if card.startswith("10") else card[0]
+    # Two-char ranks: "10" (the ten) and "NB" (the Knight, tarock).
+    return card[:2] if card[:2] in ("10", "NB") else card[0]
 
 
 _RANK_ORDER = {"A": 14, "K": 13, "Q": 12, "J": 11, "10": 10}

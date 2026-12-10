@@ -29,7 +29,25 @@ BASE_DECKS: dict[str, tuple[list[str], list[str]]] = {
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "V", "Q", "K"],
         ["C", "D", "H", "S"],
     ),
+    # Austrian Tarock 54 (proposal 0015 / decision 0015): 32 suit cards + 22
+    # trumps. The ordinary ranks are ASYMMETRIC by suit colour — black suits
+    # (C, S) rank K, Q, NB, J, 10, 9, 8, 7 and red suits (D, H) rank K, Q, NB,
+    # J, 1, 2, 3, 4 — so deck_cards special-cases this base with a per-colour
+    # branch (the uniform ranks x suits tuple below does not apply). The 22
+    # trumps (Trump1..22, Trump22 = the Skues, the Joker-like highest) are added
+    # via deck.trumps; there is no Fool. NB is the Knight (a court between J
+    # and Q on the tarot ladder).
+    "tarock-54": (
+        ["K", "Q", "NB", "J", "10", "9", "8", "7"],
+        ["C", "S", "D", "H"],
+    ),
 }
+
+
+# tarock-54 ordinary ranks by suit colour: black suits (C, S) and red (D, H)
+# share the top four (K, Q, NB, J) but differ below it.
+_TAROCK_BLACK = ["K", "Q", "NB", "J", "10", "9", "8", "7"]
+_TAROCK_RED = ["K", "Q", "NB", "J", "1", "2", "3", "4"]
 
 
 def deck_cards(deck: Mapping[str, Any]) -> list[Card]:
@@ -46,6 +64,16 @@ def deck_cards(deck: Mapping[str, Any]) -> list[Card]:
     removed = set(deck.get("remove", []))
     cards: list[Card] = []
     for _ in range(copies):
+        if base == "tarock-54":
+            # Asymmetric ordinary ranks by suit colour (see BASE_DECKS): black
+            # suits rank K,Q,NB,J,10,9,8,7 and red suits K,Q,NB,J,1,2,3,4.
+            for suit in suits:
+                colour = _TAROCK_BLACK if suit in ("C", "S") else _TAROCK_RED
+                for rank in colour:
+                    cid = rank + suit
+                    if cid not in removed:
+                        cards.append(cid)
+            continue
         for suit in suits:
             for rank in ranks:
                 cid = rank + suit
