@@ -1,0 +1,227 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "la-belle-lucie.standard",
+  "game": "la-belle-lucie",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.la-belle-lucie.name",
+    "default": "La Belle Lucie"
+  },
+  "summary": {
+    "key": "game.la-belle-lucie.summary",
+    "default": "Seventeen fans of three cards plus a single, all face up; move a fan's top onto a higher card of the same suit or to the foundations built up by suit from the ace. An empty fan is never refilled. Win by transferring every card to the foundations."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/labellelucie",
+    "objective": "build-foundations",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "foundations",
+      "fan"
+    ]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: La Belle Lucie",
+      "url": "https://en.wikipedia.org/wiki/La_Belle_Lucie",
+      "role": "primary"
+    },
+    {
+      "id": "parlett",
+      "title": "Parlett: The Penguin Book of Card Games (1987), La Belle Lucie (Fan) p.426",
+      "url": "https://www.worldcat.org/isbn/1850512213",
+      "role": "secondary"
+    },
+    {
+      "id": "arnold",
+      "title": "Arnold: The Complete Book of Card Games (2010), pp.73-75",
+      "url": "https://www.worldcat.org/isbn/0600627947",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
+      "label": {
+        "key": "opt.la-belle-lucie.holes",
+        "default": "Deals (holes) per match"
+      },
+      "rules": [
+        "BL-4.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "BL-1.1",
+      "text": {
+        "key": "rule.la-belle-lucie.1.1",
+        "default": "The tableau is seventeen fans of three cards each with a single card counting as an eighteenth fan; all cards are face up and there is no stock."
+      }
+    },
+    {
+      "id": "BL-2.1",
+      "text": {
+        "key": "rule.la-belle-lucie.2.1",
+        "default": "Only the top card of each fan may be played; it moves onto a higher card of the same suit (the fans build down by suit)."
+      }
+    },
+    {
+      "id": "BL-2.2",
+      "text": {
+        "key": "rule.la-belle-lucie.2.2",
+        "default": "The foundations are built up by suit in ascending order from the ace; any ace may be moved to a foundation at once."
+      }
+    },
+    {
+      "id": "BL-2.3",
+      "text": {
+        "key": "rule.la-belle-lucie.2.3",
+        "default": "When a fan becomes empty it cannot be filled again, even with a king."
+      }
+    },
+    {
+      "id": "BL-3.1",
+      "text": {
+        "key": "rule.la-belle-lucie.3.1",
+        "default": "Once all possible moves are exhausted the tableau is reshuffled and redealt in fans of three; two reshuffles are allowed. The game is won when all cards are on the foundations."
+      }
+    },
+    {
+      "id": "BL-4.1",
+      "text": {
+        "key": "rule.la-belle-lucie.4.1",
+        "default": "A match is the option's number of deals (nine by default); the player with the fewest total moves across the deals wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    },
+    "totalMoves": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BL-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "fans": 17,
+            "each": 3,
+            "allFaceUp": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "rule": "BL-2.1",
+      "params": {
+        "style": "belleLucie"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "BL-4.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.totalMoves",
+            "value": "deal.moves",
+            "rule": "BL-4.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalMoves)",
+    "ties": "impossible",
+    "rule": "BL-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "la-belle-lucie",
+    "scoreSheet": [
+      "totalMoves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.la-belle-lucie",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "bl.l1-fans",
+      "bl.l2-foundations"
+    ]
+  }
+}

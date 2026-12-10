@@ -114,7 +114,13 @@ def _deal_packet(
     every card placed so `lastDealt()` resolves."""
     target = packet["to"]
     scope = zones.scopes.get(target, "shared")
-    if "columns" in packet or "distribution" in packet or "pyramid" in packet or "rows" in packet:
+    if (
+        "columns" in packet
+        or "distribution" in packet
+        or "pyramid" in packet
+        or "rows" in packet
+        or "fans" in packet
+    ):
         return _deal_columns(zones, packet, target, scope)
     if "each" in packet:
         per = int(packet["each"])
@@ -217,6 +223,27 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
                 zones, card = _draw_top(zones, "stock")
                 zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
                 slot += 1
+        return zones
+    if "fans" in packet:
+        # La Belle Lucie (BL-1.1): `fans` fans of `each` cards, then the
+        # remainder as a single extra fan; all face up.
+        fans = int(packet["fans"])
+        per = int(packet.get("each", 0))
+        slot = 0
+        for _f in range(fans):
+            for _c in range(per):
+                if len(zones.get("stock").cards) == 0:
+                    return zones
+                zones, card = _draw_top(zones, "stock")
+                zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
+            slot += 1
+        # The remainder counts as one more fan.
+        if len(zones.get("stock").cards) > 0:
+            zones, card = _draw_top(zones, "stock")
+            zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
+            while len(zones.get("stock").cards) > 0:
+                zones, card = _draw_top(zones, "stock")
+                zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
         return zones
     if "rows" in packet:
         # Gaps (GA-1.1): `rows` rows of `each` cards, dealt row-major, all

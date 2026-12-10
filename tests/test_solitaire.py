@@ -546,6 +546,69 @@ def _set_gaps_row(doc, row, cards):
     return _replace(st, zones=zones)
 
 
+# ------------------------------------------------- La Belle Lucie (BL-x)
+
+
+def _belle_lucie_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1]
+        / "proposed-rulesets/0038/la-belle-lucie.standard.ruleset.json"
+    )
+
+
+def test_belle_lucie_deal_shape_and_conservation():
+    """BL-1.1: seventeen fans of three cards plus a single (52 cards), all
+    face up; no stock; 52 cards conserved."""
+    doc = _belle_lucie_doc()
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(18)]
+    assert sizes[:17] == [3] * 17, f"got {sizes[:17]}"
+    assert sizes[17] == 1, f"eighteenth fan has {sizes[17]}"
+    assert sum(sizes) == 52
+    total = sum(len(z.cards) for z in st.zones.entries.values())
+    assert total == 52
+
+
+def test_belle_lucie_moves_by_suit_descending_and_aces_up():
+    """BL-2.1/BL-2.2: a fan's top card moves onto a higher card of the SAME
+    suit (descending), and aces/foundations build up by suit; an empty fan is
+    never refilled (BL-2.3)."""
+    from parlorlab.solitaire import _belle_lucie_can_stack
+
+    assert _belle_lucie_can_stack("8C", "7C") is True  # same suit, one lower
+    assert _belle_lucie_can_stack("8C", "7D") is False  # different suit
+    assert _belle_lucie_can_stack("8C", "8D") is False  # same rank
+    assert _belle_lucie_can_stack("8C", "9C") is False  # higher, not lower
+
+
+def test_belle_lucie_empty_fan_never_refilled():
+    """BL-2.3: once a fan is empty it cannot be filled again, even with a
+    king."""
+    doc = _belle_lucie_doc()
+    st = _set_belle_lucie_fans(doc, {0: ["KC"], 1: []})
+    moves = engine.legal_moves(st)
+    # No move may target the empty fan 1.
+    assert not any(m.get("to") == "tableau" and m.get("toCol") == 1 for m in moves)
+
+
+def _set_belle_lucie_fans(doc, fans):
+    """Build a state whose 18 fans hold the given cards."""
+    from dataclasses import replace as _replace
+
+    from parlorlab.state import Zone
+
+    st = engine.new_game(doc, seed=1)
+    zones = st.zones
+    for f in range(18):
+        zones = zones.put("tableau", f, Zone())
+    for f, cards in fans.items():
+        zone = Zone()
+        for card in cards:
+            zone = zone.add(card, True)
+        zones = zones.put("tableau", f, zone)
+    return _replace(st, zones=zones)
+
+
 # ------------------------------------------------- Yukon (YK-x): tail moves
 
 

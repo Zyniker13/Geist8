@@ -345,11 +345,102 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return _pyramid_moves(state, params)
     if style == "gaps":
         return _gaps_moves(state, params)
+    if style == "belleLucie":
+        return _belle_lucie_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+# La Belle Lucie geometry: seventeen fans of three plus a single (18 fans).
+_BELLE_LUCIE_FANS = 18
+
+
+def _belle_lucie_can_stack(covering: str, moving: str) -> bool:
+    """BL-2.1: a card may be placed on a higher card of the SAME suit (the
+    fans build down by suit). `covering` is the card already on the fan,
+    `moving` the card being placed (the canStack convention: covering,
+    moving)."""
+    return (
+        covering[-1] == moving[-1]
+        and rank_index("natural", _rank(covering)) == rank_index("natural", _rank(moving)) + 1
+    )
+
+
+def _belle_lucie_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """La Belle Lucie: only the top card of each fan is playable; a fan's top
+    moves onto a higher card of the same suit (BL-2.1), or to a foundation
+    built up by suit from the ace (BL-2.2); an empty fan is never refilled,
+    even with a king (BL-2.3). No stock."""
+    seat = 0
+    del params
+    moves: list[dict[str, Any]] = []
+    cols = _columns(state, "tableau")
+    tops = {c: _top(state, "tableau", c) for c in range(cols)}
+    for i in range(cols):
+        ti = tops[i]
+        if ti is None:
+            continue
+        if _foundation_ok(state, ti, seat):
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": i, "card": ti, "to": "foundation"}
+            )
+        for j in range(cols):
+            if j == i:
+                continue
+            tj = tops[j]
+            if tj is None:
+                continue  # BL-2.3: an empty fan is never refilled
+            if _belle_lucie_can_stack(tj, ti):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+    return moves
+
+
+def _belle_lucie_apply(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    """Apply a La Belle Lucie move: a fan's top to another fan or a
+    foundation."""
+    del rng
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    col = int(move["fromCol"])
+    card = str(move["card"])
+    zones = zones.put("tableau", col, zones.get("tableau", col).remove_all((card,)))
+    if move.get("to") == "foundation":
+        zones = zones.put(
+            "foundation",
+            _foundation_owner(state, seat),
+            zones.get("foundation").add(card, True),
+        )
+    else:
+        dst = int(move["toCol"])
+        zones = zones.put("tableau", dst, zones.get("tableau", dst).add(card, True))
+    state = replace(
+        state,
+        zones=zones,
+        log=state.log + ({"event": "move", "seat": seat, "card": card, "to": str(move["to"])},),
+    )
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def belle_lucie_done(state: GameState) -> bool:
+    """The deal is over when no fan's top can be played."""
+    from .engine import _current_phase
+
+    return not _belle_lucie_moves(state, _current_phase(state))
 
 
 # Gaps/Montana geometry: four rows of thirteen, dealt row-major (slot
@@ -1025,6 +1116,8 @@ def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameStat
         return _pyramid_apply(state, move, rng)
     if style == "gaps":
         return _gaps_apply(state, move, rng)
+    if style == "belleLucie":
+        return _belle_lucie_apply(state, move, rng)
     del rng  # solitaire moves are deterministic
     seat = int(move.get("seat", 0))
     zones = state.zones
@@ -1123,6 +1216,8 @@ def sol_done(state: GameState) -> bool:
         return pyramid_done(state)
     if phase.get("params", {}).get("style") == "gaps":
         return gaps_done(state)
+    if phase.get("params", {}).get("style") == "belleLucie":
+        return belle_lucie_done(state)
     return not legal_sol_moves(state, phase)
 
 

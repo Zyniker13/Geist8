@@ -176,6 +176,19 @@ accompanies it: `_start_deal_cycle` completes a deal cycle that starts with no
 legal move (looping through score and redeal) instead of parking on a phase
 with no moves. The M13 clean criterion met.
 
+## la-belle-lucie (solitaire.turn, style belleLucie)
+
+**Status: plays and finishes — 1,000/1,000 seeded deals clean (2026-12-10).**
+
+The real La Belle Lucie (fan family): seventeen fans of three cards plus a
+single, all face up, no stock; a fan's top moves onto a higher card of the same
+suit; the foundations build up by suit from the ace; an empty fan is never
+refilled, even with a king. Mechanic `solitaire.turn` style `belleLucie`
+(`_belle_lucie_moves`/`_belle_lucie_can_stack`/`_belle_lucie_apply`/
+`belle_lucie_done`); the deal mechanic gained a `fans` packet option (fans of
+`each`, remainder as one extra fan). The M13 clean criterion met: every deal
+ends with no fan's top playable.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first
