@@ -1,0 +1,15 @@
+{
+  "bid-euchre.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "proposed-rulesets/0022/bid-euchre.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 6,
+    "ruleset": "bid-euchre.standard",
+    "seed_base": 1
+  }
+}
