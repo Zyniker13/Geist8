@@ -2,25 +2,11 @@
   "french-tarot.standard": {
     "bound": 20000,
     "documented_exception": false,
-    "findings": [
-      {
-        "check": "score-adds-up",
-        "detail": "takerPoints left numeric domain",
-        "key": "score-adds-up@1:takerPoints left numeric domain",
-        "log_tail": [],
-        "moves": 1,
-        "rule": "",
-        "ruleset_id": "french-tarot.standard",
-        "seed": 1
-      }
-    ],
-    "finished": 0,
+    "findings": [],
+    "finished": 1000,
     "games": 1000,
     "path": "proposed-rulesets/0015/french-tarot.ruleset.json",
-    "phases_missing": [
-      "play",
-      "score"
-    ],
+    "phases_missing": [],
     "rules_missing": [],
     "rules_total": 4,
     "ruleset": "french-tarot.standard",
