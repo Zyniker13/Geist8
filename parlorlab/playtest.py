@@ -68,7 +68,6 @@ EXCEPTION_IDS = frozenset(
         "beggar-my-neighbor.standard",
         "spite-and-malice.standard",
         "klondike.standard",
-        "golf.standard",
         "forty-thieves.standard",
         "bakers-dozen.standard",
         "freecell.standard",

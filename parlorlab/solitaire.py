@@ -403,3 +403,86 @@ def sol_done(state: GameState) -> bool:
 
 handler("solitaire.turn")(legal_sol_moves)
 applier("solitaire.turn")(apply_sol_move)
+
+
+# ---------------------------------------------------------------- golf (GO)
+
+# Golf (patience, a.k.a. One Foundation) is not the klondike family: it has
+# no per-suit foundations and no waste-to-play loop. One pile is built by
+# rank alone — a card joins it when its rank is exactly one above or below
+# the pile's top, any suit, no wrap (an ace never sits on a king). The
+# tableau is seven columns of five, all face up; the stock is turned onto
+# the pile one card at a time only when no column top can be played. The
+# deal is over when the stock is empty and no column top can be played.
+# Sources: the game's Wikipedia article and the books it cites (Parlett,
+# Bathe, Morehead, Cornelius); Pagat has no per-game page for it.
+
+
+def _golf_pile_ok(state: GameState, card: str) -> bool:
+    """May `card` join the pile? One rank above or below the top, any
+    suit, no wrap (natural order A low .. K high, so A pairs only with 2
+    and K only with Q), and nothing at all on a king: the king closes the
+    pile (Wikipedia's Golf, citing Parlett and Bathe)."""
+    pile = state.zones.get("waste", None).cards
+    if not pile:
+        return False
+    top = pile[-1]
+    if _rank(top) == "K":
+        return False
+    return abs(rank_index("natural", _rank(card)) - rank_index("natural", _rank(top))) == 1
+
+
+def legal_golf_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
+    """Golf: play column tops onto the pile; turn the stock only when no
+    column top can be played (GO-2.1, GO-2.2)."""
+    seat = 0
+    params = phase.get("params", {})
+    del params  # the pile rule is fixed by the mechanic, not by params
+    moves: list[dict[str, Any]] = []
+    cols = _columns(state, "tableau")
+    for col in range(cols):
+        top = _top(state, "tableau", col)
+        if top is not None and _golf_pile_ok(state, top):
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": col, "card": top, "to": "waste"}
+            )
+    if not moves:
+        stock = state.zones.get("stock", None)
+        if stock.cards:
+            moves.append({"seat": seat, "call": "turn"})
+    return moves
+
+
+def apply_golf_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    del rng  # golf is deterministic
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    if move.get("call") == "turn":
+        stock = zones.get("stock", None)
+        stock_after, taken = stock.take_top(1)
+        zones = zones.put("stock", None, stock_after)
+        zones = zones.put("waste", None, zones.get("waste", None).add(taken[0], True))
+        log = ({"event": "turn", "seat": seat, "card": taken[0]},)
+    else:
+        col = int(move["fromCol"])
+        card = str(move["card"])
+        zones = zones.put("tableau", col, zones.get("tableau", col).remove_all((card,)))
+        zones = zones.put("waste", None, zones.get("waste", None).add(card, True))
+        log = ({"event": "move", "seat": seat, "card": card, "to": "waste"},)
+    state = replace(state, zones=zones, log=state.log + log)
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def golf_done(state: GameState) -> bool:
+    """The deal is over when no column top can be played and the stock is
+    empty: nothing else is ever legal, so the turn loop cannot spin."""
+    from .engine import _current_phase
+
+    return not legal_golf_moves(state, _current_phase(state))
+
+
+handler("solitaire.golf")(legal_golf_moves)
+applier("solitaire.golf")(apply_golf_move)

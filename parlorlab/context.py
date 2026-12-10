@@ -157,6 +157,14 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "zoneCount": lambda zid, owner=None: len(
             state.zones.cards_of(zid, int(owner) if owner is not None else None)
         ),
+        # zoneAll(zid): every instance of a zone id, owner included — the
+        # columned tableau (owners 0..n) counts whole, not one column.
+        "zoneAll": lambda zid: [
+            card
+            for (_zid, _owner), zone in state.zones.entries.items()
+            if _zid == zid
+            for card in zone.cards
+        ],
         "stockCount": lambda: len(state.zones.get("stock").cards),
         "dealtHands": lambda: [
             list(state.zones.cards_of("hand", s)) for s in range(state.num_seats)

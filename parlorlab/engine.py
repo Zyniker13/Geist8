@@ -176,6 +176,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_sol: GameState = solitaire_enter(state)
         return entered_sol
+    if mech == "solitaire.golf":
+        from .solitaire import on_phase_enter as solitaire_enter
+
+        entered_golf: GameState = solitaire_enter(state)
+        return entered_golf
     # A phase's own `before` effects (documented effect site: DSL survey
     # "phase before/after"; the checker validates them). Runs once when the
     # phase becomes current — e.g. team assignment after the auction named
@@ -451,6 +456,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not sol_done(state):
             return state  # patience: runs until the end condition finishes it
+    if phase.get("mechanic") == "solitaire.golf":
+        from .solitaire import golf_done
+
+        if not golf_done(state):
+            return state  # golf: runs until the stock is out and nothing plays
     if phase.get("mechanic") == "patience.turn":
         from .patience import pat_done
 

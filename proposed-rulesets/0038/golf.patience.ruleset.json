@@ -1,0 +1,269 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "golf.patience",
+  "game": "golf",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.golf.name",
+    "default": "Golf"
+  },
+  "summary": {
+    "key": "game.golf.summary",
+    "default": "Empty the seven face-up columns into one pile built one rank up or down from its top card, any suit and no wrap. When nothing on the columns can be played, turn the stock onto the pile one card at a time. The deal is over when the stock is empty and no column top can be played; each card left in the columns scores a point, and a nine-hole match ranks by total."
+  },
+  "classification": {
+    "pagat": "solitaire/patience/golf",
+    "objective": "empty-tableau",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "patience",
+      "tableau"
+    ]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Golf (patience)",
+      "url": "https://en.wikipedia.org/wiki/Golf_(patience)",
+      "role": "primary"
+    },
+    {
+      "id": "parlett",
+      "title": "Parlett: Card Games for One (1994)",
+      "url": "https://books.google.com/books?id=la7oO6pQ078C",
+      "role": "secondary"
+    },
+    {
+      "id": "bathe",
+      "title": "Bathe: Card & Dice Games (2004), Golf p.14",
+      "url": "https://www.worldcat.org/isbn/1889752061",
+      "role": "secondary"
+    },
+    {
+      "id": "morehead",
+      "title": "Morehead: Hoyle's Rules of Games (3rd ed., 2001), Golf p.202",
+      "url": "https://www.worldcat.org/isbn/0071367857",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
+      "label": {
+        "key": "opt.golf.holes",
+        "default": "Holes (deals) per match"
+      },
+      "rules": [
+        "GO-5.1"
+      ]
+    },
+    {
+      "id": "recycle",
+      "type": "bool",
+      "default": false,
+      "label": {
+        "key": "opt.golf.recycle",
+        "default": "Turn the pile back into the stock when the stock runs dry"
+      },
+      "rules": [
+        "GO-2.3"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "GO-1.1",
+      "text": {
+        "key": "rule.golf.1.1",
+        "default": "Seven columns of five cards are dealt, all face up; one card starts the pile; the remaining sixteen cards form the stock."
+      }
+    },
+    {
+      "id": "GO-2.1",
+      "text": {
+        "key": "rule.golf.2.1",
+        "default": "Only the top card of each column may be played, onto the pile when it is exactly one rank higher or lower than the pile's top card, of any suit; there is no wrap (an ace never plays on a king)."
+      }
+    },
+    {
+      "id": "GO-2.2",
+      "text": {
+        "key": "rule.golf.2.2",
+        "default": "When no column top can be played, turn one card from the stock onto the pile; nothing may be played on top of a king, which closes the pile."
+      }
+    },
+    {
+      "id": "GO-2.3",
+      "text": {
+        "key": "rule.golf.2.3",
+        "default": "When the stock is dry and the pile's top is not a king, the recycle option may turn the pile back into the stock; the standard game never recycles and never redeals."
+      }
+    },
+    {
+      "id": "GO-4.1",
+      "text": {
+        "key": "rule.golf.4.1",
+        "default": "The deal is over when the stock is empty and no column top can be played. The player scores one point for each card left in the columns; clearing every column scores zero."
+      }
+    },
+    {
+      "id": "GO-5.1",
+      "text": {
+        "key": "rule.golf.5.1",
+        "default": "A match is the option's number of holes (nine by default); the lowest total score wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "waste",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    },
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 1 : (c.rank == 'J' || c.rank == 'Q' || c.rank == 'K' ? 10 : c.rank == '10' ? 10 : rankIndex('natural', c.rank) + 1)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GO-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "columns": 7,
+            "each": 5,
+            "allFaceUp": true
+          },
+          {
+            "to": "waste",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.golf",
+      "rule": "GO-2.1",
+      "params": {
+        "pile": {
+          "rule": "GO-2.1"
+        },
+        "turn": {
+          "from": "stock",
+          "to": "waste",
+          "whenNoPlay": true,
+          "rule": "GO-2.2"
+        },
+        "recycle": {
+          "enabled": "options.recycle",
+          "rule": "GO-2.3"
+        }
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "GO-4.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.score[0]",
+            "value": "zoneAll('tableau').sum(c, cardValue(c))",
+            "rule": "GO-4.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.score)",
+    "ties": "impossible",
+    "rule": "GO-5.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "golf",
+    "scoreSheet": [
+      "score"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.golf",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "go.l1-pile",
+      "go.l2-scoring"
+    ]
+  }
+}

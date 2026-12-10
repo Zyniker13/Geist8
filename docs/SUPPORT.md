@@ -54,15 +54,19 @@ policy engineering for the M3 playtester, not rules interpretation.
   classic "empty a column, park kings high" heuristics). Recorded for
   the playtester milestone alongside the spades entry above.
 
-## golf (solitaire.turn)
+## golf (solitaire.golf)
 
-**Status: plays legally end to end; does not reach a finish under the
-reference harness's naive policies (2026-12-07).**
+**Status: plays and finishes — 1,000/1,000 seeded matches clean (2026-12-10).**
 
-Same mechanism class as klondike (7-column tableau, one-card draw). A
-green arrow through the naive/greedy playtest would claim a win the
-game doesn't reliably give; recorded for the same playtester milestone
-as klondike.
+The real Golf (patience, a.k.a. One Foundation): seven columns of five, all
+face up; one pile built one rank up or down from its top, any suit, no wrap,
+nothing on a king; the stock turned only when nothing plays; no redeal. The
+deal is over when the stock is empty and no column top can be played, scored
+by the cards left in the columns; a nine-hole match ranks by total. This is
+`golf.patience`, a distinct id from the snapshot's multiplayer `golf.standard`
+(a different draw-and-discard game). Mechanic `solitaire.golf`; decision 0039.
+The earlier klondike-style `golf.standard` ruleset (0/1000, documented
+exception) was the wrong game and is replaced.
 
 ## bakers-dozen (solitaire.turn)
 

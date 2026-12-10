@@ -229,19 +229,21 @@ def test_spite_and_malice_plays_legally_and_conserves():
 
 
 def test_0038_golf_deal_shape_and_one_card_draw():
-    """Golf: 7-column tableau, first column with one card, one-card draw."""
+    """Golf: seven columns of five, all face up, one pile base, 16-card stock."""
     doc = load_ruleset(
-        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.standard.ruleset.json"
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.patience.ruleset.json"
     )
     st = engine.new_game(doc, seed=7)
     sizes = [len(st.zones.get("tableau", i).cards) for i in range(7)]
-    assert sizes == [1, 2, 3, 4, 5, 6, 7]
-    assert st.zones.get("stock") is not None
+    assert sizes == [5] * 7
+    assert len(st.zones.get("waste").cards) == 1  # the pile starts with one card
+    assert len(st.zones.get("stock").cards) == 16
+    assert all(st.zones.get("tableau", i).faces[-1] for i in range(7))
 
 
 def test_0038_golf_20_seeds_conserve():
     doc = load_ruleset(
-        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.standard.ruleset.json"
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.patience.ruleset.json"
     )
     for seed in range(1, 21):
         st = _play(doc, seed, cap=400, policy=_policy)
@@ -277,3 +279,113 @@ def test_0038_bakers_dozen_deal_shape_and_conservation():
         st = _play(doc, seed, cap=400, policy=_policy)
         total = sum(len(z.cards) for z in st.zones.entries.values())
         assert total == 52, f"seed {seed}: {total} cards"
+
+
+# ------------------------------------------------- golf: the real game (GO-x)
+
+
+def _golf_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/golf.patience.ruleset.json"
+    )
+
+
+def _set_pile(doc, pile_cards, col_tops):
+    """Build a state with a chosen pile (waste) and one card per column top,
+    for deterministic rule tests. col_tops maps column -> card id."""
+    st = engine.new_game(doc, seed=1)
+    zones = st.zones
+    for c in range(7):
+        zones = zones.put("tableau", c, type(zones.get("tableau", c))())
+    for c, card in col_tops.items():
+        zones = zones.put("tableau", c, zones.get("tableau", c).add(card, True))
+    waste = type(zones.get("waste"))()
+    for card in pile_cards:
+        waste = waste.add(card, True)
+    zones = zones.put("waste", None, waste)
+    from dataclasses import replace as _replace
+
+    return _replace(st, zones=zones)
+
+
+def test_golf_pile_is_rank_adjacent_any_suit_no_wrap():
+    """GO-2.1: a column top plays when it is exactly one rank from the pile
+    top, any suit; no wrap (an ace never plays on a king)."""
+    from parlorlab.solitaire import _golf_pile_ok
+
+    doc = _golf_doc()
+    st = _set_pile(doc, ["5H"], {i: "9C" for i in range(7)})
+    assert _golf_pile_ok(st, "4D") is True  # one below, any suit
+    assert _golf_pile_ok(st, "6S") is True  # one above
+    assert _golf_pile_ok(st, "5C") is False  # same rank
+    assert _golf_pile_ok(st, "7H") is False  # two away
+    st = _set_pile(doc, ["KH"], {i: "9C" for i in range(7)})
+    assert _golf_pile_ok(st, "AH") is False  # no wrap: ace never on a king
+    assert _golf_pile_ok(st, "QH") is False  # nothing plays on a king
+    st = _set_pile(doc, ["AH"], {i: "9C" for i in range(7)})
+    assert _golf_pile_ok(st, "2C") is True  # ace pairs only with 2
+
+
+def test_golf_turns_stock_only_when_nothing_plays():
+    """GO-2.2: the stock is turned only when no column top can be played."""
+    doc = _golf_doc()
+    # A playable top exists -> only the move, never the turn.
+    st = _set_pile(doc, ["5H"], {0: "4D", **{i: "9C" for i in range(1, 7)}})
+    moves = engine.legal_moves(st)
+    assert all(m.get("call") != "turn" for m in moves), moves
+    assert any(m.get("to") == "waste" for m in moves)
+    # Nothing playable -> the single turn is the only move.
+    st = _set_pile(doc, ["5H"], {i: "9C" for i in range(7)})
+    moves = engine.legal_moves(st)
+    assert moves == [{"seat": 0, "call": "turn"}], moves
+
+
+def test_golf_deal_over_when_stock_empty_and_nothing_plays():
+    """GO-4.1 / golf_done contract: the deal is over exactly when the stock
+    is empty AND no column top is adjacent to the pile top. A king pile top
+    closes the pile (nothing plays on a king), so column tops of 2s and 3s
+    leave no legal move."""
+    doc = _golf_doc()
+    from parlorlab.solitaire import golf_done
+
+    # King pile top, low column tops: nothing is adjacent, stock still full.
+    tops7 = ["2C", "3D", "2H", "3S", "2D", "3C", "2S"]
+    st = _set_pile(doc, ["5H", "KH"], {i: c for i, c in enumerate(tops7)})
+    assert golf_done(st) is False  # stock still has cards
+    # Drain the stock by turning; the pile grows but column tops stay low.
+    rng = random.Random(1)
+    for _ in range(40):
+        moves = engine.legal_moves(st)
+        turns = [m for m in moves if m.get("call") == "turn"]
+        if not turns:
+            break
+        st = engine.apply(st, turns[0], rng)
+    # Whatever the pile top became, golf_done must equal "stock empty and no
+    # column top adjacent to it" — the engine's stop condition, never a spin.
+    from parlorlab.solitaire import _golf_pile_ok
+
+    tops = [
+        st.zones.get("tableau", c).cards[-1] for c in range(7) if st.zones.get("tableau", c).cards
+    ]
+    adjacent = any(_golf_pile_ok(st, t) for t in tops)
+    stock_empty = not st.zones.get("stock").cards
+    assert golf_done(st) == (stock_empty and not adjacent), (
+        f"golf_done={golf_done(st)} stock_empty={stock_empty} adjacent={adjacent}"
+    )
+    if stock_empty and not adjacent:
+        assert engine.legal_moves(st) == [], "a dead deal must offer no moves"
+
+
+def test_0038_golf_matches_finish_under_random_play():
+    """The real golf plays to a real finish: a nine-hole match ends with the
+    stock exhausted and no column top playable, scored by cards left."""
+    doc = _golf_doc()
+    finished = 0
+    for seed in range(1, 51):
+        st = _play(doc, seed, cap=2000)
+        assert engine.is_finished(st), f"seed {seed} did not finish"
+        assert st.deal_index == 9, f"seed {seed}: {st.deal_index} holes"
+        scores = st.vars["seat"].get("score")
+        assert scores and isinstance(scores.get(0), int), f"seed {seed}: no score"
+        finished += 1
+    assert finished == 50
