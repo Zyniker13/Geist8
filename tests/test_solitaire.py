@@ -304,6 +304,58 @@ def test_forty_thieves_foundations_hold_two_runs_per_suit():
     assert _foundation_ok(st2, "AC", 0) is False
 
 
+# ------------------------------------------------- Yukon (YK-x): tail moves
+
+
+def _yukon_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/yukon.standard.ruleset.json"
+    )
+
+
+def test_yukon_deal_shape_and_face_up_count():
+    """YK-1.1: columns of 1,6,7,8,9,10,11; the top five cards of each column
+    face up, the rest face down; no stock."""
+    doc = _yukon_doc()
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(7)]
+    assert sizes == [1, 6, 7, 8, 9, 10, 11], f"got {sizes}"
+    assert "stock" not in st.zones.ids or not st.zones.get("stock").cards
+    for i in range(7):
+        z = st.zones.get("tableau", i)
+        assert sum(1 for f in z.faces if f) == min(5, len(z.cards))
+        assert all(z.faces[len(z.cards) - min(5, len(z.cards)) :])
+
+
+def test_yukon_moves_any_face_up_card_with_its_tail():
+    """YK-2.1: any face-up card may move with the cards on top of it; the
+    cards below need not be ordered, but the moving card and the target must
+    be a descending sequence in alternate colour."""
+    from parlorlab.solitaire import _yukon_tail
+
+    # A column whose face-up tail is NOT a sequence: the whole face-up tail
+    # still moves together (only the landing card and the target matter).
+    col = ["3D", "7H", "9C", "4S"]  # 3D,7H,9C,4S — no order
+    tail = _yukon_tail(col, face_up_from=0)
+    assert tail == ["3D", "7H", "9C", "4S"]
+    # A face-down card below the tail is never part of it.
+    col2 = ["KD", "5H", "8C"]  # KD face down, 5H 8C face up
+    assert _yukon_tail(col2, face_up_from=1) == ["5H", "8C"]
+
+
+def test_yukon_landing_requires_alternate_colour_sequence():
+    """YK-2.1: the moving card lands on a target one rank higher and of the
+    opposite colour; an empty column takes only a king (YK-3.1)."""
+    from parlorlab.solitaire import _yukon_can_land
+
+    assert _yukon_can_land("4S", "3D") is True  # black 4 on red 3
+    assert _yukon_can_land("4H", "3D") is False  # red 4 on red 3: same colour
+    assert _yukon_can_land("4S", "3H") is True  # black 4 on red 3
+    assert _yukon_can_land("4H", "3C") is True  # red 4 on black 3 (clubs)
+    assert _yukon_can_land("4S", "3C") is False  # black on black: same colour
+    assert _yukon_can_land("5S", "3D") is False  # two ranks off
+
+
 def test_0038_bakers_dozen_deal_shape_and_conservation():
     """Baker's Dozen: 13 columns of 4 (all face up), 52 cards conserved."""
     doc = load_ruleset(

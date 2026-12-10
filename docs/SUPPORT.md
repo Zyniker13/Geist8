@@ -100,6 +100,22 @@ is winnable), so naive play neither wins nor reaches a truly dead position.
 Recorded as a documented exception. Mechanic `solitaire.turn` style
 `fortyThieves`.
 
+## yukon (solitaire.turn, style yukon)
+
+**Status: plays legally end to end; does not reach a finish under the
+reference harness's naive policies (2026-12-10).** Seven columns of 1,6,7,8,9,
+10,11 with the top five cards of each face up and the rest face down; no
+stock. Any face-up card moves with the cards on top of it (the cards below
+need not be ordered); the landing card and the target must be a descending
+alternate-colour sequence; an empty column takes a king-led tail; four suit
+foundations ace-up. The real game (Wikipedia, Roya p.47), built per the
+2026-12-08 correction — decision 0038 had it blocked on a "single suit-agnostic
+foundation" that is wrong. The deal mechanic gained a `faceUpCount` packet
+option; `solitaire.turn` gained style `yukon` (`_yukon_moves`/`_yukon_tail`/
+`_yukon_can_land`). Like klondike/freecell/spider, Yukon is a hard patience
+game (a real win needs deep search), so naive play neither wins nor reaches a
+truly dead position. Recorded as a documented exception. Decision 0040.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first

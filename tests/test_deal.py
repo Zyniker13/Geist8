@@ -93,6 +93,34 @@ def test_klondike_columns() -> None:
     assert len(s.zones.get("stock").cards) == 24
 
 
+def test_yukon_face_up_count_deal() -> None:
+    """Yukon (YK-1.1): columns of 1,6,7,8,9,10,11 with the top five cards of
+    each column face up and the rest face down; no stock."""
+    from parlorlab.deal import _deal_columns
+    from parlorlab.state import Zone, Zones
+
+    zones = Zones(ids=("tableau", "stock"), scopes={"tableau": "shared", "stock": "shared"})
+    ranks = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
+    deck = Zone(tuple(f"{r}{s}" for s in "CDHS" for r in ranks), (False,) * 52)
+    zones = zones.put("stock", None, deck)
+    packet = {
+        "to": "tableau",
+        "columns": 7,
+        "distribution": "1-6-7-8-9-10-11",
+        "faceUpCount": 5,
+    }
+    zones = _deal_columns(zones, packet, "tableau", "shared")
+    sizes = [len(zones.get("tableau", i).cards) for i in range(7)]
+    assert sizes == [1, 6, 7, 8, 9, 10, 11], f"got {sizes}"
+    for i in range(7):
+        z = zones.get("tableau", i)
+        face_up = sum(1 for f in z.faces if f)
+        assert face_up == min(5, len(z.cards)), f"col {i}: {face_up} face up"
+        # The face-up cards are the top of the column.
+        assert all(z.faces[len(z.cards) - min(5, len(z.cards)) :])
+    assert len(zones.get("stock").cards) == 0
+
+
 def test_spider_distribution() -> None:
     _, s = dealt(INPUTS / "rulesets" / "spider.standard.ruleset.json")
     counts = [len(s.zones.get("tableau", i).cards) for i in range(10)]

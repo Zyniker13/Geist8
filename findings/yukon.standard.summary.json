@@ -1,0 +1,13 @@
+{
+  "bound": 400,
+  "documented_exception": true,
+  "findings": [],
+  "finished": 0,
+  "games": 100,
+  "path": "proposed-rulesets/0038/yukon.standard.ruleset.json",
+  "phases_missing": [],
+  "rules_missing": [],
+  "rules_total": 3,
+  "ruleset": "yukon.standard",
+  "seed_base": 1
+}

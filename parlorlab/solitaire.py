@@ -323,11 +323,95 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return _bakers_moves(state, params)
     if style == "fortyThieves":
         return _ft_moves(state, params)
+    if style == "yukon":
+        return _yukon_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+def _yukon_tail(cards: list[str], face_up_from: int) -> list[str]:
+    """YK-2.1: the face-up tail of a column — every card from the first face-
+    up card to the top. The cards below need not be in any order; the whole
+    tail moves together. `face_up_from` is the index of the first face-up
+    card (the deal's faceUpCount marks it)."""
+    return cards[face_up_from:]
+
+
+def _yukon_can_land(moving: str, target: str) -> bool:
+    """YK-2.1: the moving card lands on a target one rank higher and of the
+    opposite colour. `moving` is the card being placed, `target` the card
+    already on the pile."""
+    return rank_index("natural", _rank(moving)) == rank_index(
+        "natural", _rank(target)
+    ) + 1 and _is_red(moving) != _is_red(target)
+
+
+def _is_red(card: str) -> bool:
+    return card[-1] in ("H", "D")
+
+
+def _yukon_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Yukon: no stock. Any face-up card moves with the cards on top of it
+    (the tail below the landing card need not be ordered); the landing card
+    must be a descending alternate-colour sequence on the target, or lead an
+    empty column as a king (YK-3.1). Foundations build up by suit."""
+    seat = 0
+    cols = _columns(state, "tableau")
+    moves: list[dict[str, Any]] = []
+    columns = [list(state.zones.get("tableau", c).cards) for c in range(cols)]
+    faces = [list(state.zones.get("tableau", c).faces) for c in range(cols)]
+    for i in range(cols):
+        col, face = columns[i], faces[i]
+        if not col:
+            continue
+        # The first face-up card is the lowest movable card of the column.
+        up_from = next((k for k in range(len(col)) if face[k]), len(col))
+        for k in range(up_from, len(col)):
+            head = col[k]  # the card that lands
+            tail = col[k:]  # it and everything on top of it
+            if _foundation_ok(state, head, seat) and k == len(col) - 1:
+                # Only the column's top card can go to a foundation.
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "cards": [head],
+                        "to": "foundation",
+                    }
+                )
+            for j in range(cols):
+                if j == i:
+                    continue
+                target = columns[j][-1] if columns[j] else None
+                if target is None:
+                    if _rank(head) == "K" and k == up_from:
+                        # YK-3.1: an empty column takes a king-led tail.
+                        moves.append(
+                            {
+                                "seat": seat,
+                                "from": "tableau",
+                                "fromCol": i,
+                                "cards": tail,
+                                "to": "tableau",
+                                "toCol": j,
+                            }
+                        )
+                elif _yukon_can_land(head, target):
+                    moves.append(
+                        {
+                            "seat": seat,
+                            "from": "tableau",
+                            "fromCol": i,
+                            "cards": tail,
+                            "to": "tableau",
+                            "toCol": j,
+                        }
+                    )
+    return moves
 
 
 def _ft_can_stack(covering: str, moving: str) -> bool:

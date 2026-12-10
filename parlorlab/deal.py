@@ -202,6 +202,7 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
     dist = _column_distribution(packet, cols)
     top_face_up = bool(packet.get("topFaceUp"))
     all_face_up = bool(packet.get("allFaceUp"))
+    face_up_count = packet.get("faceUpCount")
     remaining = list(dist)
     # A packet may ask for more cards than the deck holds (freecell's
     # tableau asks 54 of a 52-card deck); stop once the stock is dry
@@ -212,7 +213,13 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
                 continue
             zones, card = _draw_top(zones, "stock")
             remaining[col] -= 1
-            face_up = all_face_up or (top_face_up and remaining[col] == 0)
+            # faceUpCount (Yukon): the top N cards of each column are face
+            # up, the rest face down; otherwise topFaceUp turns only the last
+            # card, allFaceUp turns every card.
+            if face_up_count is not None:
+                face_up = remaining[col] < int(face_up_count)
+            else:
+                face_up = all_face_up or (top_face_up and remaining[col] == 0)
             zones = zones.put(target, col, zones.get(target, col).add(card, face_up))
     if packet.get("kingsToBottom"):
         # Baker's Dozen (BD-1.1): a king dealt into the top or middle of a

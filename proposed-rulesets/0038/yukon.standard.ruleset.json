@@ -1,0 +1,223 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "yukon.standard",
+  "game": "yukon",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.yukon.name",
+    "default": "Yukon"
+  },
+  "summary": {
+    "key": "game.yukon.summary",
+    "default": "Seven columns of 1,6,7,8,9,10,11 with the top five cards face up; move any face-up card with the cards on top of it, building down in alternate colour, and build the four suit foundations up from the ace. No stock."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/yukon",
+    "objective": "build-foundations",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "foundations"
+    ]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Yukon (solitaire)",
+      "url": "https://en.wikipedia.org/wiki/Yukon_(solitaire)",
+      "role": "primary"
+    },
+    {
+      "id": "roya",
+      "title": "Roya: Card Night (2021), Yukon p.47",
+      "url": "https://www.worldcat.org/isbn/0762473519",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 9,
+      "label": {
+        "key": "opt.yukon.holes",
+        "default": "Deals (holes) per match"
+      },
+      "rules": [
+        "YK-5.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "YK-1.1",
+      "text": {
+        "key": "rule.yukon.1.1",
+        "default": "The deck (French 52) is dealt into seven columns of 1,6,7,8,9,10,11 cards; the top five cards of each column are face up and the rest face down. There is no stock."
+      }
+    },
+    {
+      "id": "YK-2.1",
+      "text": {
+        "key": "rule.yukon.2.1",
+        "default": "Any face-up card may be moved together with the cards on top of it; the cards below the moving card need not be in any order, but the moving card and the card it lands on must be a descending sequence in alternate colour."
+      }
+    },
+    {
+      "id": "YK-3.1",
+      "text": {
+        "key": "rule.yukon.3.1",
+        "default": "The top card of an empty tableau column may be a king or a run led by a king."
+      }
+    },
+    {
+      "id": "YK-3.2",
+      "text": {
+        "key": "rule.yukon.3.2",
+        "default": "Each foundation is built up from the ace to the king, one suit per foundation."
+      }
+    },
+    {
+      "id": "YK-4.1",
+      "text": {
+        "key": "rule.yukon.4.1",
+        "default": "The deal is won when all fifty-two cards are on the four suit foundations."
+      }
+    },
+    {
+      "id": "YK-5.1",
+      "text": {
+        "key": "rule.yukon.5.1",
+        "default": "A match is the option's number of deals (nine by default); the player with the fewest total moves across the deals wins."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "foundation",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    },
+    "totalMoves": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "isRed(s: suit) -> bool": "s == 'H' || s == 'D'",
+    "canStack(a: card, b: card) -> bool": "rankIndex('natural', a.rank) == rankIndex('natural', b.rank) + 1 && isRed(a.suit) != isRed(b.suit)"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "YK-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "columns": 7,
+            "distribution": "1-6-7-8-9-10-11",
+            "faceUpCount": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "rule": "YK-2.1",
+      "params": {
+        "style": "yukon"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "YK-5.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.totalMoves",
+            "value": "deal.moves",
+            "rule": "YK-5.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalMoves)",
+    "ties": "impossible",
+    "rule": "YK-5.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "yukon",
+    "scoreSheet": [
+      "totalMoves"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.yukon",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "yk.l1-moves",
+      "yk.l2-foundations"
+    ]
+  }
+}
