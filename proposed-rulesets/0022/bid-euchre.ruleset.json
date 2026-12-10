@@ -1,0 +1,241 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "bid-euchre.standard",
+  "game": "bid-euchre",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.bid-euchre.name",
+    "default": "Bid Euchre"
+  },
+  "summary": {
+    "key": "game.bid-euchre.summary",
+    "default": "Four players bid a number of tricks they undertake to win plus a trump suit on a 48-card double deck; the highest bidder is the declarer and, with a partner unless they go alone, plays to take exactly the bid; each completed contract scores against the bid."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/bid-euchre",
+    "objective": "capture-tricks",
+    "tags": [
+      "trick-taking",
+      "partnership",
+      "trump",
+      "bowers",
+      "bidding",
+      "double-deck"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Bid Euchre",
+      "url": "https://www.pagat.com/euchre/bideuchre.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [4],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "euchre-24",
+    "copies": 2
+  },
+  "orders": {
+    "natural": ["9", "10", "J", "Q", "K", "A"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 5,
+      "max": 30,
+      "default": 10,
+      "label": {
+        "key": "opt.bid-euchre.target",
+        "default": "Game ends at"
+      },
+      "rules": ["BE-5.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "BE-1.1",
+      "text": {
+        "key": "rule.be.1.1",
+        "default": "Each player receives twelve cards from the 48-card double deck."
+      }
+    },
+    {
+      "id": "BE-2.1",
+      "text": {
+        "key": "rule.be.2.1",
+        "default": "In turn each player may pass or bid a number of tricks (one to five) plus a trump suit; each bid must exceed the previous bid's trick count, and the suit may change."
+      }
+    },
+    {
+      "id": "BE-2.2",
+      "text": {
+        "key": "rule.be.2.2",
+        "default": "The highest bidder is the declarer; they may play alone or with their partner, and the partner may pass or raise."
+      }
+    },
+    {
+      "id": "BE-3.1",
+      "text": {
+        "key": "rule.be.3.1",
+        "default": "The jack of trump (right bower) is the highest trump, and the jack of the same colour (left bower) is the second highest and counts as trump."
+      }
+    },
+    {
+      "id": "BE-3.2",
+      "text": {
+        "key": "rule.be.3.2",
+        "default": "You must follow the suit led if you can, counting the left bower as trump."
+      }
+    },
+    {
+      "id": "BE-4.1",
+      "text": {
+        "key": "rule.be.4.1",
+        "default": "The declarer's side scores the bid (times the contract value) if it takes at least the bid, and goes set for one point if it falls short."
+      }
+    },
+    {
+      "id": "BE-5.1",
+      "text": {
+        "key": "rule.be.5.1",
+        "default": "The first partnership to reach the target wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "team", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "teamMatch", "type": "int", "initial": "0"},
+    "trump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "bidSuit": {"scope": "seatDeal", "type": "string?", "initial": "null"},
+    "passed": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "contractBid": {"scope": "deal", "type": "int", "initial": "0"},
+    "contractTrump": {"scope": "deal", "type": "suit?", "initial": "null"}
+  },
+  "defs": {
+    "isRight(c: card) -> bool": "deal.trump != null && c.rank == 'J' && c.suit == deal.trump",
+    "isLeft(c: card) -> bool": "deal.trump != null && c.rank == 'J' && c.suit != deal.trump && colorOf(c.suit) == colorOf(deal.trump)",
+    "suitOf(c: card) -> suit": "isLeft(c) ? deal.trump : c.suit",
+    "strength(c: card) -> int": "isRight(c) ? 100 : (isLeft(c) ? 99 : rankIndex('natural', c.rank))"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BE-1.1",
+      "params": {
+        "packets": [{"to": "hand", "each": 12}]
+      }
+    },
+    {
+      "id": "contract",
+      "mechanic": "auction.rounds",
+      "rule": "BE-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {
+                "id": "pass",
+                "allowed": "deal.passed[seat] == false",
+                "sets": [{"set": "deal.passed[seat]", "to": "true"}]
+              },
+              {
+                "id": "bid",
+                "kind": "numericBid",
+                "min": 1,
+                "max": 5,
+                "suits": ["H", "D", "C", "S"],
+                "sets": [
+                  {"set": "deal.bid[seat]", "to": "call.count"},
+                  {"set": "deal.bidSuit[seat]", "to": "call.suit"},
+                  {"set": "deal.declarer", "to": "seat"},
+                  {"set": "deal.contractBid", "to": "call.count"},
+                  {"set": "deal.contractTrump", "to": "call.suit"}
+                ]
+              }
+            ]
+          }
+        ],
+        "allPass": {"action": "redeal"}
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "BE-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "suitOf": "suitOf",
+        "strength": "strength",
+        "follow": {"mustFollow": true, "rule": "BE-3.2"},
+        "firstLeader": "deal.declarer",
+        "winner": "highestTrumpElseLedSuit",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"}
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "BE-4.1",
+      "params": {
+        "effects": [
+          {"let": "t", "be": "tricksWon(team(deal.declarer))"},
+          {
+            "if": "t >= deal.contractBid",
+            "then": [
+              {"add": "match.score[team(deal.declarer)]", "value": "deal.contractBid"}
+            ],
+            "rule": "BE-4.1",
+            "else": [
+              {"add": "match.score[opponents(team(deal.declarer))]", "value": "1"}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "BE-5.1"
+  },
+  "display": {
+    "layout": "fourAroundPartners",
+    "scoreSheet": ["score"],
+    "showTrump": true,
+    "showContract": true
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}
