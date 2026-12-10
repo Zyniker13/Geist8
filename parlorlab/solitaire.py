@@ -339,11 +339,165 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return _yukon_moves(state, params)
     if style == "canfield":
         return _canfield_moves(state, params)
+    if style == "acesUp":
+        return legal_aces_up_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+def _aces_up_rank(card: str) -> int:
+    """Aces Up ranks aces high (AU-2.1): A=13, K=12, ... 2=1."""
+    r = _rank(card)
+    if r == "A":
+        return 13
+    return rank_index("natural", r) + 1  # natural A=0..K=12 -> 1..13 minus ace
+
+
+def _aces_up_discards(state: GameState) -> list[str]:
+    """AU-2.1: when two or more pile tops share a suit, all but the
+    highest-ranked are discarded (aces rank high). Returns the cards to
+    discard from the current tops."""
+    cols = _columns(state, "tableau")
+    tops = {c: _top(state, "tableau", c) for c in range(cols)}
+    by_suit: dict[str, list[tuple[int, str]]] = {}
+    for top in tops.values():
+        if top is None:
+            continue
+        by_suit.setdefault(top[-1], []).append((_aces_up_rank(top), top))
+    discard: list[str] = []
+    for cards in by_suit.values():
+        if len(cards) < 2:
+            continue
+        cards.sort(key=lambda ct: ct[0])
+        # Keep the highest; discard the rest.
+        discard.extend(card for _rank_idx, card in cards[:-1])
+    return discard
+
+
+def _aces_up_can_fill(state: GameState) -> bool:
+    """AU-3.1: any empty pile may be filled from another pile's top."""
+    cols = _columns(state, "tableau")
+    empties = any(not state.zones.get("tableau", c).cards for c in range(cols))
+    filled = any(state.zones.get("tableau", c).cards for c in range(cols))
+    return empties and filled
+
+
+def _aces_up_fill_progress(state: GameState, from_col: int, card: str, to_col: int) -> bool:
+    """AU-3.1 makes progress only when a fill enables a discard: moving `card`
+    into empty pile `to_col` must create a same-suit pair among the tops (so
+    the next discard pass removes a card). Without this the fill is a pointless
+    shuffle between piles and the deal never terminates."""
+    cols = _columns(state, "tableau")
+    tops: dict[int, str | None] = {}
+    for c in range(cols):
+        zone = state.zones.get("tableau", c)
+        if c == from_col:
+            # The moved card leaves its pile; the next card down becomes top.
+            rest = zone.cards[:-1]
+            tops[c] = rest[-1] if rest else None
+        else:
+            tops[c] = zone.cards[-1] if zone.cards else None
+    tops[to_col] = card  # the fill lands here
+    by_suit: dict[str, int] = {}
+    for top in tops.values():
+        if top is not None:
+            by_suit[top[-1]] = by_suit.get(top[-1], 0) + 1
+    return any(n >= 2 for n in by_suit.values())
+
+
+def legal_aces_up_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:
+    """Aces Up: discard same-suit lower tops, fill empty piles from other
+    tops (only when the fill enables a discard), and deal the next four cards
+    when no other move remains (AU-2.1 to AU-4.1)."""
+    seat = 0
+    params = phase.get("params", {})
+    del params
+    moves: list[dict[str, Any]] = []
+    # Discard same-suit lower tops (AU-2.1).
+    for card in _aces_up_discards(state):
+        moves.append({"seat": seat, "call": "discard", "card": card})
+    # Fill an empty pile from another pile's top, only when it progresses
+    # (AU-3.1): the moved card must create a same-suit pair among the tops.
+    if _aces_up_can_fill(state):
+        cols = _columns(state, "tableau")
+        for i in range(cols):
+            if state.zones.get("tableau", i).cards:
+                continue
+            for j in range(cols):
+                if j == i:
+                    continue
+                top = _top(state, "tableau", j)
+                if top is not None and _aces_up_fill_progress(state, j, top, i):
+                    moves.append(
+                        {
+                            "seat": seat,
+                            "from": "tableau",
+                            "fromCol": j,
+                            "card": top,
+                            "to": "tableau",
+                            "toCol": i,
+                        }
+                    )
+    if moves:
+        return moves
+    # No discards, no fills: deal the next four cards (AU-4.1).
+    stock = state.zones.get("stock", None)
+    if stock.cards:
+        moves.append({"seat": seat, "call": "deal"})
+    return moves
+
+
+def apply_aces_up_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    del rng  # Aces Up is deterministic
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    call = move.get("call")
+    if call == "discard":
+        card = str(move["card"])
+        # The card is a pile top; remove it from its column.
+        for c in range(_columns(state, "tableau")):
+            zone = zones.get("tableau", c)
+            if zone.cards and zone.cards[-1] == card:
+                zones = zones.put("tableau", c, zone.remove_all((card,)))
+                break
+        zones = zones.put("discard", None, zones.get("discard", None).add(card, True))
+        log = ({"event": "discard", "seat": seat, "card": card},)
+    elif call == "deal":
+        # Deal the next four cards onto the four piles (AU-4.1).
+        cols = _columns(state, "tableau")
+        for c in range(cols):
+            stock = zones.get("stock", None)
+            if not stock.cards:
+                break
+            zones = zones.put("stock", None, type(stock)(cards=stock.cards[:-1], faces=()))
+            zones = zones.put("tableau", c, zones.get("tableau", c).add(stock.cards[-1], True))
+        log = ({"event": "deal", "seat": seat},)
+    else:
+        col = int(move["fromCol"])
+        card = str(move["card"])
+        zones = zones.put("tableau", col, zones.get("tableau", col).remove_all((card,)))
+        zones = zones.put(
+            "tableau",
+            int(move["toCol"]),
+            zones.get("tableau", int(move["toCol"])).add(card, True),
+        )
+        log = ({"event": "move", "seat": seat, "card": card, "toCol": int(move["toCol"])},)
+    state = replace(state, zones=zones, log=state.log + log)
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def aces_up_done(state: GameState) -> bool:
+    """The deal is over when no discards, fills or deals remain: the stock is
+    empty and no same-suit pair or empty pile can be acted on."""
+    from .engine import _current_phase
+
+    return not legal_aces_up_moves(state, _current_phase(state))
 
 
 def _canfield_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -612,6 +766,11 @@ def _bakers_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, An
 
 
 def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    from .engine import _current_phase
+
+    style = _current_phase(state).get("params", {}).get("style")
+    if style == "acesUp":
+        return apply_aces_up_move(state, move, rng)
     del rng  # solitaire moves are deterministic
     seat = int(move.get("seat", 0))
     zones = state.zones
@@ -703,7 +862,10 @@ def sol_done(state: GameState) -> bool:
     patience game is over as a loss, so the turn loop cannot spin."""
     from .engine import _current_phase
 
-    return not legal_sol_moves(state, _current_phase(state))
+    phase = _current_phase(state)
+    if phase.get("params", {}).get("style") == "acesUp":
+        return aces_up_done(state)
+    return not legal_sol_moves(state, phase)
 
 
 handler("solitaire.turn")(legal_sol_moves)

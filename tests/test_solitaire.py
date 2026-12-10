@@ -333,6 +333,86 @@ def test_canfield_foundations_wrap_king_to_ace():
     assert _foundation_ok(st3, "3C", 0, wrap=True) is False  # two ranks off
 
 
+# ------------------------------------------------- Aces Up (AU-x): discard loop
+
+
+def _aces_up_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/aces-up.standard.ruleset.json"
+    )
+
+
+def test_aces_up_deal_shape_and_conservation():
+    """AU-1.1: four piles of one card face up; the rest is the stock; 52 cards
+    conserved."""
+    doc = _aces_up_doc()
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(4)]
+    assert sizes == [1, 1, 1, 1], f"got {sizes}"
+    assert len(st.zones.get("stock").cards) == 48
+    total = sum(len(z.cards) for z in st.zones.entries.values())
+    assert total == 52
+
+
+def test_aces_up_discards_same_suit_lower_cards():
+    """AU-2.1: when two or more cards share a suit, all but the highest are
+    discarded (aces rank high)."""
+    from parlorlab.solitaire import _aces_up_discards
+
+    doc = _aces_up_doc()
+    st = _set_aces_up_piles(doc, [["AC"], ["2C"], ["3H"], ["4D"]])
+    # 2C and 3C? no — 2C is clubs, 3H is hearts. Only same-suit pairs discard.
+    # AC (ace high) and 2C share clubs: 2C is lower, discarded.
+    disc = _aces_up_discards(st)
+    assert "2C" in disc and "AC" not in disc
+    # A different-suit card is never discarded.
+    st2 = _set_aces_up_piles(doc, [["AC"], ["2D"], ["3H"], ["4S"]])
+    assert _aces_up_discards(st2) == []
+
+
+def test_aces_up_fills_gaps_and_deals():
+    """AU-3.1/AU-4.1: a top card fills an empty pile only when the fill
+    progresses (creates a same-suit pair among the tops, enabling a discard);
+    a pointless shuffle is never offered. When no moves or removals remain,
+    the next four cards are dealt onto the piles."""
+    from parlorlab.solitaire import _aces_up_can_fill, legal_aces_up_moves
+
+    doc = _aces_up_doc()
+    # Live fill: 2H and 4H share hearts, so moving 2H into the empty pile
+    # pairs the hearts and enables a discard.
+    st = _set_aces_up_piles(doc, [["2H"], [], ["4H"], ["AC"]])
+    assert _aces_up_can_fill(st) is True
+    moves = legal_aces_up_moves(st, doc["phases"][1])
+    assert any(m.get("to") == "tableau" and m.get("toCol") == 1 for m in moves)
+    # Pointless fill: AC/3H/4D are all different suits — no fill is offered,
+    # so the only move is to deal.
+    st_np = _set_aces_up_piles(doc, [["AC"], [], ["3H"], ["4D"]])
+    moves_np = legal_aces_up_moves(st_np, doc["phases"][1])
+    assert not any(m.get("to") == "tableau" for m in moves_np), moves_np
+    # With no empties and no discards, the only move is to deal four.
+    st2 = _set_aces_up_piles(doc, [["AC"], ["2D"], ["3H"], ["4S"]])
+    moves2 = legal_aces_up_moves(st2, doc["phases"][1])
+    assert moves2 == [{"seat": 0, "call": "deal"}], moves2
+
+
+def _set_aces_up_piles(doc, piles):
+    """Build a state whose four tableau piles hold exactly the given cards."""
+    from dataclasses import replace as _replace
+
+    from parlorlab.state import Zone
+
+    st = engine.new_game(doc, seed=1)
+    zones = st.zones
+    for c in range(4):
+        zones = zones.put("tableau", c, Zone())
+    for c, cards in enumerate(piles):
+        zone = Zone()
+        for card in cards:
+            zone = zone.add(card, True)
+        zones = zones.put("tableau", c, zone)
+    return _replace(st, zones=zones)
+
+
 # ------------------------------------------------- Yukon (YK-x): tail moves
 
 

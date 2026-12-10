@@ -133,6 +133,20 @@ klondike/freecell/spider, Canfield is a hard patience game (about one deal in
 thirty is winnable), so naive play mostly runs to the move bound. Recorded as a
 documented exception. Decision 0041.
 
+## aces-up (solitaire.turn, style acesUp)
+
+**Status: plays and finishes — 1,000/1,000 seeded deals clean (2026-12-10).**
+
+The real Aces Up: four piles of cards, discard all but the highest of each
+same-suit pair of tops (aces rank high), fill an empty pile from another top
+only when the fill progresses (creates a same-suit pair, enabling a discard —
+a pointless shuffle is never offered, so the deal always terminates), deal the
+next four when no move remains; win by leaving only the four aces. No
+foundation, no stock cycling. Mechanic `solitaire.turn` style `acesUp`
+(`legal_aces_up_moves`/`_aces_up_discards`/`_aces_up_fill_progress`). The M13
+clean criterion met: every deal ends with the stock exhausted and nothing
+playable, scored by cards left.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first
