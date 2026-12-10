@@ -62,7 +62,9 @@ def _foundation_owner(state: GameState, seat: int) -> Any:
     return seat if state.zones.scopes.get("foundation") == "seat" else None
 
 
-def _foundation_ok(state: GameState, card: str, seat: int, runs: int = 1) -> bool:
+def _foundation_ok(
+    state: GameState, card: str, seat: int, runs: int = 1, wrap: bool = False
+) -> bool:
     """foundationNext: ace-up, exactly the next rank, up to `runs` runs per
     suit (one for the single-deck games, two for the two-deck games like
     Forty Thieves, which build eight foundations).
@@ -70,13 +72,21 @@ def _foundation_ok(state: GameState, card: str, seat: int, runs: int = 1) -> boo
     One shared foundation zone holds the runs interleaved; a card is legal
     when it is an ace and the suit has fewer than `runs` runs started, or it
     continues one of the suit's incomplete runs (top exactly one rank lower).
+
+    `wrap` (Canfield): the run wraps from king to ace — after a king, an ace
+    of the same suit may be played, continuing a new run of that suit.
     """
     zone = state.zones.get("foundation", _foundation_owner(state, seat))
     suit = card[-1]
     seq = [c for c in zone.cards if c[-1] == suit]
     if _rank(card) == "A":
         aces = sum(1 for c in seq if _rank(c) == "A")
-        return aces < runs
+        if aces < runs:
+            return True
+        if wrap and seq and _rank(seq[-1]) == "K":
+            # The suit's top run is complete at the king; an ace wraps onto it.
+            return True
+        return False
     if not seq:
         return False
     # Rebuild the suit's runs in zone order; a run ends when the next card is
@@ -94,6 +104,8 @@ def _foundation_ok(state: GameState, card: str, seat: int, runs: int = 1) -> boo
             top = r
     if top is not None and top < 12:
         tops.append(top)
+    if wrap and _rank(card) == "A" and top == 12:
+        return True  # an ace wraps onto a completed king run
     return (rank_index("natural", _rank(card)) - 1) in tops
 
 
@@ -325,11 +337,83 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return _ft_moves(state, params)
     if style == "yukon":
         return _yukon_moves(state, params)
+    if style == "canfield":
+        return _canfield_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+def _canfield_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Canfield: the tableau packs down in alternating colour (turning the
+    corner ace-to-king); cards move individually or as a sequence; the four
+    foundations build up in suit wrapping king-to-ace; the stock is dealt in
+    packets of three to the waste; the reserve's top card is used whenever
+    possible (CN-2.4)."""
+    seat = 0
+    wrap = bool(params.get("foundationWrap", False))
+    stock = state.zones.get("stock", None)
+    moves: list[dict[str, Any]] = []
+    if stock.cards:
+        moves.append({"seat": seat, "call": "draw"})
+    wtop = _top(state, "waste")
+    rtop = _top(state, "reserve")
+    cols = _columns(state, "tableau")
+    tops = {c: _top(state, "tableau", c) for c in range(cols)}
+    # The reserve's top is playable to a foundation or a tableau gap whenever
+    # possible (CN-2.4); it takes precedence over the waste in the move list.
+    for src, card in (("reserve", rtop), ("waste", wtop)):
+        if card is None:
+            continue
+        for col in range(cols):
+            top = tops[col]
+            if top is None or _call_def(state, "canStack", top, card):
+                moves.append(
+                    {"seat": seat, "from": src, "card": card, "to": "tableau", "toCol": col}
+                )
+        if _foundation_ok(state, card, seat, wrap=wrap):
+            moves.append({"seat": seat, "from": src, "card": card, "to": "foundation"})
+    for col in range(cols):
+        top = tops[col]
+        if top is not None and _foundation_ok(state, top, seat, wrap=wrap):
+            moves.append(
+                {"seat": seat, "from": "tableau", "fromCol": col, "card": top, "to": "foundation"}
+            )
+    # Tableau-to-tableau: a card or a sequence onto a higher alternating-colour
+    # card, or into an empty column (CN-2.1).
+    for i in range(cols):
+        ti = tops[i]
+        if ti is None:
+            continue
+        for j in range(cols):
+            if j == i:
+                continue
+            tj = tops[j]
+            if tj is None:
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+            elif _call_def(state, "canStack", tj, ti):
+                moves.append(
+                    {
+                        "seat": seat,
+                        "from": "tableau",
+                        "fromCol": i,
+                        "card": ti,
+                        "to": "tableau",
+                        "toCol": j,
+                    }
+                )
+    return moves
 
 
 def _yukon_tail(cards: list[str], face_up_from: int) -> list[str]:

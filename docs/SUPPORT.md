@@ -116,6 +116,23 @@ option; `solitaire.turn` gained style `yukon` (`_yukon_moves`/`_yukon_tail`/
 game (a real win needs deep search), so naive play neither wins nor reaches a
 truly dead position. Recorded as a documented exception. Decision 0040.
 
+## canfield (solitaire.turn, style canfield)
+
+**Status: plays legally end to end; does not reach a finish under the
+reference harness's naive policies (2026-12-10).** A thirteen-card reserve
+(the demon, top turned up) beside four foundations that build up in suit,
+wrapping from king to ace; the tableau packs down in alternating colour,
+turning the corner ace-to-king; the stock is dealt in packets of three to the
+waste; the reserve's top is used whenever possible. The real game (Wikipedia,
+Parlett pp.149-150, Morehead & Mott-Smith p.25), built per the 2026-12-08
+correction — decision 0038 had it blocked on a "single suit-agnostic
+foundation" that is wrong. `_foundation_ok` gained a `wrap` option (king-to-ace;
+default no-wrap); the deal mechanic gained a `flipTop` param and columned
+`each`; `solitaire.turn` gained style `canfield` (`_canfield_moves`). Like
+klondike/freecell/spider, Canfield is a hard patience game (about one deal in
+thirty is winnable), so naive play mostly runs to the move bound. Recorded as a
+documented exception. Decision 0041.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first

@@ -304,6 +304,35 @@ def test_forty_thieves_foundations_hold_two_runs_per_suit():
     assert _foundation_ok(st2, "AC", 0) is False
 
 
+def test_canfield_foundations_wrap_king_to_ace():
+    """Canfield (CN-2.2): foundations build up in suit, wrapping from king to
+    ace — after a king, an ace of the same suit may be played; the suit's run
+    then continues 2, 3, ..."""
+    from dataclasses import replace
+
+    from parlorlab.solitaire import _foundation_ok
+    from parlorlab.state import Zone
+
+    doc = load_ruleset(
+        Path(__file__).resolve().parents[1]
+        / "proposed-rulesets/0038/canfield.standard.ruleset.json"
+    )
+    st = engine.new_game(doc, seed=1)
+    # A club run topped by the king: an ace of clubs may wrap onto it.
+    fnd = Zone(
+        ("AC", "2C", "3C", "4C", "5C", "6C", "7C", "8C", "9C", "10C", "JC", "QC", "KC"),
+        (True,) * 13,
+    )
+    st2 = replace(st, zones=st.zones.put("foundation", None, fnd))
+    assert _foundation_ok(st2, "AC", 0, wrap=True) is True
+    assert _foundation_ok(st2, "AC", 0) is False  # no wrap by default
+    # After the wrap, the 2 continues the new run.
+    fnd2 = Zone(fnd.cards + ("AC",), fnd.faces + (True,))
+    st3 = replace(st, zones=st.zones.put("foundation", None, fnd2))
+    assert _foundation_ok(st3, "2C", 0, wrap=True) is True
+    assert _foundation_ok(st3, "3C", 0, wrap=True) is False  # two ranks off
+
+
 # ------------------------------------------------- Yukon (YK-x): tail moves
 
 

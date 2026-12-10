@@ -179,6 +179,13 @@ def apply_deal(state: GameState, rng: random.Random) -> GameState:
             zones, card = _draw_top(zones, turn["from"])
             tracker.note(card)
             zones = zones.put(turn["to"], None, zones.get(turn["to"], None).add(card, True))
+    flip = params.get("flipTop")
+    if flip:
+        # flipTop (Canfield CN-1.1): turn the top card of a zone face up in
+        # place (the reserve's demon), without moving it.
+        zone = zones.get(flip["zone"], None)
+        if zone.cards:
+            zones = zones.put(flip["zone"], None, zone.with_face(zone.cards[-1], True))
     then = params.get("then", [])
     mech = {**state.mech, "lastDealt": tracker.last} if tracker.last else state.mech
     state = replace(state, zones=zones, mech=mech)

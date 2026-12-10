@@ -73,6 +73,7 @@ EXCEPTION_IDS = frozenset(
         "freecell.standard",
         "spider.standard",
         "yukon.standard",
+        "canfield.standard",
         # Same naive-bidding class as spades: equal random players' contracts
         # never resolve, so score drifts and the target is never reached
         # (oh-hell score went to -5530 in 20k moves, target 100; bridge's
