@@ -1,0 +1,200 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "koenigrufen.standard",
+  "game": "koenigrufen",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.koenigrufen.name",
+    "default": "Königrufen (Call the King)"
+  },
+  "summary": {
+    "key": "game.koenigrufen.summary",
+    "default": "Four players bid on a 54-card Austrian Tarock deck (32 suit cards in four 8-rank suits, 22 numbered trumps with the Skues, Mond and Pagat); the declarer may choose a partner by calling a king, and the bout is scored against the 70 card points taken in sets of three."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/tarot/koenigrufen",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "tarot", "trump", "bidding", "four-player", "point-trick"]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Königrufen",
+      "url": "https://en.wikipedia.org/wiki/K%C3%B6nigrufen",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [4],
+    "default": 4,
+    "teams": "assigned"
+  },
+  "deck": {
+    "base": "tarock-54",
+    "trumps": 22
+  },
+  "orders": {
+    "natural": ["K", "Q", "NB", "J", "10", "9", "8", "7"]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "KG-1.1",
+      "text": {
+        "key": "rule.kg.1.1",
+        "default": "Deal 12 cards to each of four players; the remaining cards form the stock."
+      }
+    },
+    {
+      "id": "KG-2.1",
+      "text": {
+        "key": "rule.kg.2.1",
+        "default": "Players bid for the declarer's role; the declarer may choose a partner by calling a king, or play solo."
+      }
+    },
+    {
+      "id": "KG-3.1",
+      "text": {
+        "key": "rule.kg.3.1",
+        "default": "Trick play, one card per trick; the 22 trumps outrank all suits, the Skues is the highest trump."
+      }
+    },
+    {
+      "id": "KG-4.1",
+      "text": {
+        "key": "rule.kg.4.1",
+        "default": "The bout: the declarer's side counts the 70 card points taken in sets of three; a positive contract needs 36 points."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "partner": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "passed": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "declarerPoints": {"scope": "deal", "type": "int", "initial": "0"},
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "trumpSuit() -> suit": "'trump'",
+    "isTrump(c: card) -> bool": "c.suit == 'trump'",
+    "strength(c: card) -> int": "c.suit == 'trump' ? (c.rank == 'T22' ? 122 : c.rank == 'T21' ? 121 : c.rank == 'T20' ? 120 : c.rank == 'T19' ? 119 : c.rank == 'T18' ? 118 : c.rank == 'T17' ? 117 : c.rank == 'T16' ? 116 : c.rank == 'T15' ? 115 : c.rank == 'T14' ? 114 : c.rank == 'T13' ? 113 : c.rank == 'T12' ? 112 : c.rank == 'T11' ? 111 : c.rank == 'T10' ? 110 : c.rank == 'T9' ? 109 : c.rank == 'T8' ? 108 : c.rank == 'T7' ? 107 : c.rank == 'T6' ? 106 : c.rank == 'T5' ? 105 : c.rank == 'T4' ? 104 : c.rank == 'T3' ? 103 : c.rank == 'T2' ? 102 : c.rank == 'T1' ? 101 : 100) : (c.rank == 'K' ? 17 : c.rank == 'Q' ? 16 : c.rank == 'NB' ? 15 : c.rank == 'J' ? 14 : c.rank == '10' ? 10 : c.rank == '9' ? 9 : c.rank == '8' ? 8 : c.rank == '7' ? 7 : c.rank == '6' ? 6 : c.rank == '5' ? 5 : c.rank == '4' ? 4 : c.rank == '3' ? 3 : c.rank == '2' ? 2 : c.rank == '1' ? 1 : 0)",
+    "cardPoints(c: card) -> int": "c.id == 'Trump22' || c.id == 'Trump21' || c.id == 'Trump1' || c.rank == 'K' ? 5 : (c.rank == 'Q' ? 4 : (c.rank == 'NB' ? 3 : (c.rank == 'J' ? 2 : 1)))"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "KG-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 12},
+          {"to": "stock", "count": 6}
+        ]
+      }
+    },
+    {
+      "id": "contract",
+      "mechanic": "auction.rounds",
+      "rule": "KG-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {
+                "id": "pass",
+                "allowed": "deal.passed[seat] == false",
+                "sets": [
+                  {"set": "deal.bid[seat]", "to": "0"},
+                  {"set": "deal.passed[seat]", "to": "true"}
+                ]
+              },
+              {
+                "id": "solo",
+                "allowed": "deal.bid[seat] < 1 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "1"}]
+              },
+              {
+                "id": "game",
+                "allowed": "deal.bid[seat] < 2 && deal.passed[seat] == false",
+                "sets": [{"set": "deal.bid[seat]", "to": "2"}]
+              }
+            ]
+          }
+        ],
+        "allPass": {"action": "redeal"}
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "KG-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {"mustFollow": true},
+        "firstLeader": "deal.declarer",
+        "winner": "highestOfLedSuit",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner"}},
+          {
+            "if": "team(trick.winner) == team(deal.declarer)",
+            "then": [
+              {"add": "deal.declarerPoints", "value": "trick.sum(c, cardPoints(c))"}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "KG-4.1",
+      "params": {
+        "effects": [
+          {
+            "if": "deal.declarerPoints >= 36",
+            "then": [
+              {"add": "match.score[deal.declarer]", "value": "1"},
+              {"add": "match.score[0]", "value": "-1"}
+            ],
+            "else": [
+              {"add": "match.score[deal.declarer]", "value": "-1"},
+              {"add": "match.score[0]", "value": "1"}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= 1)",
+    "rank": "descending(match.score)",
+    "ties": "impossible"
+  },
+  "display": {
+    "layout": "four-players"
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}
