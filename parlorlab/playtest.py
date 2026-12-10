@@ -193,7 +193,14 @@ def _card_multiset(doc: Mapping[str, Any], state: GameState) -> Counter[str]:
 
 
 def _capture_scores(state: GameState, names: Sequence[str]) -> dict[str, Any]:
-    """Flatten seat/team-scoped values so every seat's value is tracked."""
+    """Flatten seat/team/deal-scoped values so every instance is tracked.
+
+    A score-like var can live in any scope. Seat and team vars are flattened
+    per instance; a deal-scoped var (e.g. tarot's `takerPoints`, which
+    accumulates the declarer's card points for the deal) is a single instance
+    stored under key 0, so it is read directly. A var declared in no scope at
+    all reads as None (the guard then treats it as absent).
+    """
     out: dict[str, Any] = {}
     for name in names:
         scopes = state.vars.get("seat", {}).get(name)
@@ -205,6 +212,10 @@ def _capture_scores(state: GameState, names: Sequence[str]) -> dict[str, Any]:
         if scopes is not None:
             for key, val in scopes.items():
                 out[f"{name}[t{key}]"] = val
+            continue
+        deal = state.vars.get("deal", {}).get(name)
+        if deal is not None:
+            out[name] = deal.get(0, deal)
             continue
         match = state.vars.get("match", {}).get(name)
         if match is not None:
@@ -365,17 +376,26 @@ def _check_score_guard(
                 detail=f"{name} left numeric domain",
             )
             return
-        if old != new and not _phase_range_touches_score(
-            phase_before, phase_after, runner.doc, deal_before, deal_after
-        ):
-            runner.fault = Finding(
-                ruleset_id="",
-                check=SCORE_GUARD,
-                seed=runner.rng_seed,
-                moves=move_index,
-                detail=f"{name} changed outside a score phase ({old}->{new})",
-            )
-            return
+        if old != new:
+            # A deal-scoped accumulator (tarot's takerPoints) legitimately
+            # changes during play in point-trick games; only a match/seat/team
+            # score must move inside a score phase. The base name (before any
+            # [seat]/[tN] suffix) names the var in the ruleset's vars map.
+            base = name.split("[")[0]
+            scope = (runner.doc.get("vars", {}).get(base, {}) or {}).get("scope")
+            if scope == "deal":
+                continue
+            if not _phase_range_touches_score(
+                phase_before, phase_after, runner.doc, deal_before, deal_after
+            ):
+                runner.fault = Finding(
+                    ruleset_id="",
+                    check=SCORE_GUARD,
+                    seed=runner.rng_seed,
+                    moves=move_index,
+                    detail=f"{name} changed outside a score phase ({old}->{new})",
+                )
+                return
 
 
 def _phase_range_touches_score(

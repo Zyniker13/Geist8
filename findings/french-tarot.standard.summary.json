@@ -1,0 +1,13 @@
+{
+  "bound": 20000,
+  "documented_exception": false,
+  "findings": [],
+  "finished": 50,
+  "games": 50,
+  "path": "proposed-rulesets/0015/french-tarot.ruleset.json",
+  "phases_missing": [],
+  "rules_missing": [],
+  "rules_total": 4,
+  "ruleset": "french-tarot.standard",
+  "seed_base": 1
+}
