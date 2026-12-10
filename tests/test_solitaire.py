@@ -489,6 +489,63 @@ def _set_pyramid(doc, cards_by_index):
     return _replace(st, zones=zones)
 
 
+# ------------------------------------------------- Gaps/Montana (GA-x)
+
+
+def _gaps_doc():
+    return load_ruleset(
+        Path(__file__).resolve().parents[1] / "proposed-rulesets/0038/gaps.standard.ruleset.json"
+    )
+
+
+def test_gaps_deal_shape_and_ace_discard():
+    """GA-1.1: four rows of thirteen (52 cards); the four aces are removed and
+    discarded; 48 cards remain in play."""
+    doc = _gaps_doc()
+    st = engine.new_game(doc, seed=7)
+    sizes = [len(st.zones.get("tableau", i).cards) for i in range(52)]
+    assert sum(sizes) == 48, f"got {sum(sizes)} in play"
+    assert all(s in (0, 1) for s in sizes), f"a slot holds more than one card: {sizes}"
+    assert len(st.zones.get("discard").cards) == 4  # the aces
+    total = sum(len(z.cards) for z in st.zones.entries.values())
+    assert total == 52
+
+
+def test_gaps_fills_gap_with_same_suit_higher():
+    """GA-2.1: a gap is filled by a card of the same suit and one rank higher
+    than the card to the LEFT of the gap; a gap right of a king is dead."""
+    from parlorlab.solitaire import _gaps_can_fill
+
+    doc = _gaps_doc()
+    # Row: 3C, gap, ... — a 4C (same suit, one higher than the 3C on the
+    # left) fills the gap.
+    st = _set_gaps_row(doc, 0, ["3C", None, "7H"])
+    assert _gaps_can_fill(st, 0, 1, "4C") is True
+    assert _gaps_can_fill(st, 0, 1, "5D") is False  # wrong suit
+    assert _gaps_can_fill(st, 0, 1, "3C") is False  # not one higher
+    # A gap right of a king is dead.
+    st2 = _set_gaps_row(doc, 0, ["KH", None])
+    assert _gaps_can_fill(st2, 0, 1, "AH") is False
+
+
+def _set_gaps_row(doc, row, cards):
+    """Build a state whose tableau row `row` holds the given cards (None = gap)."""
+    from dataclasses import replace as _replace
+
+    from parlorlab.state import Zone
+
+    st = engine.new_game(doc, seed=1)
+    zones = st.zones
+    for r in range(4):
+        for c in range(13):
+            zones = zones.put("tableau", r * 13 + c, Zone())
+    for c, card in enumerate(cards):
+        if card is None:
+            continue
+        zones = zones.put("tableau", row * 13 + c, Zone((card,), (True,)))
+    return _replace(st, zones=zones)
+
+
 # ------------------------------------------------- Yukon (YK-x): tail moves
 
 

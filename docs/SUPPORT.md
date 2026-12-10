@@ -161,6 +161,21 @@ the deal mechanic gained a `pyramid` packet option (triangular row-major deal).
 The M13 clean criterion met: every deal ends with the stock exhausted and no
 pairs left.
 
+## gaps (solitaire.turn, style gaps)
+
+**Status: plays and finishes — 1,000/1,000 seeded matches clean (2026-12-10).**
+
+The real Gaps (Montana): four rows of thirteen, all face up; the four aces are
+discarded; a gap is filled by a card of the same suit and one rank higher than
+the card to its left (a gap right of a king is dead); the deal ends when no gap
+can be filled, scored by cards left out of order; three rounds by default.
+Mechanic `solitaire.turn` style `gaps` (`_gaps_moves`/`_gaps_can_fill`/
+`_gaps_apply`/`gaps_done`); the deal mechanic gained a `rows` packet option
+(rows of `each`, row-major, `discardRanks` to a discard zone). An engine fix
+accompanies it: `_start_deal_cycle` completes a deal cycle that starts with no
+legal move (looping through score and redeal) instead of parking on a phase
+with no moves. The M13 clean criterion met.
+
 ## russian-bank, spite-and-malice (patience.turn)
 
 **russian-bank plays and finishes: both seats can stop from the first

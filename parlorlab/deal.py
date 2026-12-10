@@ -114,7 +114,7 @@ def _deal_packet(
     every card placed so `lastDealt()` resolves."""
     target = packet["to"]
     scope = zones.scopes.get(target, "shared")
-    if "columns" in packet or "distribution" in packet or "pyramid" in packet:
+    if "columns" in packet or "distribution" in packet or "pyramid" in packet or "rows" in packet:
         return _deal_columns(zones, packet, target, scope)
     if "each" in packet:
         per = int(packet["each"])
@@ -217,6 +217,26 @@ def _deal_columns(zones: Zones, packet: Mapping[str, Any], target: str, scope: s
                 zones, card = _draw_top(zones, "stock")
                 zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
                 slot += 1
+        return zones
+    if "rows" in packet:
+        # Gaps (GA-1.1): `rows` rows of `each` cards, dealt row-major, all
+        # face up; cards whose rank is in `discardRanks` go to the discard
+        # zone instead (the aces leave the play).
+        rows = int(packet["rows"])
+        per = int(packet.get("each", 0))
+        discard_ranks = set(packet.get("discardRanks", []))
+        discard_to = packet.get("discardTo", "discard")
+        slot = 0
+        for _r in range(rows):
+            for _c in range(per):
+                if len(zones.get("stock").cards) == 0:
+                    return zones
+                zones, card = _draw_top(zones, "stock")
+                if _rank(card) in discard_ranks:
+                    zones = zones.put(discard_to, None, zones.get(discard_to, None).add(card, True))
+                else:
+                    zones = zones.put(target, slot, zones.get(target, slot).add(card, True))
+                    slot += 1
         return zones
     cols = int(packet.get("columns", len(str(packet.get("distribution", "")).split("-"))))
     dist = _column_distribution(packet, cols)

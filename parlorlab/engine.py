@@ -39,21 +39,47 @@ def new_game(
 
 def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     doc = state.ruleset
-    state, dealer = first_dealer(doc, state, rng)
-    state = advance_rng(state, rng)
-    state = apply_deal(state, rng)
-    state = _reset_deal_vars(state, doc)
-    state = replace(
-        state,
-        mech={k: v for k, v in state.mech.items() if k in ("moves", "lastDealt")},
-    )
-    state = replace(
-        state, dealer=dealer, deal_index=state.deal_index, phase_index=0, trick=(), trick_number=0
-    )
-    # Skip the deal phase itself; it already ran.
-    state = _enter_first_action_phase(state)
-    state = _on_phase_enter(state)
-    return _check_end(state, after_deal=True)
+    while True:
+        state, dealer = first_dealer(doc, state, rng)
+        state = advance_rng(state, rng)
+        state = apply_deal(state, rng)
+        state = _reset_deal_vars(state, doc)
+        state = replace(
+            state,
+            mech={k: v for k, v in state.mech.items() if k in ("moves", "lastDealt")},
+        )
+        state = replace(
+            state,
+            dealer=dealer,
+            deal_index=state.deal_index,
+            phase_index=0,
+            trick=(),
+            trick_number=0,
+        )
+        # Skip the deal phase itself; it already ran.
+        state = _enter_first_action_phase(state)
+        state = _on_phase_enter(state)
+        state = _check_end(state, after_deal=True)
+        if state.finished:
+            return state
+        # A deal that starts with no legal move (a solitaire.turn phase
+        # already done, e.g. a Gaps deal with no fillable gap) must still
+        # complete its cycle. Loop instead of recursing through _after_cycle
+        # so a run of no-move deals cannot blow the stack. Only solitaire.turn
+        # styles are gated here: solitaire.golf and patience.turn have their
+        # own done checks in _advance and must not be forced through sol_done.
+        phase = _current_phase(state)
+        if phase.get("mechanic") == "solitaire.turn":
+            from .solitaire import sol_done
+
+            if sol_done(state):
+                state = _run_score_phase(state, rng)
+                state = _check_end(state, after_deal=True)
+                if state.finished:
+                    return state
+                state = replace(state, deal_index=state.deal_index + 1)
+                continue
+        return state
 
 
 def _reset_deal_vars(state: GameState, doc: Mapping[str, Any]) -> GameState:

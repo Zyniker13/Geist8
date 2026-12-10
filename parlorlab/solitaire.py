@@ -343,11 +343,104 @@ def legal_sol_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str, A
         return legal_aces_up_moves(state, params)
     if style == "pyramid":
         return _pyramid_moves(state, params)
+    if style == "gaps":
+        return _gaps_moves(state, params)
     if "waste" in state.zones.ids:
         return _klondike_moves(state, params)
     if "free" in state.zones.ids:
         return _freecell_moves(state, params)
     return _spider_moves(state, params)
+
+
+# Gaps/Montana geometry: four rows of thirteen, dealt row-major (slot
+# r*13 + c). A gap is filled by a card of the same suit and one rank higher
+# than the card to its LEFT; a gap right of a king is dead (GA-2.1).
+_GAPS_ROWS = 4
+_GAPS_PER_ROW = 13
+
+
+def _gaps_card_at(state: GameState, row: int, col: int) -> str | None:
+    """The card at (row, col), or None for a gap / off the row."""
+    if col < 0 or col >= _GAPS_PER_ROW:
+        return None
+    slot = row * _GAPS_PER_ROW + col
+    cards = state.zones.get("tableau", slot).cards
+    return cards[-1] if cards else None
+
+
+def _gaps_can_fill(state: GameState, row: int, col: int, card: str) -> bool:
+    """GA-2.1: may `card` fill the gap at (row, col)? Same suit and one rank
+    higher than the card to the LEFT of the gap; a gap right of a king (or at
+    the left edge with no left neighbour) is dead."""
+    left = _gaps_card_at(state, row, col - 1)
+    if left is None:
+        return False
+    if _rank(left) == "K":
+        return False
+    return (
+        left[-1] == card[-1]
+        and rank_index("natural", _rank(card)) == rank_index("natural", _rank(left)) + 1
+    )
+
+
+def _gaps_moves(state: GameState, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Gaps/Montana: fill each gap with a card of the same suit and one rank
+    higher than the card to its left (GA-2.1). The deal is over when no gap
+    can be filled."""
+    seat = 0
+    del params
+    moves: list[dict[str, Any]] = []
+    for row in range(_GAPS_ROWS):
+        for col in range(_GAPS_PER_ROW):
+            if _gaps_card_at(state, row, col) is not None:
+                continue  # not a gap
+            # Candidate cards: any card still in play (the tableau holds every
+            # unplayed card; the discard holds the aces, out of play).
+            for slot in range(_GAPS_ROWS * _GAPS_PER_ROW):
+                cards = state.zones.get("tableau", slot).cards
+                if not cards:
+                    continue
+                card = cards[-1]
+                if _gaps_can_fill(state, row, col, card):
+                    moves.append(
+                        {
+                            "seat": seat,
+                            "from": "tableau",
+                            "fromCol": slot,
+                            "card": card,
+                            "to": "tableau",
+                            "toCol": row * _GAPS_PER_ROW + col,
+                        }
+                    )
+    return moves
+
+
+def _gaps_apply(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
+    """Apply a gaps move: move a card into a gap."""
+    del rng
+    seat = int(move.get("seat", 0))
+    zones = state.zones
+    src = int(move["fromCol"])
+    card = str(move["card"])
+    dst = int(move["toCol"])
+    zones = zones.put("tableau", src, zones.get("tableau", src).remove_all((card,)))
+    zones = zones.put("tableau", dst, zones.get("tableau", dst).add(card, True))
+    state = replace(
+        state,
+        zones=zones,
+        log=state.log + ({"event": "fill", "seat": seat, "card": card},),
+    )
+    state = _bump_moves(state)
+    from .engine import _check_end
+
+    return _check_end(state, after_deal=False)
+
+
+def gaps_done(state: GameState) -> bool:
+    """The deal is over when no gap can be filled."""
+    from .engine import _current_phase
+
+    return not _gaps_moves(state, _current_phase(state))
 
 
 # Pyramid slot geometry: row r holds r+1 cards, row-major from slot 0.
@@ -930,6 +1023,8 @@ def apply_sol_move(state: GameState, move: dict[str, Any], rng: Any) -> GameStat
         return apply_aces_up_move(state, move, rng)
     if style == "pyramid":
         return _pyramid_apply(state, move, rng)
+    if style == "gaps":
+        return _gaps_apply(state, move, rng)
     del rng  # solitaire moves are deterministic
     seat = int(move.get("seat", 0))
     zones = state.zones
@@ -1026,6 +1121,8 @@ def sol_done(state: GameState) -> bool:
         return aces_up_done(state)
     if phase.get("params", {}).get("style") == "pyramid":
         return pyramid_done(state)
+    if phase.get("params", {}).get("style") == "gaps":
+        return gaps_done(state)
     return not legal_sol_moves(state, phase)
 
 

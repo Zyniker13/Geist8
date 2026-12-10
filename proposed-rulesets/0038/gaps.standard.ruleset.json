@@ -1,0 +1,213 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "gaps.standard",
+  "game": "gaps",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.gaps.name",
+    "default": "Gaps (Montana)"
+  },
+  "summary": {
+    "key": "game.gaps.summary",
+    "default": "Four rows of thirteen; the aces are discarded; each gap is filled by a card of the same suit and one rank higher than the card to its left. The deal is over when no gap can be filled; the rounds redeal until the rows are built up by suit."
+  },
+  "classification": {
+    "pagat": "outplay/solitaire/gaps",
+    "objective": "build-rows-by-suit",
+    "tags": [
+      "solitaire",
+      "single-player",
+      "gaps"
+    ]
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Gaps (solitaire)",
+      "url": "https://en.wikipedia.org/wiki/Gaps_(solitaire)",
+      "role": "primary"
+    },
+    {
+      "id": "morehead",
+      "title": "Morehead: Hoyle's Rules of Games (3rd ed., 2001), Gaps p.208",
+      "url": "https://www.worldcat.org/isbn/0071367857",
+      "role": "secondary"
+    },
+    {
+      "id": "runningpress",
+      "title": "Running Press: The Little Book of Solitaire (2002), Gaps p.38",
+      "url": "https://www.worldcat.org/isbn/0762413816",
+      "role": "secondary"
+    }
+  ],
+  "players": {
+    "counts": [
+      1
+    ],
+    "default": 1,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "A",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K"
+    ]
+  },
+  "options": [
+    {
+      "id": "holes",
+      "type": "int",
+      "min": 1,
+      "max": 18,
+      "default": 3,
+      "label": {
+        "key": "opt.gaps.holes",
+        "default": "Rounds (deals) per match"
+      },
+      "rules": [
+        "GA-4.1"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "GA-1.1",
+      "text": {
+        "key": "rule.gaps.1.1",
+        "default": "The deck (French 52) is dealt into four rows of thirteen, all face up; the four aces are removed and discarded from further play."
+      }
+    },
+    {
+      "id": "GA-2.1",
+      "text": {
+        "key": "rule.gaps.2.1",
+        "default": "A gap is filled by a card of the same suit and one rank higher than the card to the left of the gap; a gap at the right of a king is dead and no card can fill it."
+      }
+    },
+    {
+      "id": "GA-3.1",
+      "text": {
+        "key": "rule.gaps.3.1",
+        "default": "When no gap can be filled the round is over; the cards not in order are gathered (leaving any suit sequence) and redealt, with a gap in each row beside each suit sequence or at the row's left edge."
+      }
+    },
+    {
+      "id": "GA-4.1",
+      "text": {
+        "key": "rule.gaps.4.1",
+        "default": "The match is the option's number of rounds (three by default); the game is won when all forty-eight cards are arranged in numerical order by suit with each row's gap beside the king."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "tableau",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "discard",
+      "scope": "shared",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "moves": {
+      "scope": "deal",
+      "type": "int",
+      "initial": "0"
+    },
+    "totalLeft": {
+      "scope": "match",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "none"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GA-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "tableau",
+            "rows": 4,
+            "each": 13,
+            "allFaceUp": true,
+            "discardRanks": ["A"],
+            "discardTo": "discard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "solitaire.turn",
+      "rule": "GA-2.1",
+      "params": {
+        "style": "gaps"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "GA-4.1",
+      "params": {
+        "effects": [
+          {
+            "add": "match.totalLeft",
+            "value": "zoneAll('tableau').count()",
+            "rule": "GA-4.1"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "deal.index >= options.holes",
+    "rank": "ascending(match.totalLeft)",
+    "ties": "impossible",
+    "rule": "GA-4.1"
+  },
+  "display": {
+    "layout": "solitaire",
+    "board": "gaps",
+    "scoreSheet": [
+      "totalLeft"
+    ]
+  },
+  "ai": {
+    "profile": "solitaire.gaps",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "ga.l1-gaps",
+      "ga.l2-rows"
+    ]
+  }
+}
