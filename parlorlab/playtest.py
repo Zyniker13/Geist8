@@ -81,6 +81,11 @@ EXCEPTION_IDS = frozenset(
         # match.games stays 0 forever).
         "oh-hell.standard",
         "contract-bridge.rubber",
+        # Same naive-bidding class: the random bidder always takes the maximum
+        # legal bid (14), rarely makes it, so the bid penalty drives both team
+        # scores negative and the 62 target is never reached (Pedro's target is
+        # a cumulative 62; a set bid subtracts, so score drifts down).
+        "pedro.proposed",
     }
 )
 

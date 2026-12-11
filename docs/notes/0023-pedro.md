@@ -63,4 +63,24 @@ two is excluded from `cardPoints` so the trick-winner path never scores it.
 - `tests/test_ladder_result.py`: 2 tests (level/strain storage, and the
   no-level/strain path leaving the vars untouched).
 - `scripts/check_proposed.py`: OK.
-- 1,000-game playtest: see STATUS.md.
+- 1,000-game playtest: `pedro.proposed: 31/1000 finished (documented
+  exception), clean` — Pedro joins the naive-bidding exception class
+  (oh-hell, contract-bridge): the random bidder always takes the maximum
+  bid (14), rarely makes it, and the set penalty drives both team scores
+  negative, so the cumulative 62 target is unreachable under uniform
+  random play. docs/SUPPORT.md records the entry; the mechanics were
+  verified rule-exact separately (see below).
+
+## Scoring verification (independent of the playtest's clean verdict)
+
+A clean playtest proves no error/loop/wedge, not correct scoring, so the
+score effect was verified against the rule on single deals:
+
+- The trump two's point is attributed by a purge-phase `before` effect
+  snapshot (`deal.twoHolder[s]`); the snapshot matched the actual holder
+  of 2-of-trumps on every seed checked (1, 2, 3).
+- Seed 1's per-deal delta decodes exactly: defense team 0 wins its 6
+  trick points; the bidding team (seat 1, team 1) is set on its 14-bid
+  (−14) and holds the trump two (+1) = −13. Actual {0: 6, 1: −13}. ✓
+- `cardPoints` verified per card: trump A/J/10 = 1, pedro/low-pedro = 5,
+  non-scoring trump = 0, non-trump = 0.

@@ -280,3 +280,28 @@ interpretation.
 - **What would fix it:** a bidding policy that estimates its own trick
   count (Monte-Carlo or hand-strength heuristics), as for spades.
   Recorded for the playtester milestone with the spades entry above.
+
+## pedro.proposed (bidding phases)
+
+**Status: play legally; do not reach a finish under the harness's naive
+policies (2026-12-11).** The same class as oh-hell and bridge: Pedro /
+Cinch bids a point total (7..14) and the bidding team's score moves with
+the contract — make it and the team adds its trick points, set it and the
+team SUBTRACTS the bid (PD-5.1).
+
+- **pedro.proposed** (PD-2.1/PD-5.1): under uniform random play the
+  bidder always takes the maximum legal bid (the ladder offers every
+  higher rung and random picks one), the 6-card post-purge hands rarely
+  produce 7+ points for the declaring team, so almost every deal is set
+  and the bid penalty drives both team scores negative (a 200-deal probe
+  reached −13,711/−14,261). The cumulative 62 target is approached only
+  by bidders whose contracts are accurate.
+- The mechanics themselves are rule-exact: the purge-and-replenish
+  (dealer takes every remaining trump, conservation verified), the
+  pedro/low-pedro strengths, the trick-winner scoring, the make/set
+  score effect, and the trump two's deal-time point (the twoHolder
+  snapshot matched the actual holder on every seed checked; seed 1's
+  delta decodes exactly: defense +6, bidder −14 set + 1 trump-two = −13).
+
+- **What would fix it:** a bidding policy that estimates its own point
+  count (the pedros are known at bid time, as in oh-hell's fix list).
