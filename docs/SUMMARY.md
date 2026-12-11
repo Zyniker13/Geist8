@@ -1,4 +1,4 @@
-# Parlor Rules Lab — Summary (v0.1.0)
+# Parlor Rules Lab — Summary (v0.2.0)
 
 Parlor Rules Lab is a reference interpreter and playtester for Parlor's
 card-game ruleset format, plus worked proposals for the schema extensions
@@ -87,22 +87,68 @@ games stay blocked pending those mechanics. No rulesets landed.
 snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex`
 under an A-high game). Fixed only on the Geist8 side; `inputs/` untouched.
 
-## 0.2.0 proposals (docs-only, awaiting maintainer review)
-- **0038 — Patience profiles.** One English/Pagat standard form per patience game; 3 rulesets shipped, 7 blocked (source-unavailable profiles). See `docs/proposals/0038-patience-profiles.md` and `docs/decisions/0038-source-blocked-profiles.md`.
-- **0022 — Numeric bid-idiom.** Proposed `auction.numericBid`: bidder-chosen integer trick-count plus a suit/no-trump. Not implemented. See `docs/proposals/0022-numeric-bid-idiom.md`.
-- **0007 — Klaverjassen roem** (trick-pattern detection for the roem; one figure per round — `meld`/`end` extension). In scope.
-- **0008 — Schieber Jass push** (two-seat/partner-restricted round: forehand proposes, partner finalizes).
-- **0009 — Brisca** (mid-trick conditional actions — exchange and arrastre).
-- **0010 — Escoba** (fixed-target complement-capture: play cards to reach 15).
-- **0013 — Piquet** (comparative per-category declaration scoring + order-dependent repique/pique bonuses + strict reckoning order).
-- **0014 — Bezique** (per-card meld-reuse ledger + forced win-if-possible + Dix exchange special-card rule).
-- **0019 — Écarté** (repeated conditional proposal exchange + forced overtake + trump-king special points).
-- **0022 / 0023 — Pedro/Cinch** (purge and replenish, bury, deal-time point assignment) and **0022** numeric-bid idiom for Bid Euchre.
-- **0024 — Preferans** (post-declarer seat-restricted whist round, light play, three-currency running ledger + defenders' quota contract).
-- **0025 — Ninety-Nine (premium round)** (two-tier out-of-turn conditional overcall/raise negotiation).
-- **0026 — Ninety-Nine (adding)** (non-monotonic player-chosen running total + direction reversal + per-seat coin-economy elimination).
-- **0027 — Thirty-One (Scat)** (mid-game knock with final round, immediate declare-31 with late-claim penalty, per-seat life/penny elimination).
-- **0031 — Chinchón** (structural-meld predicate: a run of ≥7 cards wins).
-- **0037 — Michigan / Tripoli** (multi-game session wrapper: three distinct games in sequence, combined overall result).
+## 0.2.0 — shipped (the 2026-12-08 maintainer decision approved every proposal)
 
-No 0.2.0 rulesets or rulesets-changes are implemented; the tag is held on maintainer review.
+The 2026-12-08 maintainer decision approved every proposal in this lab for
+building, so 0.2.0 ships the M13–M16 mechanics as code, not just proposals.
+Every shipped ruleset passes the snapshot checker and a 1,000-game playtest.
+
+### M13 — Patience profiles (0038)
+All ten patience games built and play clean: Golf, Baker's Dozen, Forty
+Thieves, Yukon, Canfield, Aces Up, Pyramid, Gaps/Montana, La Belle Lucie,
+Accordion. The 2026-12-08 correction's "not the real games" readings of
+Golf/Forty Thieves/Baker's Dozen were redone; the seven previously blocked
+games were unblocked. See `docs/notes/0038-*.md` and decision 0038.
+
+### M14 — Tarot completion (0015, 0044)
+French Tarot, Königrufen, Dreiertarock ship on the `tarot-56` / `tarock-54`
+decks (`deck.trumps`/`deck.fool`), two-phase trick play, the Excuse, and
+bouts. The Cavalier token is `N` per the 2026-12-10 maintainer decision
+(decision 0042).
+
+### M15 — Numeric bids (0022)
+Bid Euchre ships on `auction.numericBid` (decision 0045): a bidder-chosen
+integer trick-count plus a suit, strict count increase.
+
+### M16 — one mechanic per milestone
+Shipped (each 1,000-game playtest clean unless noted):
+- **0007 Klaverjassen** — `trick.hasRun`/`trick.hasFour` set predicates (roem).
+- **0008 Schieber Jass** — the two-seat push (`auction.nextTurn`).
+- **0010 Escoba** — `capture.match: "complement"` (capture-to-15).
+- **0014 Bezique** — the per-card meld-reuse ledger + forced win (decision 0057).
+- **0031 Chinchón** — `goOut.when: "runOf"` (run-of-seven go-out).
+- **0019 Écarté** — `exchange.proposal` (the propose/buy/reject loop) +
+  Stichzwang via `follow.mode: "overtake"` (decisions 0058, 0052).
+- **0023 Pedro/Cinch** — `exchange.purge` + the ladder's level/strain stores
+  (decision 0059); ships as a documented naive-bidding exception (SUPPORT.md).
+- **0025 Ninety-Nine (Trick Game)** — `auction.premium` (two-tier
+  declare/reveal) + `exchange.discardTo` `toSeat` (decision 0061).
+- **0026 Ninety-Nine (Adding)** — `pile.adding` (non-monotonic running total,
+  direction reversal, penny elimination; decision 0062).
+- **0027 Thirty-One** — `draw.turn` `declare` (declare-31) + the life/penny
+  elimination (decision 0063).
+- **0009 Brisca** — the `where(c, expr)` card selector (decision 0049); the
+  mid-trick timing and arrastre stay blocked.
+- **0013 Piquet** — comparative declaration scoring is expressible; the
+  order-dependent repique/pique stays blocked (decision 0051).
+
+Stay blocked after honest attempts (each with a decision record):
+- **0024 Preferans** — play-in-the-light (one seat plays two hands; the
+  `dummy` spec controls one seat) and the three-tier whist/pool/dump ledger
+  (per-trick inter-seat payments). Decision 0060.
+- **0037 Michigan / Tripoli** — the three-part session wrapper (a top-level
+  engine change: loader branch + session game loop + schema delta). Decisions
+  0054 and the blocker test `tests/test_michigan_session_blocker.py`.
+
+## Coverage
+- 34 catalogue rulesets play end to end (docs/PLAYTEST.md).
+- 38 proposed rulesets (1000-game playtests; Pedro is a documented
+  naive-bidding exception, the rest zero findings).
+- Blocked records after honest attempts: Piquet repique (0051), Preferans
+  light play + ledger (0060), Michigan three-part session (0054). See
+  docs/decisions/ and inputs/docs/COVERAGE.md.
+
+## Known findings
+`findings/catalogue-strength-defs-assume-ace-high.json` — eight Geist3
+snapshot rulesets mis-rank the ace in trick strength (bare `rankIndex`
+under an A-high game). Fixed only on the Geist8 side; `inputs/` untouched.
