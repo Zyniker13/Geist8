@@ -167,6 +167,15 @@ def _set_result(
     state = _store(state, result.get("contract", "deal.contract"), contract, ctx)
     declarer = _declarer_of(state, last, history)
     state = _store(state, result.get("declarer", {}).get("set", "deal.declarer"), declarer, ctx)
+    # The winning level and strain are also storable on their own addresses
+    # (Pedro's bid is a point total whose level names the contract size and
+    # whose strain names trumps; a ruleset that needs one part alone — not
+    # the concatenated contract string — stores it here instead of parsing).
+    for key, addr in (("level", result.get("level")), ("strain", result.get("strain"))):
+        if addr is None:
+            continue
+        addr = addr.get("set") if isinstance(addr, dict) else addr
+        state = _store(state, str(addr), last[key], ctx)
     state = replace(state, mech={**state.mech, "ladder_done": True})
     state = replace(
         state,

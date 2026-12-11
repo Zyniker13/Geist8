@@ -1,0 +1,222 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pedro.proposed",
+  "game": "pedro",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {"key": "game.pedro.name", "default": "Pedro / Cinch"},
+  "summary": {
+    "key": "game.pedro.summary",
+    "default": "A four-player point-trick game on the 52-card pack: a 7-to-14 bid of points, the purge-and-replenish, the pedro (trump five) worth five, and the low pedro (the other five of trumps' colour) also trump; partners in fixed partnerships; the first team to 62 wins."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/point-trick/pedro",
+    "objective": "capture-points",
+    "tags": ["trick-taking", "point-trick", "four-player", "partnerships", "bid", "purge"]
+  },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Pedro", "url": "https://www.pagat.com/allfours/pedro.html", "role": "primary"},
+    {"id": "decision", "title": "Catalogue decision 0023", "url": "https://example.com/decision-0023", "role": "context"}
+  ],
+  "players": {"counts": [4], "default": 4, "teams": "partnershipOpposite"},
+  "deck": {"base": "french-52"},
+  "orders": {
+    "natural": ["A", "K", "Q", "J", "10", "9", "8", "7", "6", "5", "4", "3", "2"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 70,
+      "default": 62,
+      "label": {"key": "opt.pedro.target", "default": "Game points to win"},
+      "rules": ["PD-5.1"]
+    }
+  ],
+  "rules": [
+    {"id": "PD-1.1", "text": {"key": "rule.pd.1.1", "default": "Nine cards are dealt to each player; the remaining sixteen form the talon."}},
+    {"id": "PD-2.1", "text": {"key": "rule.pd.2.1", "default": "Starting at the dealer's left, each player bids a point total between 7 and 14 or passes, each bid strictly higher than the last; the highest bidder names the trump suit. If every other player passes, the dealer must bid 7."}},
+    {"id": "PD-3.1", "text": {"key": "rule.pd.3.1", "default": "Everyone discards all their non-trump cards; the dealer takes all the trumps left in the talon plus enough cards to reach six (the dealer may hold more than six); the other players are dealt back up to six."}},
+    {"id": "PD-3.2", "text": {"key": "rule.pd.3.2", "default": "The pedro (the five of trumps) and the low pedro (the five of the other suit of trumps' colour) both count as trumps, ranking between the six and the four."}},
+    {"id": "PD-4.1", "text": {"key": "rule.pd.4.1", "default": "Nine tricks are played; the highest trump wins, else the highest card of the led suit; the trick winner leads next."}},
+    {"id": "PD-5.1", "text": {"key": "rule.pd.5.1", "default": "Scoring cards: the trump ace, jack, ten and two score 1 each, and the two pedros score 5 each — 14 points a deal. The trump two's point goes to the team of the player it was dealt to. The bidding team scores the points it wins if it made its bid, otherwise it loses the bid; the opponents always score what they win. The first team to the target wins."}}
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "talon", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "discard", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "teamMatch", "type": "int", "initial": "0"},
+    "trickPoints": {"scope": "teamDeal", "type": "int", "initial": "0"},
+    "tricksWon": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "contract": {"scope": "deal", "type": "string?", "initial": "null"},
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "bid": {"scope": "deal", "type": "int", "initial": "0"},
+    "trump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "twoHolder": {"scope": "seatDeal", "type": "seat?", "initial": "null"}
+  },
+  "defs": {
+    "isPedro(c: card) -> bool": "deal.trump != null && c.rank == '5' && c.suit == deal.trump",
+    "isLowPedro(c: card) -> bool": "deal.trump != null && c.rank == '5' && c.suit != deal.trump && colorOf(c.suit) == colorOf(deal.trump)",
+    "isTrump(c: card) -> bool": "deal.trump != null && (c.suit == deal.trump || isLowPedro(c))",
+    "suitOf(c: card) -> suit": "isLowPedro(c) ? deal.trump : c.suit",
+    "strength(c: card) -> int": "isPedro(c) ? 105 : isLowPedro(c) ? 104 : isTrump(c) ? c.rank == 'A' ? 114 : c.rank == 'K' ? 113 : c.rank == 'Q' ? 112 : c.rank == 'J' ? 111 : c.rank == '10' ? 110 : c.rank == '9' ? 109 : c.rank == '8' ? 108 : c.rank == '7' ? 107 : c.rank == '6' ? 106 : c.rank == '4' ? 103 : c.rank == '3' ? 102 : 101 : c.rank == 'A' ? 100 : c.rank == 'K' ? 99 : c.rank == 'Q' ? 98 : c.rank == 'J' ? 97 : c.rank == '10' ? 96 : c.rank == '9' ? 95 : c.rank == '8' ? 94 : c.rank == '7' ? 93 : c.rank == '6' ? 92 : c.rank == '5' ? 91 : c.rank == '4' ? 90 : c.rank == '3' ? 89 : 88",
+    "cardPoints(c: card) -> int": "isPedro(c) ? 5 : isLowPedro(c) ? 5 : isTrump(c) ? (c.rank == 'A' ? 1 : c.rank == 'J' ? 1 : c.rank == '10' ? 1 : 0) : 0"
+  },
+  "setup": {"dealerRotation": "left", "firstDealer": "random"},
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PD-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 9},
+          {"to": "talon", "count": 16, "faceDown": true}
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.ladder",
+      "rule": "PD-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "ladder": {"levels": [7, 8, 9, 10, 11, 12, 13, 14], "strains": ["H", "D", "C", "S"]},
+        "end": {"consecutivePassesAfterBid": 1},
+        "allPass": {"action": "end"},
+        "result": {
+          "contract": "deal.contract",
+          "declarer": {"set": "deal.declarer"},
+          "level": "deal.bid",
+          "strain": "deal.trump"
+        },
+        "calls": ["bid", "pass"]
+      }
+    },
+    {
+      "id": "purge",
+      "mechanic": "exchange.purge",
+      "rule": "PD-3.1",
+      "before": [
+        {
+          "forEach": "s",
+          "do": [
+            {
+              "set": "deal.twoHolder[s]",
+              "to": "hand(s).exists(c, c.rank == '2' && c.suit == deal.trump) ? s : (zone('talon').exists(c, c.rank == '2' && c.suit == deal.trump) && s == dealer ? s : null)"
+            }
+          ]
+        }
+      ],
+      "params": {
+        "keepIf": "isTrump(c)",
+        "talon": "talon",
+        "discardTo": "discard",
+        "refillTo": 6,
+        "dealer": {"takeAllIf": "isTrump(c)", "fillTo": 6}
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "PD-4.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "suitOf": "suitOf",
+        "strength": "strength",
+        "follow": {"mustFollow": true, "rule": "PD-4.1"},
+        "firstLeader": "deal.declarer",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PD-4.1",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toSeat": "trick.winner",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[team(trick.winner)]",
+            "value": "trick.sum(c, cardPoints(c))",
+            "rule": "PD-5.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "PD-5.1",
+      "params": {
+        "effects": [
+          {
+            "let": "bidTeam",
+            "be": "team(deal.declarer)"
+          },
+          {
+            "let": "defTeam",
+            "be": "1 - bidTeam"
+          },
+          {
+            "let": "bidPoints",
+            "be": "deal.trickPoints[bidTeam]"
+          },
+          {
+            "let": "defPoints",
+            "be": "deal.trickPoints[defTeam]"
+          },
+          {
+            "let": "made",
+            "be": "bidPoints >= deal.bid"
+          },
+          {
+            "if": "made",
+            "then": [
+              {"add": "match.score[bidTeam]", "value": "bidPoints", "rule": "PD-5.1"}
+            ],
+            "else": [
+              {"add": "match.score[bidTeam]", "value": "-1 * deal.bid", "rule": "PD-5.1"}
+            ]
+          },
+          {"add": "match.score[defTeam]", "value": "defPoints", "rule": "PD-5.1"},
+          {
+            "for": "s",
+            "in": "seats()",
+            "do": [
+              {
+                "if": "deal.twoHolder[s] != null",
+                "then": [
+                  {
+                    "add": "match.score[team(deal.twoHolder[s])]",
+                    "value": "1",
+                    "rule": "PD-5.1"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "PD-5.1"
+  },
+  "display": {"layout": "four-players", "scoreSheet": ["score"]},
+  "ai": {"profile": "random", "params": {}}
+}
