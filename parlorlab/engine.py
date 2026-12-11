@@ -246,6 +246,7 @@ def _register_mechanics() -> None:
         "memory",
         "oldmaid",
         "passing",
+        "premium",
         "proposal",
         "purge",
         "show",
@@ -389,6 +390,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
         from .purge import purge_done
 
         if not purge_done(state):
+            return state
+    if phase.get("mechanic") == "auction.premium":
+        from .premium import premium_done
+
+        if not premium_done(state):
             return state
     if phase.get("mechanic") == "count-play":
         from .countplay import count_play_done

@@ -80,8 +80,18 @@ def apply_discard_move(state: Any, move: dict[str, Any], rng: Any) -> Any:
     zones = state.zones
     hand = zones.get("hand", seat).remove_all(tuple(cards))
     zones = zones.put("hand", seat, hand)
-    dest = zones.get(params.get("to", "crib"), None)
-    zones = zones.put(params.get("to", "crib"), None, dest.extend(tuple(cards), False))
+    # Ninety-Nine (0025): `toSeat` names a seat-scoped destination zone — the
+    # discarded cards go to the ACTING seat's own zone (each seat's bid-cards
+    # live in its own face-down zone, the bid derived from that composition).
+    # Without `toSeat` the destination is the shared zone (the crib default).
+    to_seat = params.get("toSeat")
+    dest_zone = params.get("to", "crib")
+    if to_seat == "seat" or to_seat == dest_zone:
+        dest_owner: Any = seat
+    else:
+        dest_owner = None
+    dest = zones.get(dest_zone, dest_owner)
+    zones = zones.put(dest_zone, dest_owner, dest.extend(tuple(cards), False))
     # Piquet (decision 0056): replaceFrom draws the same number of cards back
     # from the talon (the source zone), so the hand size is restored.
     replace_from = params.get("replaceFrom")

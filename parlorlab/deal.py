@@ -198,8 +198,10 @@ def apply_deal(state: GameState, rng: random.Random) -> GameState:
     if then:
         from .context import build_ctx
         from .effects import run_effects
+        from .trick import _load_defs
 
         state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
         state = run_effects(state, then, ctx)
     log_entry = {"event": "deal", "seats": state.num_seats}
     return replace(state, log=state.log + (log_entry,))

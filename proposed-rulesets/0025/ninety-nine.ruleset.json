@@ -1,0 +1,186 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "ninety-nine.trickgame",
+  "game": "ninety-nine",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {"key": "game.ninety-nine.name", "default": "Ninety-Nine (Trick Game)"},
+  "summary": {
+    "key": "game.ninety-nine.summary",
+    "default": "A three-player exact-bid trick game on the French 36 pack: each player lays aside three face-down bid-cards whose suit-values encode a secret target trick count; a premium declare/reveal round may expose a bid for a bonus; the first deal is no-trump, later deals' trumps come from how many contracts succeeded last time; the first to 100 wins."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/exact-bid/ninety-nine",
+    "objective": "fulfill-contract",
+    "tags": ["trick-taking", "three-player", "exact-bid", "secret-bid", "premium", "french-36"]
+  },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Ninety-Nine", "url": "https://www.pagat.com/exact/99.html", "role": "primary"},
+    {"id": "parlett", "title": "Parlett: The Original Card Games", "url": "https://example.com/parlett-original", "role": "secondary"}
+  ],
+  "players": {"counts": [3], "default": 3, "teams": "none"},
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C", "2D", "2H", "2S", "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S"
+    ]
+  },
+  "orders": {"natural": ["A", "K", "Q", "J", "10", "9", "8", "7", "6"]},
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 100,
+      "max": 100,
+      "default": 100,
+      "label": {"key": "opt.ninety-nine.target", "default": "Game points to win"},
+      "rules": ["NN-6.1"]
+    }
+  ],
+  "rules": [
+    {"id": "NN-1.1", "text": {"key": "rule.nn.1.1", "default": "Twelve cards are dealt to each player from the 36-card pack; each lays aside three bid-cards face-down. The sum of the bid-cards' suit-values (clubs 3, diamonds 2, hearts 1, spades 0) is the secret target trick count; the remaining nine cards are played to tricks."}},
+    {"id": "NN-2.1", "text": {"key": "rule.nn.2.1", "default": "The first deal is played no-trump. Each later deal's trump suit is set by how many players fulfilled their previous contract: clubs if all three, hearts if two, spades if one, diamonds if none."}},
+    {"id": "NN-3.1", "text": {"key": "rule.nn.3.1", "default": "A premium: the player left of the dealer may declare (turn the bid-cards face-up) or reveal (expose the whole hand); a reveal overcalls a declare and the declare-holder may raise to a revelation in response. A successful premium bidder scores 30 for a declaration or 60 for a revelation; on failure each opponent scores that premium."}},
+    {"id": "NN-4.1", "text": {"key": "rule.nn.4.1", "default": "The player at the dealer's left leads first; follow suit if possible; the highest trump else the highest card of the led suit wins; the winner leads next."}},
+    {"id": "NN-5.1", "text": {"key": "rule.nn.5.1", "default": "Each deal scores three components: trick score (1 point per trick taken), contract score (10 if all three fulfilled their contracts, 20 if two, 30 if one), and the premium score. A player reaching 100 or more wins the game."}},
+    {"id": "NN-6.1", "text": {"key": "rule.nn.6.1", "default": "The first player to the target wins the game."}}
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "bidCards", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"},
+    "tricksWon": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "trump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "succeeded": {"scope": "deal", "type": "int", "initial": "0"},
+    "prevSucceeded": {"scope": "match", "type": "int", "initial": "0"},
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "premium": {"scope": "deal", "type": "string?", "initial": "null"}
+  },
+  "defs": {
+    "suitValue(s: suit) -> int": "s == 'C' ? 3 : s == 'D' ? 2 : s == 'H' ? 1 : 0",
+    "bidValue(s: seat) -> int": "zone('bidCards', s).sum(c, suitValue(c.suit))",
+    "strength(c: card) -> int": "c.suit == deal.trump ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "trumpFromPrevious() -> suit?": "match.prevSucceeded == 3 ? 'C' : match.prevSucceeded == 2 ? 'H' : match.prevSucceeded == 1 ? 'S' : 'D'"
+  },
+  "setup": {"dealerRotation": "left", "firstDealer": "random"},
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "NN-1.1",
+      "params": {
+        "packets": [{"to": "hand", "each": 12}],
+        "then": [
+          {"set": "deal.trump", "to": "deal.index == 0 ? null : trumpFromPrevious()"}
+        ]
+      }
+    },
+    {
+      "id": "bidCards",
+      "mechanic": "exchange.discardTo",
+      "rule": "NN-1.1",
+      "params": {"count": 3, "to": "bidCards", "toSeat": "bidCards"}
+    },
+    {
+      "id": "premium",
+      "mechanic": "auction.premium",
+      "rule": "NN-3.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "calls": ["pass", "declare", "reveal"],
+        "raiseCalls": ["reveal"]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "NN-4.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "strength": "strength",
+        "follow": {"mustFollow": true, "rule": "NN-4.1"},
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "NN-4.1",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}
+          },
+          {"add": "deal.tricksWon[trick.winner]", "value": "1", "rule": "NN-5.1"}
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "NN-5.1",
+      "before": [
+        {
+          "forEach": "s",
+          "do": [
+            {"set": "deal.bid[s]", "to": "bidValue(s)", "rule": "NN-1.1"}
+          ]
+        }
+      ],
+      "params": {
+        "effects": [
+          {
+            "forEach": "s",
+            "do": [
+              {"add": "match.score[s]", "value": "deal.tricksWon[s]", "rule": "NN-5.1"}
+            ]
+          },
+          {
+            "let": "made",
+            "be": "seats().filter(s, deal.tricksWon[s] >= deal.bid[s]).count(s, true)"
+          },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "deal.tricksWon[s] >= deal.bid[s]",
+                "then": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "made == 3 ? 10 : made == 2 ? 20 : 30",
+                    "rule": "NN-5.1"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "if": "deal.premium != null",
+            "then": [
+              {"if": "deal.tricksWon[deal.declarer] >= deal.bid[deal.declarer]",
+               "then": [{"add": "match.score[deal.declarer]", "value": "deal.premium == 'reveal' ? 60 : 30", "rule": "NN-5.1"}],
+               "else": [{"for": "o", "in": "seats()", "do": [
+                 {"if": "o != deal.declarer", "then": [{"add": "match.score[o]", "value": "deal.premium == 'reveal' ? 60 : 30", "rule": "NN-5.1"}]}
+               ]}]}
+            ]
+          },
+          {"set": "match.prevSucceeded", "to": "seats().filter(s, deal.tricksWon[s] >= deal.bid[s]).count(s, true)", "rule": "NN-2.1"}
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "NN-6.1"
+  },
+  "display": {"layout": "three-players", "scoreSheet": ["score"]},
+  "ai": {"profile": "random", "params": {}}
+}
