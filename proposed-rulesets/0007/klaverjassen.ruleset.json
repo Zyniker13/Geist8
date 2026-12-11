@@ -1,0 +1,240 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "klaverjassen.standard",
+  "game": "klaverjassen",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.klaverjassen.name",
+    "default": "Klaverjassen (Amsterdam)"
+  },
+  "summary": {
+    "key": "game.klaverjassen.summary",
+    "default": "A four-player partnership point-trick game on the 32-card Piquet pack: the trump suit is bid, the jack and nine of trump are the highest cards, and the team winning a trick claims roem bonus points for the runs and four-of-a-kind its cards form."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/klaverjassen",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "partnership", "trump", "point-trick", "roem"]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Klaverjassen",
+      "url": "https://www.pagat.com/jass/klaverjassen.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [4],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C", "2D", "2H", "2S",
+      "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S",
+      "5C", "5D", "5H", "5S",
+      "6C", "6D", "6H", "6S"
+    ]
+  },
+  "orders": {
+    "natural": ["7", "8", "9", "10", "J", "Q", "K", "A"],
+    "roem": ["7", "8", "9", "10", "J", "Q", "K", "A"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 100,
+      "max": 1000,
+      "default": 500,
+      "label": {
+        "key": "opt.klaverjassen.target",
+        "default": "Game ends at"
+      },
+      "rules": ["KJ-6.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "KJ-1.1",
+      "text": {
+        "key": "rule.kj.1.1",
+        "default": "The 32-card Piquet pack (sevens through aces) is dealt out, eight cards to each of the four players."
+      }
+    },
+    {
+      "id": "KJ-2.1",
+      "text": {
+        "key": "rule.kj.2.1",
+        "default": "The trump suit is bid in turn; the jack and nine of the trump suit are the highest trumps, then ace, ten, king, queen, and the remaining cards in natural order."
+      }
+    },
+    {
+      "id": "KJ-3.1",
+      "text": {
+        "key": "rule.kj.3.1",
+        "default": "You must follow the suit led if you can."
+      }
+    },
+    {
+      "id": "KJ-4.1",
+      "text": {
+        "key": "rule.kj.4.1",
+        "default": "The team winning a trick claims roem for the combinations its cards form: a run of three (20) or four (50) in the roem order, four of a kind (100, or 200 for jacks), and the king and queen of trump (20)."
+      }
+    },
+    {
+      "id": "KJ-5.1",
+      "text": {
+        "key": "rule.kj.5.1",
+        "default": "Each side scores the card points of the tricks it wins (ten for the last trick) plus its roem."
+      }
+    },
+    {
+      "id": "KJ-6.1",
+      "text": {
+        "key": "rule.kj.6.1",
+        "default": "The first partnership to reach the target wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "team", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "teamMatch", "type": "int", "initial": "0"},
+    "trump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "passed": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "roem": {"scope": "deal", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "isRight(c: card) -> bool": "deal.trump != null && c.rank == 'J' && c.suit == deal.trump",
+    "isLeft(c: card) -> bool": "deal.trump != null && c.rank == '9' && c.suit == deal.trump",
+    "suitOf(c: card) -> suit": "isLeft(c) ? deal.trump : c.suit",
+    "strength(c: card) -> int": "isRight(c) ? 100 : isLeft(c) ? 99 : c.suit == deal.trump ? c.rank == 'A' ? 98 : c.rank == '10' ? 97 : c.rank == 'K' ? 96 : c.rank == 'Q' ? 95 : rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 4 : (c.rank == '10' ? 3 : (c.rank == 'K' ? 2 : (c.rank == 'Q' ? 2 : (c.rank == 'J' ? 2 : (c.rank == '9' ? 1 : 0)))))",
+    "roemPoints(c: card) -> int": "0"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "KJ-1.1",
+      "params": {
+        "packets": [{"to": "hand", "each": 8}]
+      }
+    },
+    {
+      "id": "contract",
+      "mechanic": "auction.rounds",
+      "rule": "KJ-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {
+                "id": "pass",
+                "allowed": "deal.passed[seat] == false",
+                "sets": [{"set": "deal.passed[seat]", "to": "true"}]
+              },
+              {
+                "id": "name",
+                "param": "suit",
+                "paramValues": ["H", "D", "C", "S"],
+                "allowed": "deal.passed[seat] == false",
+                "sets": [
+                  {"set": "deal.trump", "to": "param"},
+                  {"set": "deal.declarer", "to": "seat"}
+                ]
+              }
+            ]
+          }
+        ],
+        "allPass": {"action": "redeal"}
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "KJ-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "suitOf": "suitOf",
+        "strength": "strength",
+        "follow": {"mustFollow": true, "rule": "KJ-3.1"},
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"}},
+          {
+            "if": "trick.hasRun('roem', 'H', 4) || trick.hasRun('roem', 'D', 4) || trick.hasRun('roem', 'C', 4) || trick.hasRun('roem', 'S', 4)",
+            "then": [{"add": "deal.roem", "value": "50"}]
+          },
+          {
+            "if": "!trick.hasRun('roem', 'H', 4) && !trick.hasRun('roem', 'D', 4) && !trick.hasRun('roem', 'C', 4) && !trick.hasRun('roem', 'S', 4) && (trick.hasRun('roem', 'H', 3) || trick.hasRun('roem', 'D', 3) || trick.hasRun('roem', 'C', 3) || trick.hasRun('roem', 'S', 3))",
+            "then": [{"add": "deal.roem", "value": "20"}]
+          },
+          {
+            "if": "trick.hasFour('H') || trick.hasFour('D') || trick.hasFour('C') || trick.hasFour('S')",
+            "then": [{"add": "deal.roem", "value": "100"}]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "KJ-5.1",
+      "params": {
+        "effects": [
+          {"let": "t", "be": "tricksWon(team(deal.declarer))"},
+          {
+            "if": "t == 8",
+            "then": [
+              {"add": "match.score[team(deal.declarer)]", "value": "deal.roem + 100"}
+            ],
+            "rule": "KJ-5.1",
+            "else": [
+              {"add": "match.score[team(deal.declarer)]", "value": "deal.roem"}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "KJ-6.1"
+  },
+  "display": {
+    "layout": "fourAroundPartners",
+    "scoreSheet": ["score"],
+    "showTrump": true,
+    "showContract": true
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}
