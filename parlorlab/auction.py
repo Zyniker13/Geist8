@@ -331,11 +331,39 @@ def apply_auction_call(state: Any, move: dict[str, Any], rng: Any) -> Any:
     state = replace(state, log=state.log + ({"event": "call", "seat": seat, "call": move["call"]},))
     # advance the rotation; when every seat has called once in this round,
     # either the auction ends (endWhen) or the next round opens.
-    turn = (seat + 1) % state.num_seats
+    # Decision 0048 (Schieber Jass push): a call may carry `nextTurn`, an
+    # expression evaluated with the acting seat bound, to route the turn to a
+    # named seat instead of the adjacent one — the push is a two-seat
+    # negotiation (forehand proposes, then forehand's partner finalizes), so
+    # the partner's call sets nextTurn to close the round.
+    next_turn_expr = call.get("nextTurn")
+    if next_turn_expr:
+        state2, ctx2 = build_ctx(state)
+        _load_defs(state2, ctx2)
+        inner2 = EvalContext(
+            lookup=lambda n: seat if n == "seat" else ctx2.lookup(n),
+            functions=ctx2.functions,
+        )
+        try:
+            turn = int(evaluate_source(str(next_turn_expr), inner2))
+        except Exception:
+            turn = (seat + 1) % state.num_seats
+    else:
+        turn = (seat + 1) % state.num_seats
     called = int(state.mech.get("auction_calls", 0)) + 1
     state = replace(state, mech={**state.mech, "auction_turn": turn, "auction_calls": called})
     end_when = rnd.get("endWhen", params.get("endWhen"))
     if end_when:
+        # Rebuild the context AFTER the call's sets so endWhen sees the values
+        # the call wrote (the same staleness class the M6 score-phase fix and
+        # the anytime `closes`/`after` re-read addressed): a two-seat push's
+        # finalize sets deal.finalized, and endWhen must see it to close.
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        inner = EvalContext(
+            lookup=lambda n: call_view if n == "call" else (seat if n == "seat" else ctx.lookup(n)),
+            functions=ctx.functions,
+        )
         try:
             if bool(evaluate_source(str(end_when), inner)):
                 return _close_auction(state, params)
