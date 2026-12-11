@@ -8,7 +8,7 @@ from typing import Any
 from .context import build_ctx
 from .effects import run_effects
 from .engine import MoveError, applier, handler
-from .expr import evaluate, evaluate_source
+from .expr import EvalContext, evaluate, evaluate_source
 from .state import Card, GameState, Seat
 
 
@@ -177,7 +177,140 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
         ):
             for kind, meld, points in _legal_meld_declarations(state, params, turn_seat):
                 moves.append({"seat": turn_seat, "meld": meld, "meldKind": kind, "points": points})
+    # Proposal 0009 (M18, Brisca): mid-trick, out-of-turn conditional
+    # actions. A `midTrick` block offers calls to ANY seat whose `allowed`
+    # holds (not only on the acting seat's turn):
+    #   exchange — the seat's `give` cards leave its hand for a zone and its
+    #     `take` cards come back (the seven-of-trumps exchange); offered
+    #     while a trick is being played.
+    #   force (the arrastre) — offered to the LEADER on their LEAD (an empty
+    #     trick) holding the trigger card; it forces every seat that has not
+    #     yet played in the trick to play a card matching `forceExpr` (their
+    #     best trump), gated in _legal_cards via mech["midtrick_force"].
+    mid = params.get("midTrick")
+    if isinstance(mid, dict):
+        moves.extend(_mid_trick_moves(state, params, mid, trick))
     return moves
+
+
+def _mid_trick_moves(
+    state: GameState,
+    params: dict[str, Any],
+    mid: dict[str, Any],
+    trick: tuple[tuple[Seat, Card], ...],
+) -> list[dict[str, Any]]:
+    """The out-of-turn calls a `midTrick` block offers (0009)."""
+    out: list[dict[str, Any]] = []
+    state, ctx = build_ctx(state)
+    _load_defs(state, ctx)
+    ex = mid.get("exchange")
+    if isinstance(ex, dict) and trick:
+        for seat in range(state.num_seats):
+            inner = EvalContext(lookup=_seat_lookup(ctx, seat), functions=ctx.functions)
+            if str(ex.get("allowed", "true")) != "true" and not _truthy(
+                evaluate_source(str(ex["allowed"]), inner)
+            ):
+                continue
+            out.append({"seat": seat, "call": "exchange"})
+    force = mid.get("force")
+    if isinstance(force, dict) and not trick:
+        # The arrastre fires on the leader's lead of the trigger card.
+        leader_seat = state.mech.get("leader")
+        if leader_seat is None:
+            leader_seat = _first_leader(state, params)
+        if leader_seat is not None:
+            inner = EvalContext(lookup=_seat_lookup(ctx, leader_seat), functions=ctx.functions)
+            if str(force.get("allowed", "true")) == "true" or _truthy(
+                evaluate_source(str(force["allowed"]), inner)
+            ):
+                out.append({"seat": int(leader_seat), "call": "force"})
+    return out
+
+
+def _seat_lookup(ctx: Any, seat: Seat) -> Any:
+    """An eval lookup with `seat` bound to the acting seat (proposal 0006)."""
+
+    def lookup(name: str) -> Any:
+        return seat if name == "seat" else ctx.lookup(name)
+
+    return lookup
+
+
+def _truthy(value: Any) -> bool:
+    from .expr import _truthy as _t
+
+    return _t(value)
+
+
+def _apply_mid_trick(state: GameState, move: dict[str, Any], params: dict[str, Any]) -> GameState:
+    """Run a mid-trick out-of-turn call (proposal 0009)."""
+    mid = params.get("midTrick", {})
+    seat = int(move["seat"])
+    call = str(move["call"])
+    if call == "exchange":
+        ex = mid.get("exchange", {})
+        state, ctx = build_ctx(state)
+        _load_defs(state, ctx)
+        give = _selected_cards(
+            state, {"from": ex.get("from", "hand"), "cards": ex.get("give", "all")}, ctx
+        )
+        state = _move_cards(state, seat, give, ex.get("to", "discard"), ex.get("toSeat"))
+        take_spec = ex.get("take", "top(1)")
+        take_from = ex.get("takeFrom", "stock")
+        take = _selected_cards(state, {"from": take_from, "cards": take_spec}, ctx)
+        state = _move_cards(
+            state, seat, (), ex.get("to", "discard"), None, take=take, take_from=take_from
+        )
+        state = replace(
+            state,
+            log=state.log + ({"event": "midTrickExchange", "seat": seat},),
+        )
+        return state
+    if call == "force":
+        # The arrastre: mark the trick forced so the remaining seats must
+        # play a card matching forceExpr (gated in _legal_cards).
+        force = mid.get("force", {})
+        state = replace(
+            state,
+            mech={**state.mech, "midtrick_force": str(force.get("forceExpr", "true"))},
+            log=state.log + ({"event": "arrastre", "seat": seat},),
+        )
+        return state
+    raise MoveError(f"unknown mid-trick call {call!r}")
+
+
+def _move_cards(
+    state: GameState,
+    seat: Seat,
+    give: tuple[Card, ...],
+    to_zone: str,
+    to_seat: Any,
+    take: tuple[Card, ...] = (),
+    take_from: str | None = None,
+) -> GameState:
+    """Move `give` cards from the seat's hand to `to_zone`, and move `take`
+    cards from `take_from` into the seat's hand (the seven exchange: the 7
+    of trump out, the turned trump card in). The take REMOVES from its
+    source — leaving them there would mint a card (conservation drift)."""
+    zones = state.zones
+    hand = zones.get("hand", seat)
+    if give:
+        hand = hand.remove_all(give)
+    zones = zones.put("hand", seat, hand)
+    if give:
+        dest = zones.get(to_zone, None)
+        zones = zones.put(to_zone, None, dest.extend(give, True))
+    if take and take_from:
+        source, drawn = zones.get(take_from, None).take_top(len(take))
+        zones = zones.put(take_from, None, source)
+        zones = zones.put("hand", seat, zones.get("hand", seat).extend(drawn, True))
+    return replace(state, zones=zones)
+
+
+def _selected_cards(state: GameState, move: dict[str, Any], ctx: Any) -> tuple[Card, ...]:
+    from .effects import _selected_cards as _sel
+
+    return _sel(state, move, ctx)
 
 
 def _legal_meld_declarations(
@@ -285,6 +418,21 @@ def _legal_cards(
             expr = spec.get("expr")
             if expr:
                 allowed = [c for c in allowed if _play_expr(state, params, expr, c, seat, trick)]
+    # Proposal 0009 (M18, Brisca arrastre): a `force` call set
+    # mech["midtrick_force"] to a card-class expression; every seat that has
+    # not yet played in the current trick must play a card matching it (their
+    # best trump, or best card if void of trump). The gate lifts when the
+    # trick ends (_finish_trick clears the flag). The expression binds the
+    # card as `c` (the where()-selector convention) via _force_expr.
+    force_expr = state.mech.get("midtrick_force")
+    if force_expr and trick:
+        played = {s for s, _ in trick}
+        if seat not in played:
+            matching = [
+                c for c in allowed if _force_expr(state, params, str(force_expr), c, seat, trick)
+            ]
+            if matching:
+                allowed = matching
     if not trick and not allowed:
         allowed = list(hand)  # "otherwise": any — nothing legal by expr, allow all
     return allowed
@@ -370,6 +518,38 @@ def _play_expr(
         return True
 
 
+def _force_expr(
+    state: GameState,
+    params: dict[str, Any],
+    expr: str,
+    card: Card,
+    seat: Seat,
+    trick: tuple[tuple[Seat, Card], ...],
+) -> bool:
+    """Evaluate the arrastre's force expression with the card bound as `c`
+    (the where()-selector convention, proposal 0009) and as `card`. Unlike
+    _play_expr (which binds only `card` and lets a stray `c` error out to
+    True), a force expression that fails to evaluate allows the card — the
+    arrastre forces a class, and an unparseable class forces nothing."""
+    from .expr import EvalContext
+
+    state, ctx = build_ctx(state)
+    inner_lookup = dict(card=card, c=card, seat=seat)
+    base = ctx.lookup
+
+    def lookup(name: str) -> Any:
+        if name in inner_lookup:
+            return inner_lookup[name]
+        return base(name)
+
+    ctx2 = EvalContext(lookup=lookup, functions=ctx.functions)
+    _load_defs(state, ctx2)
+    try:
+        return bool(evaluate_source(str(expr), ctx2))
+    except Exception:
+        return True
+
+
 def _balance_parens(source: str) -> str:
     """Drop unmatched ')' (and close leftover '(') outside quoted strings.
 
@@ -433,6 +613,9 @@ def _load_defs(state: GameState, ctx: Any) -> None:
 def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameState:
     phase = _current_phase_of(state)
     params = phase.get("params", {})
+    if move.get("call") in ("exchange", "force") and isinstance(params.get("midTrick"), dict):
+        # Proposal 0009 (M18): a mid-trick, out-of-turn conditional action.
+        return _apply_mid_trick(state, move, params)
     if move.get("close"):
         # Proposal 0011/0016: the player-initiated closing of the stock. The
         # move carries no card; it runs its ordinary var writes (e.g.
@@ -573,8 +756,10 @@ def _finish_trick(state: GameState, params: dict[str, Any]) -> GameState:
         mech={**state.mech, "last_trick_winner": winner, "trick_winner": winner},
     )
     state = replace(state, trick=(), trick_number=num)
-    # Reset the two-phase decline tracking for the next trick (proposal 0015).
-    state = replace(state, mech={**state.mech, "phase2_declined": ()})
+    # Reset the two-phase decline tracking for the next trick (proposal 0015)
+    # and the arrastre's forced-play gate (proposal 0009): the force applies
+    # to the trick it was called in, not the next one.
+    state = replace(state, mech={**state.mech, "phase2_declined": (), "midtrick_force": None})
     state = replace(state, log=state.log + ({"event": "trick", "winner": winner},))
     # drawAfterTrick: the winner (then the loser) draws from the stock. A
     # `when` expression (proposal 0011/0016) turns the draw off mid-deal —
