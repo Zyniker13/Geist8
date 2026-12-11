@@ -44,6 +44,28 @@ def _suit(card: str) -> str:
     return card[-1]
 
 
+def _has_run(cards: tuple[str, ...], length: int) -> bool:
+    """True when `cards` hold `length` consecutive same-suit ranks (Chinchón).
+
+    The run order is RANKS (aces low, no king-ace wrap), the same ladder the
+    meld detector uses, so a chinchón is exactly a run of `length` in a suit.
+    """
+    by_suit: dict[str, set[int]] = {}
+    for c in cards:
+        r = _rank(c)
+        if r not in RANKS:
+            continue
+        by_suit.setdefault(_suit(c), set()).add(RANKS.index(r))
+    for suit_positions in by_suit.values():
+        positions: list[int] = sorted(suit_positions)
+        run = 1
+        for i in range(1, len(positions)):
+            run = run + 1 if positions[i] == positions[i - 1] + 1 else 1
+            if run >= length:
+                return True
+    return False
+
+
 def _wild_cards(state: GameState) -> frozenset[str]:
     """The ruleset's wild ids: jokers (deck.jokers, proposal 0001) plus any
     ordinary ids named in deck.wilds (Canasta's red threes)."""
@@ -365,6 +387,18 @@ def apply_meld_move(state: GameState, move: dict[str, Any], rng: Any) -> GameSta
         state = replace(state, mech={**state.mech, "winner": seat, "meld_kind": "gin"})
         state = replace(state, log=state.log + ({"event": "goOut", "seat": seat},))
         return state
+    # Chinchón (decision 0053): a run of N consecutive same-suit cards in the
+    # seat's meld zone wins the game (the chinchón). goOut.when: "runOf" with
+    # goOut.run: N.
+    go_out = params.get("goOut", {})
+    if go_out.get("when") == "runOf":
+        run_len = int(go_out.get("run", 7))
+        melded = tuple(state.zones.cards_of("meld", seat))
+        if _has_run(melded, run_len):
+            state = replace(state, mech={**state.mech, "winner": seat, "meld_kind": "chinchon"})
+            entry = {"event": "goOut", "seat": seat, "kind": "chinchon"}
+            state = replace(state, log=state.log + (entry,))
+            return state
     # Knock (gin): deadwood at most the limit ends the deal.
     knock = params.get("knock", {})
     if move.get("knock") and knock:

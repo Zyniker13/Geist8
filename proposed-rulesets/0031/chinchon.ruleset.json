@@ -1,0 +1,167 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "chinchon.standard",
+  "game": "chinchon",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.chinchon.name",
+    "default": "Chinchón"
+  },
+  "summary": {
+    "key": "game.chinchon.summary",
+    "default": "A Spanish rummy game on the 40-card pack: players draw and discard to meld sets and runs, and a player who lays down a run of seven cards (the chinchón) wins the game at once; otherwise the lowest deadwood scores."
+  },
+  "classification": {
+    "pagat": "outplay/melding/rummy/chinchon",
+    "objective": "meld",
+    "tags": ["rummy", "melding", "run-of-seven", "chinchon", "spanish-deck"]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Chinchón",
+      "url": "https://www.pagat.com/rummy/chinchon.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [2, 3, 4],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "8C", "8D", "8H", "8S",
+      "9C", "9D", "9H", "9S",
+      "10C", "10D", "10H", "10S"
+    ]
+  },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "J", "Q", "K"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 20,
+      "max": 100,
+      "default": 40,
+      "label": {
+        "key": "opt.chinchon.target",
+        "default": "Game ends at"
+      },
+      "rules": ["CH-5.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "CH-1.1",
+      "text": {
+        "key": "rule.ch.1.1",
+        "default": "Seven cards are dealt to each player; one is turned up as the start of the discard pile and the rest is the stock."
+      }
+    },
+    {
+      "id": "CH-2.1",
+      "text": {
+        "key": "rule.ch.2.1",
+        "default": "On your turn draw the top of the stock or the top of the discard, then meld any sets and runs you can and discard one card."
+      }
+    },
+    {
+      "id": "CH-3.1",
+      "text": {
+        "key": "rule.ch.3.1",
+        "default": "A run of seven consecutive cards of one suit (the chinchón) may be laid down and wins the game at once."
+      }
+    },
+    {
+      "id": "CH-4.1",
+      "text": {
+        "key": "rule.ch.4.1",
+        "default": "When the stock is exhausted the player with the lowest deadwood (the value of the cards left in hand) scores the difference; the chinchón scores the whole hand."
+      }
+    },
+    {
+      "id": "CH-5.1",
+      "text": {
+        "key": "rule.ch.5.1",
+        "default": "The first player to reach the target wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "rank"},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "discard", "scope": "shared", "visibility": "public"},
+    {"id": "meld", "scope": "seat", "visibility": "public"}
+  ],
+  "vars": {
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"},
+    "deadwood": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "melded": {"scope": "seatDeal", "type": "int", "initial": "0"}
+  },
+  "defs": {},
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "left"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "CH-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 7},
+          {"to": "discard", "count": 1, "faceUp": true}
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "melding.turn",
+      "rule": "CH-2.1",
+      "params": {
+        "draw": {"from": "stock", "orDiscard": "discard"},
+        "discard": {"to": "discard", "count": 1},
+        "melds": ["set", "run"],
+        "meldRule": "CH-2.1",
+        "goOut": {"when": "runOf", "run": 7, "rule": "CH-3.1"},
+        "stockExhausted": {"endDeal": true, "rule": "CH-4.1"}
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "CH-4.1",
+      "params": {
+        "effects": [
+          {"let": "w", "be": "winner()"},
+          {"let": "others", "be": "seats().filter(s, s != w)"},
+          {
+            "if": "meldKind() == 'chinchon'",
+            "then": [
+              {"add": "match.score[w]", "value": "others.sum(s, deal.deadwood[s]) + deal.melded[w]", "rule": "CH-4.1"}
+            ],
+            "else": [
+              {"add": "match.score[w]", "value": "others.sum(s, deal.deadwood[s]) - deal.deadwood[w]", "rule": "CH-4.1"}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "CH-5.1"
+  },
+  "display": {"layout": "around-table", "scoreSheet": ["score"]},
+  "ai": {"profile": "random", "params": {}}
+}

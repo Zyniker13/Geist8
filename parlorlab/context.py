@@ -137,6 +137,9 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "isGin": lambda s: bool(
             state.mech.get("meld_kind") == "gin" and state.mech.get("winner") == int(s)
         ),
+        # meldKind(): the winning meld's kind ("gin" / "knock" / "chinchon"),
+        # so a score effect can tell a chinchón win from a gin or knock win.
+        "meldKind": lambda: state.mech.get("meld_kind"),
         # melds(seat): the seat's meld zone, as a list of card lists (one
         # per laid meld is not tracked, so the whole zone is one meld).
         "melds": lambda s: [list(state.zones.cards_of("meld", int(s)))],
