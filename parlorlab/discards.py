@@ -82,6 +82,14 @@ def apply_discard_move(state: Any, move: dict[str, Any], rng: Any) -> Any:
     zones = zones.put("hand", seat, hand)
     dest = zones.get(params.get("to", "crib"), None)
     zones = zones.put(params.get("to", "crib"), None, dest.extend(tuple(cards), False))
+    # Piquet (decision 0056): replaceFrom draws the same number of cards back
+    # from the talon (the source zone), so the hand size is restored.
+    replace_from = params.get("replaceFrom")
+    if replace_from:
+        source, after = zones.get(replace_from, None).take_top(len(cards))
+        zones = zones.put(replace_from, None, source)
+        hand = zones.get("hand", seat)
+        zones = zones.put("hand", seat, hand.extend(after, True))
     done = dict(state.mech.get("discarded", {}))
     done[seat] = True
     state = replace(state, zones=zones, mech={**state.mech, "discarded": done})

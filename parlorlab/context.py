@@ -70,6 +70,28 @@ def _suit_color(suit: str) -> str:
     return "R" if suit in ("H", "D") else "B"
 
 
+def _run_length(state: GameState, cards: Any, order: str, suit: str) -> int:
+    """The longest run of consecutive ranks of `suit` among `cards` (decision 0056).
+
+    The run order is the ruleset's declared `order` (read positionally via
+    `rank_index_for`), aces low with no wrap unless the order says otherwise.
+    Piquet's sequence declaration needs this: the fold primitives cannot order
+    a hand's ranks (no sort), so the run length is computed here.
+    """
+
+    def _rank(card: str) -> str:
+        return card[:2] if card[:2] in ("10", "NB") else card[0]
+
+    positions = sorted(
+        rank_index_for(state.ruleset, order, _rank(card)) for card in cards if card[-1] == suit
+    )
+    best = run = 1 if positions else 0
+    for i in range(1, len(positions)):
+        run = run + 1 if positions[i] == positions[i - 1] + 1 else 1
+        best = max(best, run)
+    return best
+
+
 def _seat_of(v: Any) -> Seat:
     return int(v)
 
@@ -131,6 +153,11 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "rankIndex": rank_index,
         "colorOf": _suit_color,
         "isRed": lambda suit: _suit_color(suit) == "R",
+        # runLength(cards, order, suit): the longest run of consecutive ranks
+        # of `suit` among `cards` under the ruleset's declared `order` (decision
+        # 0056: Piquet's sequence declaration). The fold primitives cannot order
+        # a hand's ranks (no sort), so a hand/meld run length needs this.
+        "runLength": lambda cards, order, suit: _run_length(state, cards, order, suit),
         "int": lambda v: int(v),
         "holderOf": lambda cid: _holder_of(state, cid),
         "meldTotal": lambda: int(state.mech.get("meld_total", 0)),

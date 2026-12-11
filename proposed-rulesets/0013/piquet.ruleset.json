@@ -1,0 +1,245 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "piquet.standard",
+  "game": "piquet",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.piquet.name",
+    "default": "Piquet"
+  },
+  "summary": {
+    "key": "game.piquet.summary",
+    "default": "A two-player, no-trump card game on the 32-card Piquet pack: each player discards and replaces from the talon, declares points for the best combination in each of four categories, then takes tricks; the repique and pique bonuses reward scoring 30 before the opponent scores anything."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/piquet",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "two-player", "declarations", "repique", "pique", "piquet-deck"]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Piquet",
+      "url": "https://www.pagat.com/commercial/piquet.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [2],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C", "2D", "2H", "2S",
+      "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S",
+      "5C", "5D", "5H", "5S",
+      "6C", "6D", "6H", "6S"
+    ]
+  },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 200,
+      "default": 100,
+      "label": {
+        "key": "opt.piquet.target",
+        "default": "Game ends at"
+      },
+      "rules": ["PQ-6.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "PQ-1.1",
+      "text": {
+        "key": "rule.pq.1.1",
+        "default": "Twelve cards are dealt to each player from the 32-card Piquet pack; the remaining eight form the talon."
+      }
+    },
+    {
+      "id": "PQ-2.1",
+      "text": {
+        "key": "rule.pq.2.1",
+        "default": "Each player discards up to ten cards and replaces them from the talon."
+      }
+    },
+    {
+      "id": "PQ-3.1",
+      "text": {
+        "key": "rule.pq.3.1",
+        "default": "Each player declares points for the best combination in each of four categories: point (most cards in one suit), sequence (the longest run of three or more), set (quatorze or trio), and carte blanche (no ace or ten)."
+      }
+    },
+    {
+      "id": "PQ-3.2",
+      "text": {
+        "key": "rule.pq.3.2",
+        "default": "Only the player with the better combination scores for a category; an exact tie scores nothing for it."
+      }
+    },
+    {
+      "id": "PQ-3.3",
+      "text": {
+        "key": "rule.pq.3.3",
+        "default": "Repique: a player who scores 30 in declarations before the opponent has scored anything for declarations gains 60 extra. Pique: a player who scores 30 in declarations and play before the opponent scores anything gains 30 extra."
+      }
+    },
+    {
+      "id": "PQ-4.1",
+      "text": {
+        "key": "rule.pq.4.1",
+        "default": "The twelve tricks are played; the player who takes more tricks scores ten for the excess, forty for capot (all twelve), and one for the last trick."
+      }
+    },
+    {
+      "id": "PQ-6.1",
+      "text": {
+        "key": "rule.pq.6.1",
+        "default": "The first player to reach the target wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "rank"},
+    {"id": "talon", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "discard", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "owner", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"},
+    "trickPoints": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "declPoint": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "declSeq": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "declSet": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "declCB": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "tricks": {"scope": "seatDeal", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == 'K' || c.rank == 'Q' || c.rank == 'J' ? 10 : (c.rank == '10' ? 10 : rankIndex('natural', c.rank)))",
+    "suitCount(s: seat, suit: suit) -> int": "hand(s).filter(c, c.suit == suit).count(c, true)",
+    "suitPoints(s: seat, suit: suit) -> int": "hand(s).filter(c, c.suit == suit).sum(c, cardPoints(c))",
+    "pointCategory(s: seat) -> int": "[suitCount(s, 'H'), suitCount(s, 'C'), suitCount(s, 'D'), suitCount(s, 'S')].max(x, x)",
+    "pointTiebreak(s: seat) -> int": "[suitPoints(s, 'H'), suitPoints(s, 'C'), suitPoints(s, 'D'), suitPoints(s, 'S')].max(x, x)",
+    "seqCategory(s: seat) -> int": "[runLength(hand(s), 'natural', 'H'), runLength(hand(s), 'natural', 'C'), runLength(hand(s), 'natural', 'D'), runLength(hand(s), 'natural', 'S')].max(x, x)",
+    "seqValue(s: seat) -> int": "seqCategory(s) >= 8 ? 18 : seqCategory(s) == 7 ? 17 : seqCategory(s) == 6 ? 16 : seqCategory(s) == 5 ? 15 : seqCategory(s) == 4 ? 4 : (seqCategory(s) == 3 ? 3 : 0)",
+    "setCategory(s: seat) -> int": "(hand(s).count(c, c.rank == 'A') >= 4 ? 14 : (hand(s).count(c, c.rank == 'K') >= 4 ? 14 : (hand(s).count(c, c.rank == 'Q') >= 4 ? 14 : (hand(s).count(c, c.rank == 'J') >= 4 ? 14 : (hand(s).count(c, c.rank == '10') >= 4 ? 14 : (hand(s).count(c, c.rank == 'A') >= 3 ? 3 : (hand(s).count(c, c.rank == 'K') >= 3 ? 3 : (hand(s).count(c, c.rank == 'Q') >= 3 ? 3 : (hand(s).count(c, c.rank == 'J') >= 3 ? 3 : (hand(s).count(c, c.rank == '10') >= 3 ? 3 : 0))))))))))",
+    "carteBlanche(s: seat) -> int": "hand(s).count(c, c.rank == 'A') == 0 && hand(s).count(c, c.rank == '10') == 0 ? 20 : 0",
+    "declTotal(s: seat) -> int": "deal.declPoint[s] + deal.declSeq[s] + deal.declSet[s] + deal.declCB[s]"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PQ-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 12},
+          {"to": "talon", "count": 8, "faceDown": true}
+        ]
+      }
+    },
+    {
+      "id": "discard",
+      "mechanic": "exchange.discardTo",
+      "rule": "PQ-2.1",
+      "params": {
+        "count": 4,
+        "to": "discard",
+        "replaceFrom": "talon"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "PQ-4.1",
+      "before": [
+        {"forEach": "s", "do": [
+          {"let": "opp", "be": "seats().filter(o, o != s)[0]"},
+          {"let": "myPoint", "be": "pointCategory(s)"},
+          {"let": "oppPoint", "be": "pointCategory(opp)"},
+          {
+            "if": "myPoint > oppPoint || (myPoint == oppPoint && pointTiebreak(s) > pointTiebreak(opp))",
+            "then": [{"set": "deal.declPoint[s]", "to": "myPoint"}]
+          },
+          {"let": "mySeq", "be": "seqCategory(s)"},
+          {"let": "oppSeq", "be": "seqCategory(opp)"},
+          {
+            "if": "mySeq >= 3 && (mySeq > oppSeq || (mySeq == oppSeq && seqValue(s) > seqValue(opp)))",
+            "then": [{"set": "deal.declSeq[s]", "to": "seqValue(s)"}]
+          },
+          {"let": "mySet", "be": "setCategory(s)"},
+          {"let": "oppSet", "be": "setCategory(opp)"},
+          {
+            "if": "mySet > oppSet",
+            "then": [{"set": "deal.declSet[s]", "to": "mySet"}]
+          },
+          {"set": "deal.declCB[s]", "to": "carteBlanche(s)"}
+        ]}
+      ],
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "null",
+        "strength": "strength",
+        "follow": {"mustFollow": true},
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestOfLedSuit",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}},
+          {"add": "deal.trickPoints[trick.winner]", "value": "trick.sum(c, cardPoints(c))"}
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "PQ-3.3",
+      "params": {
+        "effects": [
+          {"forEach": "s", "do": [
+            {"let": "opp", "be": "seats().filter(o, o != s)[0]"},
+            {"let": "mine", "be": "declTotal(s)"},
+            {"let": "theirs", "be": "declTotal(opp)"},
+            {"add": "match.score[s]", "value": "declTotal(s)"},
+            {"add": "match.score[s]", "value": "deal.trickPoints[s]"},
+            {
+              "if": "mine >= 30 && theirs == 0",
+              "then": [{"add": "match.score[s]", "value": "60"}]
+            }
+          ]}
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "PQ-6.1"
+  },
+  "display": {
+    "layout": "two-players",
+    "scoreSheet": ["score"]
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}
