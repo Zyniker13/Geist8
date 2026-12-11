@@ -34,8 +34,18 @@ def draw_enter(state: GameState) -> GameState:
 
 
 def draw_done(state: GameState) -> bool:
-    """The draw phase ends when a knock has been recorded."""
-    return bool(state.mech.get("draw_knocked"))
+    """The draw phase ends when a knock has been recorded AND (if the phase
+    asks for a final round) every other seat has taken that last turn.
+
+    Thirty-One (decision 0055) knocks and then gives each other player one
+    final draw-and-discard turn before the hand is revealed and scored; golf
+    (no `finalRound`) ends the deal immediately on the knock, as before.
+    """
+    if not state.mech.get("draw_knocked"):
+        return False
+    if not state.mech.get("draw_final_round"):
+        return True
+    return bool(state.mech.get("draw_final_done"))
 
 
 def draw_moves(state: GameState) -> list[dict[str, Any]]:
@@ -44,6 +54,9 @@ def draw_moves(state: GameState) -> list[dict[str, Any]]:
     discard = state.zones.get("discard", None)
     hand = state.zones.cards_of("layout", turn)
     moves: list[dict[str, Any]] = []
+    # After a knock with a final round, each remaining seat takes exactly one
+    # more draw/discard turn and may not knock again.
+    in_final = bool(state.mech.get("draw_in_final"))
     if stock.cards:
         for card in hand:
             moves.append({"seat": turn, "drawFrom": "stock", "swap": str(card)})
@@ -51,7 +64,8 @@ def draw_moves(state: GameState) -> list[dict[str, Any]]:
     if discard.cards:
         for card in hand:
             moves.append({"seat": turn, "drawFrom": "discard", "swap": str(card)})
-    moves.append({"seat": turn, "call": "knock"})  # GLF-3.1 knock ends the deal
+    if not in_final:
+        moves.append({"seat": turn, "call": "knock"})  # GLF-3.1 knock ends the deal
     return moves
 
 
@@ -65,7 +79,20 @@ handler(_MECH)(legal_draw_moves)
 def draw_apply(state: GameState, move: dict[str, Any]) -> GameState:
     seat = int(move["seat"])
     if move.get("call") == "knock":
-        state = replace(state, mech={**state.mech, "draw_knocked": True})
+        params = _params(state)
+        mech = dict(state.mech)
+        mech["draw_knocked"] = True
+        mech["draw_knocked_seat"] = seat
+        if params.get("knock", {}).get("finalRound"):
+            # Thirty-One (decision 0055): the knock gives every other seat one
+            # final draw-and-discard turn before the hand is scored. The turn
+            # advances past the knocker, so the final round is exactly the
+            # num_seats - 1 other seats.
+            mech["draw_final_round"] = True
+            mech["draw_in_final"] = True
+            mech["draw_final_remaining"] = int(state.num_seats) - 1
+            mech["draw_turn"] = (seat + 1) % int(state.num_seats)
+        state = replace(state, mech=mech)
         return replace(state, log=(*state.log, {"event": "knock", "seat": seat}))
     source = move["drawFrom"]
     src_zone, taken = state.zones.get(source, None).take_top()
@@ -86,10 +113,32 @@ def draw_apply(state: GameState, move: dict[str, Any]) -> GameState:
     return replace(state, zones=zones, log=log)
 
 
+def _params(state: GameState) -> dict[str, Any]:
+    from .engine import _current_phase
+
+    params: dict[str, Any] = _current_phase(state).get("params", {})
+    return params
+
+
 def apply_draw_move(state: GameState, move: dict[str, Any], _phase: dict[str, Any]) -> GameState:
+    knocked = move.get("call") == "knock"
     state = draw_apply(state, move)
+    mech = dict(state.mech)
+    if knocked:
+        # The knock already advanced the turn past the knocker and opened the
+        # final round; do not count the knock itself as a final-round turn.
+        return replace(state, mech=mech)
+    if mech.get("draw_in_final"):
+        # Count down the final round; when every other seat has taken its one
+        # last turn, the phase is done (draw_done reads draw_final_done).
+        remaining = int(mech.get("draw_final_remaining", 0)) - 1
+        mech["draw_final_remaining"] = remaining
+        if remaining <= 0:
+            mech["draw_in_final"] = False
+            mech["draw_final_done"] = True
     turn = (int(move["seat"]) + 1) % int(state.num_seats)
-    return replace(state, mech={**state.mech, "draw_turn": turn})
+    mech["draw_turn"] = turn
+    return replace(state, mech=mech)
 
 
 applier(_MECH)(apply_draw_move)
