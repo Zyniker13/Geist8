@@ -1,0 +1,15 @@
+{
+  "ninety-nine.adding": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "proposed-rulesets/0026/ninety-nine-adding.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 3,
+    "ruleset": "ninety-nine.adding",
+    "seed_base": 1
+  }
+}

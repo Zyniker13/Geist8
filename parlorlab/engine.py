@@ -132,6 +132,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered: GameState = on_phase_enter(state)
         return entered
+    if mech == "pile.adding":
+        from .adding import on_phase_enter as adding_enter
+
+        entered_add: GameState = adding_enter(state)
+        return entered_add
     if mech == "shedding.turn":
         from .shedding import on_phase_enter as shed_enter
 
@@ -231,6 +236,7 @@ def _register_mechanics() -> None:
     import importlib
 
     for name in (
+        "adding",
         "auction",
         "beating",
         "capture",
@@ -400,6 +406,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
         from .countplay import count_play_done
 
         if not count_play_done(state):
+            return state
+    if phase.get("mechanic") == "pile.adding":
+        from .adding import adding_done
+
+        if not adding_done(state):
             return state
     if phase.get("mechanic") == "show":
         order = phase.get("params", {}).get("order", [])

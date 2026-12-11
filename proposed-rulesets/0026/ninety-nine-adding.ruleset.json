@@ -1,0 +1,78 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "ninety-nine.adding",
+  "game": "ninety-nine-adding",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {"key": "game.ninety-nine-adding.name", "default": "Ninety-Nine (Adding Game)"},
+  "summary": {
+    "key": "game.ninety-nine-adding.summary",
+    "default": "An adding game on the 52-card pack: players add cards to a running pile total, keeping it at or under 99; the ace adds 1 or 11, the ten adds or subtracts 10, the king sets the total to 99, the four reverses the direction, the nine is zero; a player who cannot play lays down and loses a penny; the last player with pennies wins."
+  },
+  "classification": {
+    "pagat": "outplay/adding/ninety-nine-adding",
+    "objective": "avoid-going-over",
+    "tags": ["adding", "running-total", "elimination", "pennies", "french-52"]
+  },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Ninety-Nine (Adding)", "url": "https://www.pagat.com/adding/99.html", "role": "primary"},
+    {"id": "wikipedia", "title": "Wikipedia: Ninety-Nine (card game)", "url": "https://en.wikipedia.org/wiki/Ninety-Nine_(card_game)", "role": "secondary"}
+  ],
+  "players": {"counts": [2, 3, 4], "default": 4, "teams": "none"},
+  "deck": {"base": "french-52"},
+  "orders": {"natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]},
+  "options": [
+    {
+      "id": "pennies",
+      "type": "int",
+      "min": 3,
+      "max": 7,
+      "default": 5,
+      "label": {"key": "opt.ninety-nine-adding.pennies", "default": "Pennies each"},
+      "rules": ["NA-1.1"]
+    }
+  ],
+  "rules": [
+    {"id": "NA-1.1", "text": {"key": "rule.na.1.1", "default": "Each player starts with five pennies; the dealer deals three cards to each player and the rest form the face-down stock. The player to the dealer's left starts."}},
+    {"id": "NA-2.1", "text": {"key": "rule.na.2.1", "default": "A turn plays one card to the pile and adjusts the total: a plain card adds its pip value (J and Q count 10), the ace adds 1 or 11 at the player's choice, the ten adds or subtracts 10 at the player's choice, the nine is zero, the four reverses the direction of play, and the king sets the total to 99. The player then draws the top of the stock."}},
+    {"id": "NA-3.1", "text": {"key": "rule.na.3.1", "default": "A player who cannot play without taking the total over 99 lays down their hand and tosses one penny into the centre; a player with no pennies drops out. The hand ends when every active player has laid down; the match runs over repeated hands until one player holds all the pennies."}},
+    {"id": "NA-4.1", "text": {"key": "rule.na.4.1", "default": "When the stock runs out, the pile is shuffled into a new stock (the total is unchanged) and play continues."}}
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner"},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "pile", "scope": "shared", "visibility": "public"}
+  ],
+  "vars": {
+    "pennies": {"scope": "seatMatch", "type": "int", "initial": "5"}
+  },
+  "defs": {},
+  "setup": {"dealerRotation": "left", "firstDealer": "random"},
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "NA-1.1",
+      "params": {
+        "packets": [{"to": "hand", "each": 3}, {"to": "stock", "count": 40, "faceDown": true}]
+      }
+    },
+    {
+      "id": "add",
+      "mechanic": "pile.adding",
+      "rule": "NA-2.1",
+      "params": {}
+    },
+    {"id": "score", "mechanic": "score", "params": {"effects": []}}
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().filter(s, match.pennies[s] > 0).count(s, true) <= 1",
+    "rank": "descending(match.pennies)",
+    "ties": "impossible",
+    "rule": "NA-3.1"
+  },
+  "display": {"layout": "multi-seat", "scoreSheet": ["pennies"]},
+  "ai": {"profile": "random", "params": {}}
+}
