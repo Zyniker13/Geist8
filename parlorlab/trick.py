@@ -165,7 +165,54 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
         and _play_expr(state, params, str(close_spec.get("allowed", "true")), "", turn_seat, trick)
     ):
         moves.append({"seat": turn_seat, "close": True})
+    # Decision 0057 (Bezique): the trick winner may declare a meld from hand,
+    # one meld per trick, before the Close. `meldDeclare` lists the legal melds
+    # (each a list of cards from the seat's hand); the applier moves them to the
+    # meld zone and scores them against the per-card reuse ledger.
+    meld_spec = params.get("meldDeclare")
+    if isinstance(meld_spec, dict) and not trick:
+        winner = state.mech.get("last_trick_winner")
+        if winner == turn_seat and _play_expr(
+            state, params, str(meld_spec.get("allowed", "true")), "", turn_seat, trick
+        ):
+            for kind, meld, points in _legal_meld_declarations(state, params, turn_seat):
+                moves.append({"seat": turn_seat, "meld": meld, "meldKind": kind, "points": points})
     return moves
+
+
+def _legal_meld_declarations(
+    state: GameState, params: dict[str, Any], seat: Seat
+) -> list[tuple[str, list[str], int]]:
+    """The (kind, cards, points) melds the seat may declare now (Bezique, 0057).
+
+    A ruleset names its meld kinds in `meldDeclare.kinds`: each kind maps to
+    {cards: [...], points: N}, where `cards` is either a fixed list of card ids
+    or a `cardsExpr` DSL expression evaluating to the list of card ids (the
+    trump-dependent Bezique melds — the trump marriage and the trump sequence —
+    name their cards from `deal.trump`). A legal meld is a kind whose cards the
+    seat holds and none of whose cards has already scored in that kind — the
+    per-card reuse ledger lives in `mech["meld_ledger"]`: a mapping card id ->
+    the kinds it has scored in. A card may score a second time only in a
+    different kind.
+    """
+    spec = params.get("meldDeclare", {})
+    kinds: dict[str, dict[str, Any]] = spec.get("kinds", {})
+    hand = set(state.zones.cards_of("hand", seat))
+    ledger: dict[str, list[str]] = state.mech.get("meld_ledger", {})
+    state2, ctx = build_ctx(state)
+    _load_defs(state2, ctx)
+    out: list[tuple[str, list[str], int]] = []
+    for kind, decl in kinds.items():
+        if "cardsExpr" in decl:
+            cards = [str(c) for c in evaluate_source(str(decl["cardsExpr"]), ctx)]
+        else:
+            cards = [str(c) for c in decl.get("cards", [])]
+        if not set(cards) <= hand:
+            continue
+        reused = [c for c in cards if kind in ledger.get(c, [])]
+        if not reused:
+            out.append((kind, cards, int(decl.get("points", 0))))
+    return out
 
 
 def _next_to_play(
@@ -421,6 +468,43 @@ def apply_trick_move(state: GameState, move: dict[str, Any], rng: Any) -> GameSt
         return state
     controller = int(move["seat"])
     seat = int(move.get("dummy", controller))
+    # Decision 0057 (Bezique): a meld declaration move. The move carries the
+    # meld's cards; they leave the hand for the meld zone, the per-card reuse
+    # ledger records the kind each card scored in, and the declared points are
+    # added to the declaring seat's deal var.
+    if "meld" in move:
+        meld = [str(c) for c in move["meld"]]
+        meld_zones = state.zones
+        hand = meld_zones.get("hand", seat)
+        meld_zones = meld_zones.put("hand", seat, hand.remove_all(tuple(meld)))
+        meld_zone = meld_zones.get("meld", seat)
+        meld_zones = meld_zones.put("meld", seat, meld_zone.extend(tuple(meld), True))
+        state = replace(state, zones=meld_zones)
+        ledger = {c: list(kinds) for c, kinds in state.mech.get("meld_ledger", {}).items()}
+        kind = str(move.get("meldKind", ""))
+        for c in meld:
+            scored = ledger.setdefault(c, [])
+            if kind and kind not in scored:
+                scored.append(kind)
+        state = replace(state, mech={**state.mech, "meld_ledger": ledger})
+        points = int(move.get("points", 0))
+        if points:
+            state, ctx = build_ctx(state)
+            _load_defs(state, ctx)
+            from .expr import EvalContext
+
+            base = ctx.lookup
+            ctx2 = EvalContext(lookup=base, functions=ctx.functions)
+            state = run_effects(
+                state,
+                [{"add": f"deal.meldPoints[{seat}]", "value": str(points)}],
+                ctx2,
+            )
+        state = replace(
+            state,
+            log=state.log + ({"event": "meld", "seat": seat, "kind": kind, "points": points},),
+        )
+        return state
     card = str(move["play"])
     zones: Any = state.zones
     zones = zones.put("trick", None, zones.get("trick").add(card, True))

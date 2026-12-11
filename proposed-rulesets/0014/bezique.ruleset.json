@@ -1,0 +1,219 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "bezique.standard",
+  "game": "bezique",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.bezique.name",
+    "default": "Bezique"
+  },
+  "summary": {
+    "key": "game.bezique.summary",
+    "default": "A two-player marriage/meld-trick game on the 64-card Bezique deck: the trick winner declares melds (marriages, four of a kind, the trump sequence, the Bezique) until the stock is exhausted, then the Close forces win-if-possible play; the per-card reuse ledger lets a card score again only in a different kind of meld."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/marriage/bezique",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "two-player", "marriages", "melds", "bezique-deck", "close"]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Bezique",
+      "url": "https://www.pagat.com/marriage/bezique.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [2],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "copies": 2,
+    "remove": [
+      "2C", "2D", "2H", "2S",
+      "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S",
+      "5C", "5D", "5H", "5S",
+      "6C", "6D", "6H", "6S"
+    ]
+  },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 500,
+      "max": 2000,
+      "default": 1000,
+      "label": {
+        "key": "opt.bezique.target",
+        "default": "Game ends at"
+      },
+      "rules": ["BZ-6.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "BZ-1.1",
+      "text": {
+        "key": "rule.bz.1.1",
+        "default": "Eight cards are dealt to each player from the 64-card Bezique deck; one card is turned up to name the trump suit and set aside as the stock's turn-up."
+      }
+    },
+    {
+      "id": "BZ-2.1",
+      "text": {
+        "key": "rule.bz.2.1",
+        "default": "The non-dealer leads; there is no follow-suit obligation before the Close; a trump beats a non-trump lead; the higher card of the suit led wins; the trick winner draws from the stock."
+      }
+    },
+    {
+      "id": "BZ-3.1",
+      "text": {
+        "key": "rule.bz.3.1",
+        "default": "After winning a trick, before the Close, the winner may declare one meld: four aces 100, four kings 80, four queens 60, four jacks 40, a trump marriage 40, a common marriage 20, the trump sequence 250, or the Bezique (queen of spades and jack of diamonds) 40."
+      }
+    },
+    {
+      "id": "BZ-3.2",
+      "text": {
+        "key": "rule.bz.3.2",
+        "default": "A melded card may be used in other melds, but a card scores a second time only when placed into a different kind of meld (the reuse ledger)."
+      }
+    },
+    {
+      "id": "BZ-4.1",
+      "text": {
+        "key": "rule.bz.4.1",
+        "default": "When the stock is exhausted, the Close: both players take their melded cards back into hand and for the last six tricks must follow suit and win the trick if possible."
+      }
+    },
+    {
+      "id": "BZ-5.1",
+      "text": {
+        "key": "rule.bz.5.1",
+        "default": "Aces and tens taken in tricks each score 10 (brisques); the winner of the last trick scores 10; the winner of all six final tricks scores 50."
+      }
+    },
+    {
+      "id": "BZ-6.1",
+      "text": {
+        "key": "rule.bz.6.1",
+        "default": "The first player to reach the target (1000) wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "turnUp", "scope": "shared", "visibility": "public"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "meld", "scope": "seat", "visibility": "public"}
+  ],
+  "vars": {
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"},
+    "trump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "meldPoints": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "trickPoints": {"scope": "seatDeal", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "isRight(c: card) -> bool": "deal.trump != null && c.rank == 'J' && c.suit == deal.trump",
+    "isLeft(c: card) -> bool": "deal.trump != null && c.rank == '9' && c.suit == deal.trump",
+    "suitOf(c: card) -> suit": "isLeft(c) ? deal.trump : c.suit",
+    "strength(c: card) -> int": "isRight(c) ? 100 : (isLeft(c) ? 99 : (c.suit == deal.trump ? 98 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)))",
+    "cardPoints(c: card) -> int": "c.rank == 'A' || c.rank == '10' ? 10 : 0"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BZ-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 8},
+          {"to": "turnUp", "count": 1, "faceUp": true}
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "BZ-2.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "suitOf": "suitOf",
+        "strength": "strength",
+        "follow": {"mustFollow": false},
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "nextLeader": "winner",
+        "drawAfterTrick": {"order": "winnerThenLoser", "from": "stock", "count": 1},
+        "meldDeclare": {
+          "allowed": "stockCount() > 0",
+          "kinds": {
+            "fourAces": {"cards": ["AC", "AD", "AH", "AS"], "points": 100},
+            "fourKings": {"cards": ["KC", "KD", "KH", "KS"], "points": 80},
+            "fourQueens": {"cards": ["QC", "QD", "QH", "QS"], "points": 60},
+            "fourJacks": {"cards": ["JC", "JD", "JH", "JS"], "points": 40},
+            "trumpMarriage": {
+              "cardsExpr": "[cardId('K', deal.trump), cardId('Q', deal.trump)]",
+              "points": 40
+            },
+            "commonMarriageHearts": {"cards": ["KH", "QH"], "points": 20},
+            "commonMarriageDiamonds": {"cards": ["KD", "QD"], "points": 20},
+            "commonMarriageClubs": {"cards": ["KC", "QC"], "points": 20},
+            "commonMarriageSpades": {"cards": ["KS", "QS"], "points": 20},
+            "bezique": {"cards": ["QS", "JD"], "points": 40}
+          }
+        },
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}},
+          {"add": "deal.trickPoints[trick.winner]", "value": "trick.sum(c, cardPoints(c))"}
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "BZ-5.1",
+      "params": {
+        "effects": [
+          {"forEach": "s", "do": [
+            {"add": "match.score[s]", "value": "deal.meldPoints[s] + deal.trickPoints[s]"}
+          ]}
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "BZ-6.1"
+  },
+  "display": {
+    "layout": "two-players",
+    "scoreSheet": ["score"],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}

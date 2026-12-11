@@ -158,6 +158,10 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         # 0056: Piquet's sequence declaration). The fold primitives cannot order
         # a hand's ranks (no sort), so a hand/meld run length needs this.
         "runLength": lambda cards, order, suit: _run_length(state, cards, order, suit),
+        # cardId(rank, suit): build a card id from a rank and a suit (decision
+        # 0057: Bezique's trump-dependent melds name their cards from
+        # deal.trump, and the DSL has no string concatenation).
+        "cardId": lambda rank, suit: f"{rank}{suit}",
         "int": lambda v: int(v),
         "holderOf": lambda cid: _holder_of(state, cid),
         "meldTotal": lambda: int(state.mech.get("meld_total", 0)),
