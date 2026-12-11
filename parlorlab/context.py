@@ -213,6 +213,11 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "foundations": lambda: _foundations_cards(state),
         "foundation": lambda s: tuple(state.zones.get("foundation", int(s)).cards),
         "lastDealt": lambda: _last_dealt(state),
+        # exchange.proposal (proposal 0019): completed proposal exchanges
+        # this deal — Écarté's no-exchange special points read it.
+        "exchanges": lambda: int(state.mech.get("proposal_exchanges", 0)),
+        "proposals": lambda: int(state.mech.get("proposal_made", 0)),
+        "rejections": lambda: int(state.mech.get("proposal_rejected", 0)),
         "nextActive": lambda s: int(s),
         "top": lambda zid, owner=None: (
             state.zones.get(zid, None).cards[-1] if state.zones.get(zid, None).cards else None

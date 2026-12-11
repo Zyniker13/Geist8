@@ -1,0 +1,15 @@
+{
+  "ecarte.proposed": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "proposed-rulesets/0019/ecarte.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 5,
+    "ruleset": "ecarte.proposed",
+    "seed_base": 1
+  }
+}
