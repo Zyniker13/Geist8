@@ -105,14 +105,21 @@ def _active_seats(state: GameState, params: dict[str, Any]) -> list[Seat]:
 
 
 def _dummy_spec(state: GameState, params: dict[str, Any]) -> dict[str, Any] | None:
+    """The dummy spec: one controlled seat (`seat`) or several (`seats`,
+    Preferans play-in-the-light, decision 0024) played by one `controlledBy`
+    controller. Returns {"seats": [...], "controller": int} — a list even for
+    the single-seat form, so the move generation has one shape."""
     spec = params.get("dummy")
     if not spec:
         return None
     state2, ctx = build_ctx(state)
     _load_defs(state, ctx)
-    seat = evaluate_source(str(spec.get("seat", "")), ctx)
     controller = evaluate_source(str(spec.get("controlledBy", "")), ctx)
-    return {"seat": int(seat), "controller": int(controller)}
+    if "seats" in spec:
+        seats = [int(evaluate_source(str(s), ctx)) for s in spec["seats"]]
+    else:
+        seats = [int(evaluate_source(str(spec.get("seat", "")), ctx))]
+    return {"seats": seats, "controller": int(controller)}
 
 
 def _dummy_open(state: GameState, spec: dict[str, Any]) -> bool:
@@ -137,9 +144,11 @@ def legal_trick_moves(state: GameState, phase: dict[str, Any]) -> list[dict[str,
     hand = state.zones.cards_of("hand", turn_seat)
     allowed = _legal_cards(state, params, hand, turn_seat, trick)
     dummy = _dummy_spec(state, params)
-    if dummy and turn_seat == dummy["seat"] and _dummy_open(state, dummy):
-        # The dummy's cards are played by its controller: moves carry the
-        # controller as 'seat' plus 'dummy' = the exposed seat.
+    if dummy and turn_seat in dummy["seats"] and _dummy_open(state, dummy):
+        # A controlled seat's cards are played by its controller: moves carry
+        # the controller as 'seat' plus 'dummy' = the exposed seat. The
+        # `seats` list (Preferans play-in-the-light, decision 0024) lets one
+        # controller play several hands; the single-seat form is one entry.
         return [{"seat": dummy["controller"], "dummy": turn_seat, "play": c} for c in allowed]
     moves: list[dict[str, Any]] = [{"seat": turn_seat, "play": c} for c in allowed]
     # Proposal 0015 (M14): two-phase trick play — the optional second card.
