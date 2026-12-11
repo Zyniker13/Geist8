@@ -1,0 +1,210 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "schieber-jass.standard",
+  "game": "schieber-jass",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.schieber-jass.name",
+    "default": "Schieber Jass (Swiss)"
+  },
+  "summary": {
+    "key": "game.schieber-jass.summary",
+    "default": "A four-player partnership point-trick game on the 36-card Jass pack: forehand proposes a contract and the partner finalizes it (the push), the under is the highest trump, and each side scores the tricks plus a last-trick bonus."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/plain/schieber-jass",
+    "objective": "capture-tricks",
+    "tags": ["trick-taking", "partnership", "trump", "point-trick", "push"]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Schieber Jass",
+      "url": "https://www.pagat.com/jass/schieber.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [4],
+    "default": 4,
+    "teams": "partnershipOpposite"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C", "2D", "2H", "2S",
+      "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S",
+      "5C", "5D", "5H", "5S"
+    ]
+  },
+  "orders": {
+    "natural": ["6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 500,
+      "default": 100,
+      "label": {
+        "key": "opt.schieber-jass.target",
+        "default": "Game ends at"
+      },
+      "rules": ["SJ-5.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "SJ-1.1",
+      "text": {
+        "key": "rule.sj.1.1",
+        "default": "The 36-card Jass pack (sixes through aces) is dealt out, nine cards to each of the four players."
+      }
+    },
+    {
+      "id": "SJ-2.1",
+      "text": {
+        "key": "rule.sj.2.1",
+        "default": "The push: forehand proposes a contract (a suit, or no-trumps) and forehand's partner finalizes it; the opponents never bid."
+      }
+    },
+    {
+      "id": "SJ-3.1",
+      "text": {
+        "key": "rule.sj.3.1",
+        "default": "The under is the highest trump, then nine, ace, king, ober (jack) and banner (queen); in no-trumps the under is the highest card."
+      }
+    },
+    {
+      "id": "SJ-4.1",
+      "text": {
+        "key": "rule.sj.4.1",
+        "default": "You must follow the suit led if you can, but may trump even when able to follow (the Jass rule)."
+      }
+    },
+    {
+      "id": "SJ-5.1",
+      "text": {
+        "key": "rule.sj.5.1",
+        "default": "Each side scores the tricks it wins plus five for the last trick; the first partnership to reach the target wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "team", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "teamMatch", "type": "int", "initial": "0"},
+    "trump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "finalized": {"scope": "deal", "type": "bool", "initial": "false"}
+  },
+  "defs": {
+    "isUnder(c: card) -> bool": "deal.trump != null && c.rank == '6' && c.suit == deal.trump",
+    "suitOf(c: card) -> suit": "deal.trump == null ? c.suit : (c.suit == deal.trump ? deal.trump : c.suit)",
+    "strength(c: card) -> int": "deal.trump == null ? rankIndex('natural', c.rank) : isUnder(c) ? 100 : c.suit == deal.trump ? (c.rank == '9' ? 99 : c.rank == 'A' ? 98 : c.rank == 'K' ? 97 : c.rank == 'J' ? 96 : c.rank == 'Q' ? 95 : rankIndex('natural', c.rank)) : rankIndex('natural', c.rank)"
+  },
+  "setup": {
+    "dealerRotation": "left",
+    "firstDealer": "random"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SJ-1.1",
+      "params": {
+        "packets": [{"to": "hand", "each": 9}]
+      }
+    },
+    {
+      "id": "contract",
+      "mechanic": "auction.rounds",
+      "rule": "SJ-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "push",
+            "endWhen": "deal.finalized",
+            "calls": [
+              {
+                "id": "propose",
+                "param": "suit",
+                "paramValues": ["H", "D", "C", "S", "NT"],
+                "nextTurn": "(seat + 2) % seats().count()",
+                "sets": [
+                  {"set": "deal.trump", "to": "call.param"},
+                  {"set": "deal.declarer", "to": "seat"}
+                ]
+              },
+              {
+                "id": "finalize",
+                "sets": [
+                  {"set": "deal.declarer", "to": "seat"},
+                  {"set": "deal.finalized", "to": "true"}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "SJ-3.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "deal.trump",
+        "suitOf": "suitOf",
+        "strength": "strength",
+        "follow": {"mustFollow": false, "rule": "SJ-4.1"},
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"}}
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "SJ-5.1",
+      "params": {
+        "effects": [
+          {"let": "t", "be": "tricksWon(team(deal.declarer))"},
+          {
+            "add": "match.score[team(deal.declarer)]",
+            "value": "t + 5"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "teams().exists(t, match.score[t] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "SJ-5.1"
+  },
+  "display": {
+    "layout": "fourAroundPartners",
+    "scoreSheet": ["score"],
+    "showTrump": true,
+    "showContract": true
+  },
+  "ai": {
+    "profile": "random",
+    "params": {}
+  }
+}
