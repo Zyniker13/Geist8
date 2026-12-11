@@ -727,6 +727,13 @@ def _write_finding(out_dir: Path, rid: str, f: Mapping[str, Any]) -> None:
 def _write_summary(out_dir: Path, rid: str, st: Mapping[str, Any]) -> None:
     p = out_dir / f"{rid}.summary.json"
     p.write_text(json.dumps(dict(st), indent=2, sort_keys=True))
+    # M17: a clean run deletes the ruleset's old markdown findings — the
+    # summary is the truth, and a stale findings/<id>.md that contradicts a
+    # clean summary is exactly the record drift 0.2.0 left behind.
+    if not st.get("findings"):
+        md = out_dir / f"{rid}.md"
+        if md.exists():
+            md.unlink()
 
 
 if __name__ == "__main__":

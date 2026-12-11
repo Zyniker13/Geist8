@@ -1,0 +1,15 @@
+{
+  "canfield.standard": {
+    "bound": 400,
+    "documented_exception": true,
+    "findings": [],
+    "finished": 516,
+    "games": 1000,
+    "path": "proposed-rulesets/0038/canfield.standard.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 4,
+    "ruleset": "canfield.standard",
+    "seed_base": 1
+  }
+}

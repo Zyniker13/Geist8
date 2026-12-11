@@ -12,3 +12,6 @@ uv run --frozen python -m pytest -q tests
 uv run --frozen python inputs/scripts/consistency.py
 # The proposed-schema checker for proposed-rulesets/ (proposal 0001).
 uv run --frozen python scripts/check_proposed.py
+# M17: the Coverage block of docs/SUMMARY.md is generated from the playtest
+# summaries; --check fails if a hand-edited count disagrees with the record.
+uv run --frozen python scripts/gen_coverage.py --check
