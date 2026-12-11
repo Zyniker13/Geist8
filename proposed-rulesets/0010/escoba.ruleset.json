@@ -1,0 +1,194 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "escoba.standard",
+  "game": "escoba",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.escoba.name",
+    "default": "Escoba (Escoba de Quince)"
+  },
+  "summary": {
+    "key": "game.escoba.summary",
+    "default": "A Spanish fishing/capture game on the 40-card Spanish pack: a played card captures the table cards that together with it add up to fifteen, sweeps and the four fixed points score, and the first side to twenty-one points wins."
+  },
+  "classification": {
+    "pagat": "outplay/fishing/escoba",
+    "objective": "capture",
+    "tags": ["fishing", "capture", "complement-15", "sweeps", "spanish-deck"]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Escoba",
+      "url": "https://www.pagat.com/fishing/escoba.html",
+      "role": "primary"
+    }
+  ],
+  "players": {
+    "counts": [2, 3, 4],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "8C", "8D", "8H", "8S",
+      "9C", "9D", "9H", "9S",
+      "10C", "10D", "10H", "10S"
+    ]
+  },
+  "orders": {
+    "natural": ["A", "2", "3", "4", "5", "6", "7", "J", "Q", "K"]
+  },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 10,
+      "max": 30,
+      "default": 21,
+      "label": {
+        "key": "opt.escoba.target",
+        "default": "Game ends at"
+      },
+      "rules": ["ESC-5.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "ESC-1.1",
+      "text": {
+        "key": "rule.esc.1.1",
+        "default": "Three cards are dealt to each player and four are turned up on the table; the rest is the stock."
+      }
+    },
+    {
+      "id": "ESC-2.1",
+      "text": {
+        "key": "rule.esc.2.1",
+        "default": "On your turn you play one card to the table; it captures any set of table cards which, together with it, add up to fifteen."
+      }
+    },
+    {
+      "id": "ESC-2.2",
+      "text": {
+        "key": "rule.esc.2.2",
+        "default": "Captured cards go to your pile; a capture that empties the table is a sweep (escoba) and the played card is kept face up."
+      }
+    },
+    {
+      "id": "ESC-2.3",
+      "text": {
+        "key": "rule.esc.2.3",
+        "default": "When all hands are empty the dealer deals three more to each until the stock is gone; the last capturer collects any cards left on the table."
+      }
+    },
+    {
+      "id": "ESC-4.1",
+      "text": {
+        "key": "rule.esc.4.1",
+        "default": "Each sweep scores one point; the four fixed points (most cards, most coins, the seven of coins, the setenta) score one each at the end of the deal."
+      }
+    },
+    {
+      "id": "ESC-5.1",
+      "text": {
+        "key": "rule.esc.5.1",
+        "default": "The first side to reach the target (twenty-one) wins."
+      }
+    }
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "rank"},
+    {"id": "table", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "pile", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"},
+    "sweeps": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "cards": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "coins": {"scope": "seatDeal", "type": "int", "initial": "0"}
+  },
+  "defs": {
+    "captureValue(c: card) -> int": "c.rank == 'K' ? 10 : (c.rank == 'Q' ? 9 : (c.rank == 'J' ? 8 : (c.rank == '7' ? 7 : (c.rank == '6' ? 6 : (c.rank == '5' ? 5 : (c.rank == '4' ? 4 : (c.rank == '3' ? 3 : (c.rank == '2' ? 2 : 1)))))))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "right"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "ESC-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 3},
+          {"to": "table", "count": 4, "faceUp": true}
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "fishing.capture",
+      "rule": "ESC-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "turnOrder": "right",
+        "play": {"oneCard": true, "to": "table", "faceUp": true, "rule": "ESC-2.1"},
+        "capture": {
+          "value": "captureValue",
+          "match": "complement",
+          "target": 15,
+          "choice": "player",
+          "to": "pile",
+          "sweep": {"if": "tableEmptyAfterCapture", "record": "playedCardFaceUp", "rule": "ESC-2.2"},
+          "rule": "ESC-2.2"
+        },
+        "staggeredDeal": {"refill": 3, "when": "handsEmpty", "from": "stock", "rule": "ESC-2.3"},
+        "endDealWhen": "stockEmptyAndHandsEmpty",
+        "leftover": {"from": "table", "to": "pile", "toSeat": "lastCapturer", "rule": "ESC-2.3"}
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "ESC-4.1",
+      "params": {
+        "effects": [
+          {"forEach": "s", "do": [{"add": "match.score[s]", "value": "deal.sweeps[s]", "rule": "ESC-4.1"}]},
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "deal.cards[s] > seats().max(o, o != s, deal.cards[o])",
+                "then": [{"add": "match.score[s]", "value": "1", "rule": "ESC-4.1"}]
+              }
+            ]
+          },
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "if": "deal.coins[s] > seats().max(o, o != s, deal.coins[o])",
+                "then": [{"add": "match.score[s]", "value": "1", "rule": "ESC-4.1"}]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "ESC-5.1"
+  },
+  "display": {"layout": "around-table", "scoreSheet": ["score"], "showTrump": false},
+  "ai": {"profile": "random", "params": {}}
+}
