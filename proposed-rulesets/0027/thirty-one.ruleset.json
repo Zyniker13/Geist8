@@ -1,0 +1,143 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "thirty-one.scat",
+  "game": "thirty-one",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {"key": "game.thirty-one.name", "default": "Thirty-One (Scat)"},
+  "summary": {
+    "key": "game.thirty-one.summary",
+    "default": "A draw-and-discard game on the 52-card pack: collect cards of one suit worth 31 or near it; knock to end the deal (each other player gets one final turn); declare 31 immediately for the win; the lowest hand loses a life, and the last player not eliminated wins."
+  },
+  "classification": {
+    "pagat": "outplay/draw-and-discard/comparison/thirty-one",
+    "objective": "highest-single-suit",
+    "tags": ["draw-and-discard", "knock", "declare", "elimination", "pennies", "french-52"]
+  },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Thirty-One", "url": "https://www.pagat.com/Thirty-One/", "role": "primary"},
+    {"id": "decision", "title": "Catalogue decision 0027", "url": "https://example.com/decision-0027", "role": "context"}
+  ],
+  "players": {"counts": [2, 3, 4, 5, 6, 7], "default": 4, "teams": "none"},
+  "deck": {"base": "french-52"},
+  "orders": {"natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]},
+  "options": [
+    {
+      "id": "pennies",
+      "type": "int",
+      "min": 1,
+      "max": 5,
+      "default": 3,
+      "label": {"key": "opt.thirty-one.pennies", "default": "Lives each"},
+      "rules": ["TS-5.1"]
+    }
+  ],
+  "rules": [
+    {"id": "TS-1.1", "text": {"key": "rule.ts.1.1", "default": "Three cards are dealt to each player from the 52-card pack; the next card is turned to start the discard pile and the rest form the face-down stock."}},
+    {"id": "TS-2.1", "text": {"key": "rule.ts.2.1", "default": "A turn draws the top of the stock or the top discard, then discards one card; a taken discard must be kept, a stock card may be discarded as is."}},
+    {"id": "TS-3.1", "text": {"key": "rule.ts.3.1", "default": "At the start of their turn a player may knock instead of drawing; knocking gives each other player one final draw-and-discard turn, then the hands reveal and the lowest loses a life (the knocker sole lowest loses two)."}},
+    {"id": "TS-4.1", "text": {"key": "rule.ts.4.1", "default": "A player who reaches 31 (ace 11, court 10, else pip, best single suit) shows their cards immediately and claims victory; all other players lose a life. A 31 not declared at once counts as 30."}},
+    {"id": "TS-5.1", "text": {"key": "rule.ts.5.1", "default": "Each player begins with three lives (pennies); losing a life spends one. A player with no pennies is on the county and out if they lose again; the match runs until one player has not been eliminated."}}
+  ],
+  "zones": [
+    {"id": "layout", "scope": "seat", "visibility": "owner", "faceDown": true},
+    {"id": "stock", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "discard", "scope": "shared", "visibility": "public"}
+  ],
+  "vars": {
+    "pennies": {"scope": "seatMatch", "type": "int", "initial": "3"},
+    "declared": {"scope": "deal", "type": "bool", "initial": "false"},
+    "declaredSeat": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "knocked": {"scope": "deal", "type": "bool", "initial": "false"},
+    "knockedSeat": {"scope": "deal", "type": "seat?", "initial": "null"}
+  },
+  "defs": {
+    "cardValue(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == 'K' || c.rank == 'Q' || c.rank == 'J') ? 10 : rankIndex('natural', c.rank) + 1",
+    "suitSum(s: seat, suit: suit) -> int": "layout(s).filter(c, c.suit == suit).sum(c, cardValue(c))",
+    "bestSuit(s: seat) -> int": "[suitSum(s, 'H'), suitSum(s, 'C'), suitSum(s, 'D'), suitSum(s, 'S')].max(x, x)",
+    "handValue(s: seat) -> int": "bestSuit(s)"
+  },
+  "setup": {"dealerRotation": "left", "firstDealer": "random"},
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "TS-1.1",
+      "params": {
+        "packets": [
+          {"to": "layout", "each": 3, "faceDown": true},
+          {"to": "discard", "count": 1, "faceUp": true}
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "draw.turn",
+      "rule": "TS-2.1",
+      "params": {
+        "knock": {"finalRound": true},
+        "declare": {"at": 31, "value": "handValue(seat)"}
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "TS-3.1",
+      "params": {
+        "effects": [
+          {
+            "if": "deal.declared",
+            "then": [
+              {"forEach": "s", "do": [
+                {"if": "s != deal.declaredSeat", "then": [
+                  {"add": "match.pennies[s]", "value": "-1", "rule": "TS-4.1"}
+                ]}
+              ]}
+            ]
+          },
+          {
+            "if": "deal.knocked && !deal.declared",
+            "then": [
+              {"let": "lowest", "be": "seats().map(s, handValue(s)).min(x, x)"},
+              {"let": "tied", "be": "seats().filter(t, handValue(t) == lowest).count(t, true)"},
+              {"forEach": "s", "do": [
+                {
+                  "if": "handValue(s) == lowest",
+                  "then": [
+                    {
+                      "if": "s == deal.knockedSeat",
+                      "then": [
+                        {
+                          "if": "tied == 1",
+                          "then": [
+                            {"add": "match.pennies[s]", "value": "-2", "rule": "TS-3.1"}
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "if": "s != deal.knockedSeat",
+                      "then": [
+                        {"add": "match.pennies[s]", "value": "-1", "rule": "TS-3.1"}
+                      ]
+                    }
+                  ]
+                }
+              ]}
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().filter(s, match.pennies[s] > 0).count(s, true) <= 1",
+    "rank": "descending(match.pennies)",
+    "ties": "impossible",
+    "rule": "TS-5.1"
+  },
+  "display": {"layout": "around-table", "scoreSheet": ["pennies"]},
+  "ai": {"profile": "random", "params": {}}
+}
