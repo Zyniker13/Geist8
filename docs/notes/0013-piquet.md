@@ -38,10 +38,30 @@ The fixes (`docs/decisions/0056-piquet-comparative-declarations-and-repique.md`)
   declaration; the fold primitives cannot order a hand's ranks).
 - `exchange.discardTo` `replaceFrom` (`parlorlab/discards.py`) — after
   discarding, draw the same number back from the talon, restoring the hand.
-- The repique/pique are **state comparisons**, not event-ordering: declarations
-  are scored at a fixed point (the `before` effects of the play phase), so "a
-  player who scores 30 before the opponent scores anything" is exactly
-  `mine >= 30 && theirs == 0`.
+- The repique is a **state comparison**: declarations are scored at a fixed
+  point (the `before` effects of the play phase), so "a player who scores 30
+  before the opponent scores anything" is exactly `mine >= 30 && theirs == 0`.
+
+## M19: the event-ordering primitive for the pique (`scoreOrder`)
+
+The pique — 30 in declarations AND 30 in play, before the opponent scores any
+play points — is genuinely order-dependent: play scoring happens trick by
+trick, so "before the opponent scored" is about the *sequence* of events, not
+a current-state snapshot. M19 builds that primitive (`docs/decisions/0065`,
+`parlorlab/engine.py` + `parlorlab/context.py`):
+
+- A ruleset declares a top-level `scoreOrder` block mapping a kind to a
+  seatDeal score var (Piquet: `{"play": "trickPoints"}`).
+- After every move, the engine records the tick (move counter) at which each
+  seat's score for that kind first crossed zero, in `mech["score_order"]`.
+- `scoredAt(seat, kind)` reads the tick (or None); `scoredBefore(seat, kind,
+  other, kind2)` is true when the seat's kind score was recorded strictly
+  before the other's.
+
+The pique is then `declTotal(s) >= 30 && deal.trickPoints[s] >= 30 &&
+scoredBefore(s, 'play', opp, 'play')` — a real event-ordering condition.
+The `scoreOrder` top-level property needs a schema delta
+(`schema/proposed/0019-score-order.schema.json`).
 
 ## The ruleset
 

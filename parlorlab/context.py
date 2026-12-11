@@ -218,6 +218,14 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         "exchanges": lambda: int(state.mech.get("proposal_exchanges", 0)),
         "proposals": lambda: int(state.mech.get("proposal_made", 0)),
         "rejections": lambda: int(state.mech.get("proposal_rejected", 0)),
+        # scoreOrder (Piquet 0013, M19): the event-ordering primitive. The
+        # engine records, per deal, the tick (move counter) at which each
+        # seat's declaration / play score first crossed zero; scoredAt reads
+        # the tick (or None), and scoredBefore compares two records.
+        "scoredAt": lambda s, kind: _scored_at(state, int(s), str(kind)),
+        "scoredBefore": lambda s, kind, o, kind2: _scored_before(
+            state, int(s), str(kind), int(o), str(kind2)
+        ),
         "nextActive": lambda s: int(s),
         "top": lambda zid, owner=None: (
             state.zones.get(zid, None).cards[-1] if state.zones.get(zid, None).cards else None
@@ -366,6 +374,24 @@ def _foundations_cards(state: GameState) -> list[Card]:
 
 def _last_dealt(state: GameState) -> Card | None:
     return state.mech.get("lastDealt")
+
+
+def _scored_at(state: GameState, seat: int, kind: str) -> int | None:
+    """The tick at which `seat`'s `kind` score first crossed zero this deal
+    (scoreOrder, Piquet 0013), or None if it never did."""
+    order = state.mech.get("score_order", {})
+    tick = order.get(seat, {}).get(kind)
+    return int(tick) if tick is not None else None
+
+
+def _scored_before(state: GameState, seat: int, kind: str, other: int, kind2: str) -> bool:
+    """True when `seat`'s `kind` score was recorded strictly before `other`'s
+    `kind2` score. An unrecorded score is never before a recorded one."""
+    a = _scored_at(state, seat, kind)
+    b = _scored_at(state, other, kind2)
+    if a is None or b is None:
+        return False
+    return a < b
 
 
 class _DealView:

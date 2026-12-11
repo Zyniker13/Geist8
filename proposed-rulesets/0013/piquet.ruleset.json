@@ -141,6 +141,9 @@
     "dealerRotation": "left",
     "firstDealer": "random"
   },
+  "scoreOrder": {
+    "play": "trickPoints"
+  },
   "phases": [
     {
       "id": "deal",
@@ -221,6 +224,10 @@
             {
               "if": "mine >= 30 && theirs == 0",
               "then": [{"add": "match.score[s]", "value": "60"}]
+            },
+            {
+              "if": "mine >= 30 && deal.trickPoints[s] >= 30 && scoredBefore(s, 'play', opp, 'play')",
+              "then": [{"add": "match.score[s]", "value": "30"}]
             }
           ]}
         ]

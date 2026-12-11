@@ -360,7 +360,42 @@ def apply(state: GameState, move: dict[str, Any], rng: random.Random | None = No
         from .climbing import advance as climb_advance
 
         state = climb_advance(state, rng)
+    state = _record_score_order(state)
     return _advance(state, rng)
+
+
+def _record_score_order(state: GameState) -> GameState:
+    """scoreOrder (Piquet 0013, M19): when the ruleset declares `scoreOrder`,
+    record the tick (the move counter) at which each seat's declaration and
+    play score first crossed zero this deal. The record is the event-ordering
+    primitive the repique/pique read: "reached 30 before the opponent scored"
+    becomes a comparison of recorded ticks, not a current-state snapshot.
+
+    The score vars are the deal-scoped seat vars named in the ruleset's
+    `scoreOrder` block: {"decl": <var>, "play": <var>}, each a seatDeal int.
+    """
+    spec = state.ruleset.get("scoreOrder")
+    if not isinstance(spec, dict):
+        return state
+    order = {int(s): dict(v) for s, v in state.mech.get("score_order", {}).items()}
+    tick = int(state.mech.get("moves", 0)) + 1
+    changed = False
+    for kind, var in spec.items():
+        name = str(var)
+        scope = state.var_scope.get(name)
+        if scope != "seat":
+            continue
+        table = state.vars.get("seat", {}).get(name, {})
+        for seat, value in table.items():
+            seat = int(seat)
+            if value is not None and int(value) > 0 and order.get(seat, {}).get(kind) is None:
+                order.setdefault(seat, {})[kind] = tick
+                changed = True
+    if not changed:
+        return state
+    from dataclasses import replace as _rep
+
+    return _rep(state, mech={**state.mech, "score_order": order, "moves": tick})
 
 
 def _rng_from(state: GameState) -> random.Random:
