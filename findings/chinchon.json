@@ -1,0 +1,15 @@
+{
+  "chinchon.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "proposed-rulesets/0031/chinchon.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 5,
+    "ruleset": "chinchon.standard",
+    "seed_base": 1
+  }
+}
