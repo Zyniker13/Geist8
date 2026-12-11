@@ -1,0 +1,13 @@
+{
+  "bound": 400,
+  "documented_exception": true,
+  "findings": [],
+  "finished": 31,
+  "games": 1000,
+  "path": "proposed-rulesets/0023/pedro.ruleset.json",
+  "phases_missing": [],
+  "rules_missing": [],
+  "rules_total": 5,
+  "ruleset": "pedro.proposed",
+  "seed_base": 1
+}
