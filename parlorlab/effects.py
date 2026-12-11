@@ -234,7 +234,46 @@ def _selected_cards(
         return state.zones.cards_of("trick", None)[:0] + tuple(
             c for s, c in state.trick if s == int(seat)
         )
+    # Decision 0049 (Brisca seven exchange): `where(c, <expr>)` selects the
+    # cards of the source zone matching a predicate — a specific card by
+    # rank/suit (e.g. the seven of trump), which the all/top/playedBy
+    # selectors cannot name.
+    if isinstance(spec, str) and spec.startswith("where("):
+        return _selected_where(state, move, ctx, spec)
     raise ValueError(f"unknown cards selector {spec!r}")
+
+
+def _selected_where(
+    state: GameState, move: Mapping[str, Any], ctx: EvalContext, spec: str
+) -> tuple[Card, ...]:
+    """Select a zone's cards matching `where(c, expr)` (decision 0049)."""
+    from .expr import evaluate_source
+
+    body = spec[len("where(") : -1]
+    # Split the binder name from the expression at the first comma.
+    binder, _, expr = body.partition(",")
+    binder = binder.strip()
+    expr = expr.strip()
+    from .expr import EvalContext as _EvalContext
+
+    base = ctx.lookup
+
+    out: list[Card] = []
+    for card in state.zones.cards_of(move["from"], _owner_of(move, ctx, state.zones, "from")):
+
+        def make_lookup(_c: Card = card) -> Any:
+            def lookup(n: str) -> Any:
+                return _c if n == binder else base(n)
+
+            return lookup
+
+        inner = _EvalContext(
+            lookup=make_lookup(),
+            functions=ctx.functions,
+        )
+        if _truthy(evaluate_source(expr, inner)):
+            out.append(card)
+    return tuple(out)
 
 
 def _parse(src: str) -> Any:
