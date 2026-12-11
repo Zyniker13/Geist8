@@ -101,6 +101,27 @@ def _sets_summing(state: GameState, target: int) -> list[tuple[Card, ...]]:
     return found
 
 
+def _capture_target(state: GameState, value: int) -> int:
+    """The table-sum a played card of `value` captures (decision 0050).
+
+    The default capture (Scopa) matches the played card's own value. A
+    `capture.match: "complement"` ruleset (Escoba) captures the set of table
+    cards whose values sum to a fixed target minus the played card's value —
+    the played card plus the captured set total the target (15).
+    """
+    params = _params(state)
+    match = str(params.get("capture", {}).get("match", ""))
+    if match == "complement":
+        target = int(params.get("capture", {}).get("target", 15))
+        return target - value
+    return value
+
+
+def _capture_singles(state: GameState, target: int) -> list[Card]:
+    """Single face-up cards whose capture value equals target."""
+    return [c for c in state.zones.cards_of("table", None) if _capture_value(state, c) == target]
+
+
 def legal_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str, Any]]:
     seat = int(state.mech.get("cap_turn", 0))
     hand = tuple(state.zones.cards_of("hand", seat))
@@ -116,10 +137,9 @@ def legal_moves(state: GameState, _phase: dict[str, Any]) -> list[dict[str, Any]
     moves: list[dict[str, Any]] = []
     for card in sorted(hand):
         value = _capture_value(state, card)
-        singles = [
-            c for c in state.zones.cards_of("table", None) if _capture_value(state, c) == value
-        ]
-        sets_ = _sets_summing(state, value)
+        target = _capture_target(state, value)
+        singles = _capture_singles(state, target)
+        sets_ = _sets_summing(state, target)
         if singles or sets_:
             if singles:
                 moves.append({"seat": seat, "play": card, "capture": list(singles[:1])})
