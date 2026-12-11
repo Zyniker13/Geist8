@@ -1,0 +1,15 @@
+{
+  "bezique.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [],
+    "finished": 1000,
+    "games": 1000,
+    "path": "proposed-rulesets/0014/bezique.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 4,
+    "ruleset": "bezique.standard",
+    "seed_base": 1
+  }
+}
