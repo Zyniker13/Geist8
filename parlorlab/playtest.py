@@ -308,9 +308,13 @@ class _Runner:
                 )
                 return GameRecord(self.rng_seed, i - 1, False, {})
             if self.heuristic:
-                from .heuristic import heuristic_bid
+                from .heuristic import heuristic_bid, heuristic_play
 
-                mv = heuristic_bid(self.state, legal) or legal[rng.randrange(len(legal))]
+                mv = (
+                    heuristic_bid(self.state, legal)
+                    or heuristic_play(self.state, legal)
+                    or legal[rng.randrange(len(legal))]
+                )
             else:
                 mv = legal[rng.randrange(len(legal))]
             before = _capture_scores(self.state, self.score_names)

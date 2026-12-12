@@ -2,12 +2,10 @@
   "bound": 400,
   "documented_exception": true,
   "findings": [],
-  "finished": 0,
-  "games": 100,
+  "finished": 292,
+  "games": 300,
   "path": "inputs/rulesets/oh-hell.standard.ruleset.json",
-  "phases_missing": [
-    "score"
-  ],
+  "phases_missing": [],
   "rules_missing": [],
   "rules_total": 5,
   "ruleset": "oh-hell.standard",
