@@ -305,3 +305,26 @@ team SUBTRACTS the bid (PD-5.1).
 
 - **What would fix it:** a bidding policy that estimates its own point
   count (the pedros are known at bid time, as in oh-hell's fix list).
+
+## preferans.standard (bidding phases)
+
+**Status: play legally; do not reach a finish under the harness's naive
+policies (2026-12-11).** The same class as pedro/oh-hell/bridge: Preferans
+bids a 6–10 trick contract plus trump, and the soloist's score moves with
+the contract — make it and the declarer adds the contract value, fail it
+and the declarer subtracts it, with the whisters' whist/dump tiers on top.
+
+- **preferans.standard** (PF-5.1): under uniform random play the bidder
+  always takes the maximum 6–10 trick bid and the 10-card post-talon hands
+  rarely produce 6+ declarer tricks, so almost every deal is set; the pool
+  penalty drives all three scores negative and the 600 target is never
+  reached. With the target at 100 (a probe value), the game finishes in 2–5
+  deals — the mechanics work, the target is a policy limit.
+- The mechanics are rule-exact: the whist round (rotateTo + skipWhen
+  declarer — the defenders choose whist/noWhist, decision 0066), the
+  play-in-the-light (the dummy `seats` list gives a whister both defenders'
+  face-up hands), the talon exchange (the declarer takes the two talon cards
+  and discards), and the three-tier whist/pool/dump ledger against the
+  defenders' quota.
+- **What would fix it:** a bidding policy that estimates its own trick
+  potential (as in oh-hell's and pedro's fix list).

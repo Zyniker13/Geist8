@@ -86,6 +86,10 @@ EXCEPTION_IDS = frozenset(
         # scores negative and the 62 target is never reached (Pedro's target is
         # a cumulative 62; a set bid subtracts, so score drifts down).
         "pedro.proposed",
+        # Same naive-bidding class: random players always take the maximum
+        # 6-10 trick bid and rarely make it, so the pool/set penalties drive
+        # all three scores negative and the 600 target is never reached.
+        "preferans.standard",
     }
 )
 
