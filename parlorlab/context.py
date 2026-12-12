@@ -238,7 +238,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
             list(lst[-int(n) :]) if isinstance(lst, (list, tuple)) and n is not None else []
         ),
         "since": lambda lst, card: (
-            list(lst[list(lst.index(card)) :])
+            list(lst[int(lst.index(card)) :])
             if isinstance(lst, (list, tuple)) and card in lst
             else []
         ),

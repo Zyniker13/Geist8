@@ -140,7 +140,8 @@ def _zone_owner(state: GameState, spec: Any, turn: int) -> Any:
 
 
 def _resolve_zone(state: GameState, spec: Any, turn: int) -> tuple[str, Any]:
-    return _zone_owner(state, spec, turn)
+    zid, owner = _zone_owner(state, spec, turn)
+    return str(zid), owner
 
 
 # ---------------------------------------------------------------- card specs
@@ -166,9 +167,9 @@ def _cards_spec(
             inner = _cards_spec(state, spec[9:-1], zone_id, owner, ctx, rng)
             return tuple(reversed(inner))
         if spec.startswith("shuffled("):
-            inner = list(_cards_spec(state, spec[9:-1], zone_id, owner, ctx, rng))
-            rng.shuffle(inner)
-            return tuple(inner)
+            inner2: list[Card] = list(_cards_spec(state, spec[9:-1], zone_id, owner, ctx, rng))
+            rng.shuffle(inner2)
+            return tuple(inner2)
         if spec.startswith("playedBy("):
             seat = int(_eval(spec[10:-1], ctx))
             return tuple(c for s, c in state.trick if s == seat)
@@ -273,6 +274,7 @@ def _choose_candidates(
 ) -> list[Any]:
     typ = str(entry.get("type", "enum"))
     of = entry.get("of")
+    cands: list[Any]
     if typ == "suit":
         cands = [str(x) for x in of] if of else ["C", "D", "H", "S"]
     elif typ == "rank":
@@ -357,7 +359,8 @@ def _current_step(state: GameState, phase: dict[str, Any]) -> dict[str, Any] | N
     idx = int(tp.get("step", 0))
     if idx >= len(steps):
         return None
-    return steps[idx]
+    step: dict[str, Any] = steps[idx]
+    return step
 
 
 def _action_available(
