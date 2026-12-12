@@ -1,0 +1,308 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "briscola.standard",
+  "game": "briscola",
+  "kind": "base",
+  "version": "1.0.1",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.briscola.name",
+    "default": "Briscola"
+  },
+  "summary": {
+    "key": "game.briscola.summary",
+    "default": "An ace-ten trick-taking game on the Italian 40-card deck: a face-up card sets the trump suit, players take tricks with no obligation to follow suit, and score points from the aces, threes, kings, queens and jacks they capture. The most points wins."
+  },
+  "classification": {
+    "pagat": "aceten/briscola",
+    "objective": "point-trick",
+    "tags": [
+      "ace-ten",
+      "trick-taking",
+      "point-scoring"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Briscola",
+      "url": "https://www.pagat.com/aceten/briscola.html",
+      "role": "primary",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Briscola",
+      "url": "https://en.wikipedia.org/wiki/Briscola",
+      "role": "secondary",
+      "accessed": "2026-12-12"
+    }
+  ],
+  "players": {
+    "counts": [
+      2
+    ],
+    "default": 2,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "8C",
+      "8D",
+      "8H",
+      "8S",
+      "9C",
+      "9D",
+      "9H",
+      "9S",
+      "10C",
+      "10D",
+      "10H",
+      "10S"
+    ]
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "4",
+      "5",
+      "6",
+      "7",
+      "J",
+      "Q",
+      "K",
+      "3",
+      "A"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "BRI-1.1",
+      "text": {
+        "key": "rule.bri.1.1",
+        "default": "The dealer deals three cards to each player, then turns one card face up near the undealt pile; its suit is the briscola (trump). The remaining cards form the stock."
+      }
+    },
+    {
+      "id": "BRI-2.1",
+      "text": {
+        "key": "rule.bri.2.1",
+        "default": "The player to the dealer's right leads the first trick and the winner of each trick leads the next; play continues until all cards are played."
+      }
+    },
+    {
+      "id": "BRI-2.2",
+      "text": {
+        "key": "rule.bri.2.2",
+        "default": "There is no obligation to follow suit; a player may play any card from their hand."
+      }
+    },
+    {
+      "id": "BRI-2.3",
+      "text": {
+        "key": "rule.bri.2.3",
+        "default": "If no trump is played, the trick goes to the highest card of the led suit (a card of a different suit loses to the led suit). If one or more trumps are played, the highest trump wins."
+      }
+    },
+    {
+      "id": "BRI-2.4",
+      "text": {
+        "key": "rule.bri.2.4",
+        "default": "After each trick, the winner draws a card from the stock first, then the loser draws; the winner then leads the next trick."
+      }
+    },
+    {
+      "id": "BRI-2.5",
+      "text": {
+        "key": "rule.bri.2.5",
+        "default": "When the stock is exhausted, the loser of the last trick takes the face-up briscola card, and play continues without drawing until all cards are played."
+      }
+    },
+    {
+      "id": "BRI-3.1",
+      "text": {
+        "key": "rule.bri.3.1",
+        "default": "Card values in tricks: an ace is 11, a three is 10, a king is 4, a queen is 3 and a jack is 2; all other cards are 0. The points of the tricks a player takes are added to their score."
+      }
+    },
+    {
+      "id": "BRI-4.1",
+      "text": {
+        "key": "rule.bri.4.1",
+        "default": "The turn to deal passes to the right after each deal, which for two players means the other player deals next."
+      }
+    },
+    {
+      "id": "BRI-5.1",
+      "text": {
+        "key": "rule.bri.5.1",
+        "default": "The 40 cards hold 120 points. The player with the most points wins the deal, which takes at least 61; 60 points each is a draw."
+      }
+    }
+  ],
+  "zones": [
+    {
+      "id": "hand",
+      "scope": "seat",
+      "visibility": "owner",
+      "sort": "trumpFirst"
+    },
+    {
+      "id": "trick",
+      "scope": "shared",
+      "visibility": "public",
+      "ordered": true
+    },
+    {
+      "id": "taken",
+      "scope": "seat",
+      "visibility": "owner",
+      "faceDown": true
+    },
+    {
+      "id": "stock",
+      "scope": "shared",
+      "visibility": "public",
+      "faceDown": true
+    },
+    {
+      "id": "trumpCard",
+      "scope": "shared",
+      "visibility": "public"
+    }
+  ],
+  "vars": {
+    "score": {
+      "scope": "seatMatch",
+      "type": "int",
+      "initial": "0"
+    },
+    "trickPoints": {
+      "scope": "seatDeal",
+      "type": "int",
+      "initial": "0"
+    }
+  },
+  "defs": {
+    "trumpSuit() -> suit": "lastDealt().suit",
+    "strength(c: card) -> int": "c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "cardPoints(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '3' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))"
+  },
+  "setup": {
+    "firstDealer": "first",
+    "dealerRotation": "right"
+  },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BRI-1.1",
+      "params": {
+        "packets": [
+          {
+            "to": "hand",
+            "each": 3
+          },
+          {
+            "to": "trumpCard",
+            "count": 1,
+            "faceUp": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "BRI-2.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {
+          "mustFollow": false,
+          "rule": "BRI-2.2"
+        },
+        "firstLeader": "left(dealer, 1)",
+        "winner": "briscolaWinner",
+        "winnerRule": "BRI-2.3",
+        "nextLeader": "winner",
+        "drawAfterTrick": {
+          "order": "winnerThenLoser",
+          "from": "stock",
+          "count": 1,
+          "rule": "BRI-2.4"
+        },
+        "onStockEmpty": {
+          "draw": {
+            "from": "trumpCard",
+            "to": "hand",
+            "toSeat": "loserOfLastTrick",
+            "count": 1
+          },
+          "rule": "BRI-2.5"
+        },
+        "onTrickEnd": [
+          {
+            "move": {
+              "from": "trick",
+              "to": "taken",
+              "toSeat": "trick.winner",
+              "cards": "all"
+            }
+          },
+          {
+            "add": "deal.trickPoints[trick.winner]",
+            "value": "trick.sum(c, cardPoints(c))",
+            "rule": "BRI-3.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "s",
+            "do": [
+              {
+                "add": "match.score[s]",
+                "value": "deal.trickPoints[s]",
+                "rule": "BRI-3.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "dealDone",
+    "rank": "descending(match.score)",
+    "ties": "shared",
+    "rule": "BRI-5.1"
+  },
+  "display": {
+    "layout": "table",
+    "scoreSheet": [
+      "score"
+    ],
+    "showTrump": true
+  },
+  "ai": {
+    "profile": "trick.ace-ten",
+    "params": {}
+  },
+  "teaching": {
+    "lessons": [
+      "bri.l1-trump",
+      "bri.l2-points"
+    ]
+  }
+}

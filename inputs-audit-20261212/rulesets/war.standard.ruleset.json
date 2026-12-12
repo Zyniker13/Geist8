@@ -1,0 +1,120 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "war.standard",
+  "game": "war",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.war.name", "default": "War" },
+  "summary": {
+    "key": "game.war.summary",
+    "default": "Two players each turn the top card of their pile and the higher card takes both. Equal cards start a war for a bigger prize. The player who collects every card wins."
+  },
+  "classification": { "pagat": "war/war", "objective": "accumulate-cards", "tags": ["war", "accumulation", "pairs", "elimination"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: War", "url": "https://www.pagat.com/war/war.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: War", "url": "https://bicyclecards.com/how-to-play/war", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "WR-1.1",
+      "text": {
+        "key": "rule.wr.1.1",
+        "default": "Two players use 52 cards. Aces are high and suits do not matter. The cards are dealt out, 26 each, into face-down piles that the players do not look at."
+      }
+    },
+    {
+      "id": "WR-2.1",
+      "text": {
+        "key": "rule.wr.2.1",
+        "default": "Both players turn the top card of their pile. The higher card wins both, and the winner puts them face down at the bottom of their pile."
+      }
+    },
+    {
+      "id": "WR-2.2",
+      "text": {
+        "key": "rule.wr.2.2",
+        "default": "If the two cards are equal there is a war: each player puts one more card face down and then one face up. The higher face-up card wins every card played. If these are equal too, the war is repeated."
+      }
+    },
+    {
+      "id": "WR-2.3",
+      "text": { "key": "rule.wr.2.3", "default": "A player who does not have the two cards needed for a war loses the game. If neither player has them, the one with fewer cards runs out first and loses; if both have the same number the game is drawn." }
+    },
+    { "id": "WR-3.1", "text": {"key": "rule.wr.3.1", "default": "The player who wins all the cards wins the game."} }
+  ],
+  "zones": [
+    { "id": "pile", "scope": "seat", "visibility": "none", "ordered": true },
+    { "id": "battle", "scope": "seat", "visibility": "public", "ordered": true },
+    { "id": "down", "scope": "seat", "visibility": "none" }
+  ],
+  "vars": {
+    "result": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "war": { "scope": "deal", "type": "bool", "initial": "false" },
+    "out": { "scope": "seatDeal", "type": "bool", "initial": "false" }
+  },
+  "defs": { "strength(c: card) -> int": "rankIndex('natural', c.rank)" },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "WR-1.1", "params": {"packets": [{"to": "pile", "each": 26}]} },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "WR-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "turn",
+            "actions": [
+              {
+                "id": "flip",
+                "auto": true,
+                "effects": [
+                  { "if": "deal.war", "then": [{"move": {"from": "pile", "to": "down", "cards": "top(1)"}}], "rule": "WR-2.2" },
+                  { "move": {"from": "pile", "to": "battle", "cards": "top(1)"} }
+                ]
+              }
+            ]
+          }
+        ],
+        "afterAction": [
+          { "let": "o", "be": "left(seat, 1)" },
+          {
+            "if": "zone('battle', seat).size() == zone('battle', o).size()",
+            "then": [
+              {
+                "if": "strength(last(zone('battle', seat))) != strength(last(zone('battle', o)))",
+                "then": [
+                  { "let": "w", "be": "strength(last(zone('battle', seat))) > strength(last(zone('battle', o))) ? seat : o" },
+                  {
+                    "forEach": "seat",
+                    "do": [
+                      { "move": {"from": {"zone": "battle", "seat": "s"}, "to": {"zone": "pile", "seat": "w", "at": "bottom"}, "cards": "all"} },
+                      { "move": {"from": {"zone": "down", "seat": "s"}, "to": {"zone": "pile", "seat": "w", "at": "bottom"}, "cards": "all"} }
+                    ]
+                  },
+                  { "set": "deal.war", "to": "false" }
+                ],
+                "else": [
+                  { "set": "deal.war", "to": "true" },
+                  { "forEach": "seat", "do": [{"if": "zone('pile', s).size() < 2 && zone('pile', s).size() <= zone('pile', left(s, 1)).size()", "then": [{"set": "deal.out[s]", "to": "true"}], "rule": "WR-2.3"}] }
+                ]
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, deal.out[s]) || (zone('battle', left(dealer, 1)).size() == 0 && seats().exists(s, zone('pile', s).size() == 0))",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "!deal.out[s] && zone('pile', s).size() > 0 ? 1 : 0"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "shared", "rule": "WR-3.1" },
+  "display": { "layout": "circle", "scoreSheet": [] },
+  "ai": { "profile": "war.standard", "params": {} },
+  "teaching": { "lessons": ["war.l1-flip", "war.l2-war"] }
+}

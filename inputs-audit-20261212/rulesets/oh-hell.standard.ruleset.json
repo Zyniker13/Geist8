@@ -1,0 +1,178 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "oh-hell.standard",
+  "game": "oh-hell",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.oh-hell.name", "default": "Oh Hell" },
+  "summary": {
+    "key": "game.oh-hell.summary",
+    "default": "Each player bids exactly how many tricks they will take, in deals that shrink by one card to a single card and then grow again. The dealer may not make the bids add up to the number of tricks."
+  },
+  "classification": { "pagat": "outplay/trick-taking/oh-hell", "objective": "capture-tricks", "tags": ["trick-taking", "bidding", "exact-bid"] },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Oh Hell!", "url": "https://www.pagat.com/exact/ohhell.html", "role": "primary", "accessed": "2026-12-12"},
+    {"id": "bicycle", "title": "Bicycle: Oh Pshaw", "url": "https://bicyclecards.com/how-to-play/oh-pshaw/", "role": "secondary", "accessed": "2026-12-12"}
+  ],
+  "players": { "counts": [3, 4, 5, 6, 7], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    {
+      "id": "scoring",
+      "type": "enum",
+      "values": ["trickPlusBonus", "exactOnly"],
+      "default": "trickPlusBonus",
+      "label": { "key": "opt.ohhell.scoring", "default": "Scoring" },
+      "rules": ["OH-4.1", "OH-4.2"]
+    },
+    { "id": "hook", "type": "bool", "default": true, "label": {"key": "opt.ohhell.hook", "default": "The dealer's bid may not make the bids add up"}, "rules": ["OH-2.2"] }
+  ],
+  "rules": [
+    {
+      "id": "OH-1.1",
+      "text": {
+        "key": "rule.oh.1.1",
+        "default": "Three to seven players use a 52-card pack ranking from ace (high) down to two. The first deal is 10 cards each with three to five players, 8 with six and 7 with seven. Each later deal is one card smaller until a deal of one card each, and then one card larger each time back up to the starting size."
+      }
+    },
+    {
+      "id": "OH-1.2",
+      "text": {
+        "key": "rule.oh.1.2",
+        "default": "After the deal the next card of the pack is turned face up and its suit is trump. If no card is left over, the deal is played without trumps."
+      }
+    },
+    {
+      "id": "OH-2.1",
+      "text": {
+        "key": "rule.oh.2.1",
+        "default": "Starting at the dealer's left and ending with the dealer, each player bids the number of tricks they will take. A bid of zero is allowed, and nobody may pass."
+      }
+    },
+    {
+      "id": "OH-2.2",
+      "text": { "key": "rule.oh.2.2", "default": "The dealer may not bid a number that would make the total of the bids equal to the number of tricks in the deal." }
+    },
+    { "id": "OH-3.1", "text": {"key": "rule.oh.3.1", "default": "The player to the dealer's left leads to the first trick and may lead any card, including a trump."} },
+    { "id": "OH-3.2", "text": {"key": "rule.oh.3.2", "default": "You must follow suit if you can; otherwise you may play any card."} },
+    {
+      "id": "OH-3.3",
+      "text": {
+        "key": "rule.oh.3.3",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. The winner leads to the next trick."
+      }
+    },
+    { "id": "OH-4.1", "text": {"key": "rule.oh.4.1", "default": "Each player scores 1 point for each trick taken, and 10 points more for taking exactly the number bid."} },
+    {
+      "id": "OH-4.2",
+      "text": {
+        "key": "rule.oh.4.2",
+        "default": "With the exact-only scoring, a player who takes exactly the number bid scores 10 points plus the bid, and any other player scores nothing."
+      }
+    },
+    {
+      "id": "OH-5.1",
+      "text": { "key": "rule.oh.5.1", "default": "After the last deal the player with the highest total wins. Players tied for first play further deals of the starting size." }
+    }
+  ],
+  "zones": [
+    { "id": "stock", "scope": "shared", "visibility": "none" },
+    { "id": "turnup", "scope": "shared", "visibility": "public" },
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "seat", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "bid": { "scope": "seatDeal", "type": "int", "initial": "-1" },
+    "tricks": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "startSize() -> int": "seats().size() <= 5 ? 10 : (seats().size() == 6 ? 8 : 7)",
+    "handSize() -> int": "deal.index < startSize() ? startSize() - deal.index : deal.index - startSize() + 2",
+    "bidTotal() -> int": "seats().filter(s, deal.bid[s] >= 0).map(s, deal.bid[s]).sum()"
+  },
+  "setup": { "firstDealer": "highCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "OH-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [],
+        "then": [
+          { "forEach": "seat", "do": [{"move": {"from": "stock", "to": "hand", "toSeat": "s", "cards": "top(handSize())"}}] },
+          {
+            "if": "zone('stock').size() > 0",
+            "then": [{"move": {"from": "stock", "to": "turnup", "cards": "top(1)"}}, {"set": "deal.trump", "to": "zone('turnup')[0].suit"}],
+            "rule": "OH-1.2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bids",
+            "rule": "OH-2.1",
+            "calls": [
+              {
+                "id": "bid",
+                "param": "int",
+                "allowed": "param >= 0 && param <= handSize() && !(options.hook && seat == dealer && bidTotal() + param == handSize())",
+                "sets": [{"set": "deal.bid[seat]", "to": "param"}]
+              }
+            ]
+          }
+        ],
+        "endWhen": "!seats().exists(s, deal.bid[s] < 0)"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.trump",
+        "order": "natural",
+        "follow": { "mustFollow": true, "rule": "OH-3.2" },
+        "firstLeader": "left(dealer, 1)",
+        "firstLeaderRule": "OH-3.1",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "OH-3.3",
+        "nextLeader": "winner",
+        "onTrickEnd": [{"add": "deal.tricks[trick.winner]", "value": "1"}, {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}}]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "seat",
+            "do": [
+              {
+                "if": "options.scoring == 'trickPlusBonus'",
+                "then": [{"add": "match.score[s]", "value": "deal.tricks[s] + (deal.tricks[s] == deal.bid[s] ? 10 : 0)", "rule": "OH-4.1"}],
+                "else": [{"if": "deal.tricks[s] == deal.bid[s]", "then": [{"add": "match.score[s]", "value": "10 + deal.bid[s]"}], "rule": "OH-4.2"}]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "deal.index >= 2 * startSize() - 2", "rank": "descending(match.score)", "ties": "playOff", "rule": "OH-5.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"], "trickHistory": "lastOnly" },
+  "ai": { "profile": "trick.oh-hell", "params": {} },
+  "teaching": { "lessons": ["oh.l1-exact-bid", "oh.l2-follow-suit"] }
+}

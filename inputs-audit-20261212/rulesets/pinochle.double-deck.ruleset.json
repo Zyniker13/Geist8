@@ -1,0 +1,243 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pinochle.double-deck",
+  "game": "pinochle",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.pinochle.double-deck.name", "default": "Double-Deck Pinochle" },
+  "summary": {
+    "key": "game.pinochle.double-deck.summary",
+    "default": "Partnership pinochle with an 80-card pack made of four copies of the ace, ten, king, queen and jack of each suit. The high bidder names trump, everyone melds, and the bidding side must reach its bid from melds and tricks."
+  },
+  "classification": { "pagat": "marriage/pindd", "objective": "meld-trick", "tags": ["melding", "trick-taking", "partnership", "auction"] },
+  "sources": [{"id": "pagat", "title": "Pagat: Double Deck Pinochle", "url": "https://www.pagat.com/marriage/pindd.html", "role": "primary", "accessed": "2026-12-12"}, {"id": "worldofcardgames", "title": "World of Card Games: How to play Double Deck Pinochle", "url": "https://worldofcardgames.com/how-to-play-double-deck-pinochle", "role": "secondary", "accessed": "2026-12-12"}, {"id": "npa", "title": "National Pinochle Association", "url": "https://www.npapinochle.org/", "role": "context", "accessed": "2026-12-12"}],
+  "players": { "counts": [4], "default": 4, "teams": "partnershipOpposite" },
+  "deck": { "base": "euchre-24", "copies": 4, "remove": ["9C", "9D", "9H", "9S"] },
+  "orders": { "natural": ["J", "Q", "K", "10", "A"] },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 250,
+      "max": 1000,
+      "default": 500,
+      "label": { "key": "opt.pinochle-dd.target", "default": "Points for game" },
+      "rules": ["PDD-7.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "PDD-1.1",
+      "text": {
+        "key": "rule.pdd.1.1",
+        "default": "Four players in two fixed partnerships use 80 cards: four each of the ace, ten, king, queen and jack of every suit, ranking in that order from high to low. Each player receives 20 cards."
+      }
+    },
+    {
+      "id": "PDD-2.1",
+      "text": {
+        "key": "rule.pdd.2.1",
+        "default": "Bidding starts at the dealer's left. The lowest bid is 50, and each bid must be higher than the one before, by any amount up to 60 and in multiples of 5 above 60. A player who passes takes no further part, and the bidding ends when three have passed."
+      }
+    },
+    { "id": "PDD-2.2", "text": {"key": "rule.pdd.2.2", "default": "If the first three players pass, the dealer must bid."} },
+    { "id": "PDD-3.1", "text": {"key": "rule.pdd.3.1", "default": "The high bidder names the trump suit and must hold a king and queen of that suit."} },
+    {
+      "id": "PDD-3.2",
+      "text": {
+        "key": "rule.pdd.3.2",
+        "default": "A high bidder who holds no king and queen of the same suit cannot name trump: the deal is not played, no melds count, and the bidding side loses its bid."
+      }
+    },
+    { "id": "PDD-4.1", "text": {"key": "rule.pdd.4.1", "default": "Every player then shows their melds, and each side notes the total value of its melds."} },
+    {
+      "id": "PDD-4.2",
+      "text": {
+        "key": "rule.pdd.4.2",
+        "default": "Melds, with values for one, two, three or four of the same meld in a hand: run (ace, ten, king, queen, jack of trumps) 15, 150, 225, 300; king and queen of trumps 4, 8, 12, 16; king and queen of another suit 2, 4, 6, 8; queen of spades with jack of diamonds 4, 30, 60, 90; an ace of each suit 10, 100, 150, 200; kings 8, 80, 120, 160; queens 6, 60, 90, 120; jacks 4, 40, 60, 80. A card may be used in melds of different kinds but not twice in the same kind."
+      }
+    },
+    { "id": "PDD-5.1", "text": {"key": "rule.pdd.5.1", "default": "The high bidder leads to the first trick. You must follow suit if you can."} },
+    {
+      "id": "PDD-5.2",
+      "text": {
+        "key": "rule.pdd.5.2",
+        "default": "You must play a card that beats the card currently winning the trick if you can. If you cannot follow suit you must play a trump, and a higher trump than any already played if you can."
+      }
+    },
+    {
+      "id": "PDD-5.3",
+      "text": {
+        "key": "rule.pdd.5.3",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. Of identical cards the one played first wins. The winner leads to the next trick."
+      }
+    },
+    { "id": "PDD-6.1", "text": {"key": "rule.pdd.6.1", "default": "Each ace, ten and king won in tricks counts 1 and the last trick counts 2, 50 in all."} },
+    {
+      "id": "PDD-6.2",
+      "text": { "key": "rule.pdd.6.2", "default": "If the bidding side has at least its bid in melds and trick points together, both sides score their melds and trick points." }
+    },
+    {
+      "id": "PDD-6.3",
+      "text": {
+        "key": "rule.pdd.6.3",
+        "default": "Otherwise the bidding side scores nothing for the deal and loses the amount of the bid, and the other side scores its melds and trick points."
+      }
+    },
+    {
+      "id": "PDD-7.1",
+      "text": { "key": "rule.pdd.7.1", "default": "The first side to reach the points for game wins. If both sides reach it on the same deal, the bidding side wins." }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "team", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "won": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "bid": { "scope": "deal", "type": "int", "initial": "0" },
+    "declarer": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "passed": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "meld": { "scope": "teamDeal", "type": "int", "initial": "0" },
+    "lastWinner": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "thrown": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "strength(c: card) -> int": "rankIndex('natural', c.rank)",
+    "counters(t: team) -> int": "zone('taken', t).filter(c, c.rank == 'A' || c.rank == '10' || c.rank == 'K').size() + (team(deal.lastWinner) == t ? 2 : 0)",
+    "hasMarriage(s: seat, u: suit) -> bool": "zone('hand', s).exists(h, h.suit == u && h.rank == 'K') && zone('hand', s).exists(h, h.suit == u && h.rank == 'Q')",
+    "hasSuit(s: seat, u: suit) -> bool": "zone('hand', s).exists(h, h.suit == u)",
+    "beatsNow(c: card) -> bool": "(c.suit == trick.winningCard.suit && strength(c) > strength(trick.winningCard)) || (c.suit == deal.trump && trick.winningCard.suit != deal.trump)",
+    "canBeatWith(s: seat, u: suit) -> bool": "zone('hand', s).exists(h, h.suit == u && beatsNow(h))"
+  },
+  "setup": { "firstDealer": "highCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "PDD-1.1", "params": {"packets": [{"to": "hand", "each": 20}]} },
+    {
+      "id": "bid",
+      "mechanic": "turn-play",
+      "rule": "PDD-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "activeSeats": "seats().filter(s, !deal.passed[s])",
+        "steps": [
+          {
+            "id": "call",
+            "actions": [
+              {
+                "id": "bid",
+                "choose": [{"as": "amount", "type": "int", "min": "deal.bid == 0 ? 50 : deal.bid + 1", "max": "300", "where": "x <= 60 || x % 5 == 0"}],
+                "effects": [{"set": "deal.bid", "to": "chosen.amount"}, {"set": "deal.declarer", "to": "seat"}]
+              },
+              { "id": "pass", "allowed": "!(seat == dealer && deal.bid == 0)", "rule": "PDD-2.2", "effects": [{"set": "deal.passed[seat]", "to": "true"}] }
+            ]
+          }
+        ],
+        "endWhen": "deal.bid > 0 && seats().filter(s, !deal.passed[s]).size() == 1"
+      }
+    },
+    {
+      "id": "trump",
+      "mechanic": "turn-play",
+      "rule": "PDD-3.1",
+      "params": {
+        "firstPlayer": "deal.declarer",
+        "steps": [
+          {
+            "id": "act",
+            "actions": [
+              {
+                "id": "name",
+                "choose": [{"as": "suit", "type": "suit", "where": "hasMarriage(seat, x)"}],
+                "effects": [{"set": "deal.trump", "to": "chosen.suit"}],
+                "then": "endPhase"
+              },
+              {
+                "id": "noMarriage",
+                "allowed": "!['C', 'D', 'H', 'S'].exists(u, hasMarriage(seat, u))",
+                "rule": "PDD-3.2",
+                "effects": [{"set": "deal.thrown", "to": "true"}],
+                "then": "endPhase"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "meld",
+      "mechanic": "show",
+      "rule": "PDD-4.1",
+      "params": {
+        "order": [
+          { "zone": "hand", "seat": "left(dealer, 1)", "award": "left(dealer, 1)" },
+          { "zone": "hand", "seat": "left(dealer, 2)", "award": "left(dealer, 2)" },
+          { "zone": "hand", "seat": "left(dealer, 3)", "award": "left(dealer, 3)" },
+          { "zone": "hand", "seat": "dealer", "award": "dealer" }
+        ],
+        "points": "pinochle.meld(cards, deal.trump, 'double')",
+        "pointsRule": "PDD-4.2",
+        "award": "deal.meld[team(awardee)]"
+      },
+      "when": "!deal.thrown"
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "when": "!deal.thrown",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.trump",
+        "order": "natural",
+        "equalCards": "firstPlayedWins",
+        "follow": { "mustFollow": true, "rule": "PDD-5.1" },
+        "firstLeader": "deal.declarer",
+        "firstLeaderRule": "PDD-5.1",
+        "playAllowed": {
+          "expr": "hasSuit(seat, trick.ledSuit) ? (beatsNow(c) || !canBeatWith(seat, trick.ledSuit)) : (!hasSuit(seat, deal.trump) || (c.suit == deal.trump && (beatsNow(c) || !canBeatWith(seat, deal.trump))))",
+          "otherwise": "any",
+          "rule": "PDD-5.2"
+        },
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PDD-5.3",
+        "nextLeader": "winner",
+        "onTrickEnd": [{"set": "deal.lastWinner", "to": "trick.winner"}, {"move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"}}]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "dt", "be": "team(deal.declarer)" },
+          { "let": "ot", "be": "opponents(team(deal.declarer))" },
+          {
+            "if": "deal.thrown",
+            "then": [{"add": "match.score[dt]", "value": "0 - deal.bid", "rule": "PDD-3.2"}],
+            "else": [
+              {
+                "if": "deal.meld[dt] + counters(dt) >= deal.bid",
+                "then": [{"add": "match.score[dt]", "value": "deal.meld[dt] + counters(dt)", "rule": "PDD-6.2"}],
+                "else": [{"add": "match.score[dt]", "value": "0 - deal.bid", "rule": "PDD-6.3"}]
+              },
+              { "add": "match.score[ot]", "value": "deal.meld[ot] + counters(ot)" }
+            ]
+          },
+          {
+            "if": "match.score[dt] >= options.target",
+            "then": [{"set": "match.won[dt]", "to": "1"}],
+            "else": [{"if": "match.score[ot] >= options.target", "then": [{"set": "match.won[ot]", "to": "1"}]}]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "teams().exists(t, match.won[t] == 1)", "rank": "descending(match.won)", "ties": "impossible", "rule": "PDD-7.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"], "showTrump": true, "auctionBox": true },
+  "ai": { "profile": "trick.auction", "params": {} },
+  "teaching": { "lessons": ["pdd.l1-auction", "pdd.l2-melds", "pdd.l3-trump-call"] }
+}

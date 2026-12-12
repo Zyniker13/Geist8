@@ -113,3 +113,15 @@ Added 2026-12-12, after 0.3.0 shipped. Every in-scope game now plays, but five r
 ## Last: 0.4.0
 `docs/SUMMARY.md` (generated), `CHANGELOG.md`, and tag `v0.4.0`.
 Done when: the tag is pushed with CI green.
+
+## A1: Assess the lab against the catalogue's audit
+Added 2026-12-12, to do after Research R1. The Parlor Catalogue was audited on 2026-12-12: 27 rulesets were rewritten because they didn't match their games, every ruleset file was then compared with official rules or two independent sources, and 27 issues were opened. The audited catalogue is in `inputs-audit-20261212/`, with those issues under its `issues/` folder. Everything this lab has shipped was built and playtested against the older snapshot in `inputs/`, so its results describe the old rules.
+
+- **A1.1: Move onto the audited catalogue.** Point the lab at `inputs-audit-20261212/` (one setting, not a path edited in many files), run every test and every playtest, and record each failure by cause: the ruleset changed on purpose (the audit fixed it), the lab's interpreter is wrong, or the new ruleset uses a mechanic the lab doesn't have. When the suite and the playtests pass against the new snapshot, delete `inputs/`, rename the new folder to `inputs/`, and update `SOURCE.md`.
+  Done when: CI is green on the audited catalogue alone.
+- **A1.2: Assess every open issue.** For each file in `issues/`, say whether the audited rulesets already fix it, whether it is still open, or whether the issue itself is wrong, with the file, rule, and playtest evidence. Then go through `docs/OFFICIAL-RULES.md` and each note's "Official-rules assessment" section: play every listed fix in the lab, and check every "difference kept" and every "could not be checked" item against the lab's own playtest results. Write it all to `docs/AUDIT-ASSESSMENT.md`, one section per game and one table of every issue with its verdict.
+  Done when: every issue and every game has a verdict backed by evidence, and the issues that the lab can't settle are under Needs the Maintainer.
+- **A1.3: Plan what's left.** From the assessment, add the next version's section to this file: the games and mechanics to fix, in order, each with a test that fails first. Then build it.
+
+## Last: A1
+`docs/AUDIT-ASSESSMENT.md` and the new roadmap section, committed with CI green.

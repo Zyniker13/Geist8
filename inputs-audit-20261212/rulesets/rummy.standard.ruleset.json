@@ -1,0 +1,187 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "rummy.standard",
+  "game": "rummy",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.rummy.name", "default": "Rummy" },
+  "summary": {
+    "key": "game.rummy.summary",
+    "default": "Players draw and discard to collect sets of equal cards and runs in one suit, laying them on the table. The first to get rid of every card wins the deal and scores the cards the others still hold."
+  },
+  "classification": { "pagat": "outplay/melding/rummy", "objective": "meld", "tags": ["melding", "draw-discard", "sets-and-runs"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Rummy", "url": "https://www.pagat.com/rummy/rummy.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Rummy (Rum)", "url": "https://bicyclecards.com/how-to-play/rummy-rum/", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4, 5, 6], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [{"id": "target", "type": "int", "min": 50, "max": 1000, "default": 100, "label": {"key": "opt.rummy.target", "default": "Points for game"}, "rules": ["RU-6.1"]}],
+  "rules": [
+    {
+      "id": "RU-1.1",
+      "text": {
+        "key": "rule.ru.1.1",
+        "default": "Two to six players use 52 cards. Each player receives ten cards when two play, seven when three or four play and six when five or six play. The rest form a face-down stock and its top card is turned up to start the discard pile."
+      }
+    },
+    {
+      "id": "RU-2.1",
+      "text": { "key": "rule.ru.2.1", "default": "Starting at the dealer's left, you begin your turn by taking the top card of the stock or the top card of the discard pile." }
+    },
+    {
+      "id": "RU-2.2",
+      "text": {
+        "key": "rule.ru.2.2",
+        "default": "If the stock is empty and you do not want the top discard, the discard pile is turned over, without shuffling, to make a new stock and you draw from it."
+      }
+    },
+    {
+      "id": "RU-3.1",
+      "text": {
+        "key": "rule.ru.3.1",
+        "default": "A meld is three or four cards of the same rank, or three or more cards of one suit in sequence. The ace is low, next to the two."
+      }
+    },
+    { "id": "RU-3.2", "text": {"key": "rule.ru.3.2", "default": "You may lay down one meld from your hand in a turn."} },
+    { "id": "RU-3.3", "text": {"key": "rule.ru.3.3", "default": "You may add any number of cards from your hand to melds already on the table, whoever laid them."} },
+    {
+      "id": "RU-4.1",
+      "text": { "key": "rule.ru.4.1", "default": "You end your turn by discarding one card face up. If you took the top discard this turn you may not discard that same card." }
+    },
+    {
+      "id": "RU-5.1",
+      "text": { "key": "rule.ru.5.1", "default": "The deal ends as soon as a player has no cards left, whether the last card was melded, laid off or discarded." }
+    },
+    {
+      "id": "RU-5.2",
+      "text": {
+        "key": "rule.ru.5.2",
+        "default": "The winner scores the value of all the cards the other players still hold: ten for a king, queen or jack, one for an ace and face value for the rest."
+      }
+    },
+    { "id": "RU-6.1", "text": {"key": "rule.ru.6.1", "default": "The first player to reach the points for game wins."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "discard", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "table", "scope": "shared", "visibility": "public" }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "took": { "scope": "deal", "type": "card?", "initial": "null" },
+    "melded": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "low(c: card) -> int": "c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 2",
+    "pip(c: card) -> int": "c.rank == 'A' ? 1 : (rankIndex('natural', c.rank) >= 8 ? 10 : rankIndex('natural', c.rank) + 2)",
+    "isSet(cards: list<card>) -> bool": "cards.size() >= 3 && cards.size() <= 4 && !cards.exists(c, c.rank != cards[0].rank)",
+    "isRun(cards: list<card>) -> bool": "cards.size() >= 3 && !cards.exists(c, c.suit != cards[0].suit) && cards.map(c, low(c)).max() - cards.map(c, low(c)).min() == cards.size() - 1",
+    "isMeld(cards: list<card>) -> bool": "isSet(cards) || isRun(cards)",
+    "handSize() -> int": "seats().size() == 2 ? 10 : (seats().size() <= 4 ? 7 : 6)"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "RU-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [],
+        "then": [
+          { "forEach": "seat", "do": [{"move": {"from": "stock", "to": "hand", "toSeat": "s", "cards": "top(handSize())"}}] },
+          { "move": {"from": "stock", "to": "discard", "cards": "top(1)"} }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "RU-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "onTurnStart": [{"set": "deal.took", "to": "null"}, {"set": "deal.melded", "to": "false"}],
+        "steps": [
+          {
+            "id": "draw",
+            "actions": [
+              { "id": "drawStock", "allowed": "zone('stock').size() > 0", "effects": [{"move": {"from": "stock", "to": "hand", "cards": "top(1)"}}] },
+              {
+                "id": "takeDiscard",
+                "allowed": "zone('discard').size() > 0",
+                "effects": [{"set": "deal.took", "to": "last(zone('discard'))"}, {"move": {"from": "discard", "to": "hand", "cards": "top(1)"}}]
+              },
+              {
+                "id": "turnOver",
+                "rule": "RU-2.2",
+                "allowed": "zone('stock').size() == 0 && zone('discard').size() > 0",
+                "effects": [{"move": {"from": "discard", "to": "stock", "cards": "reversed(all)"}}, {"move": {"from": "stock", "to": "hand", "cards": "top(1)"}}]
+              }
+            ]
+          },
+          {
+            "id": "meld",
+            "actions": [
+              {
+                "id": "meld",
+                "rule": "RU-3.2",
+                "allowed": "!deal.melded",
+                "pick": [{"as": "cards", "from": "hand", "min": 3, "valid": "isMeld(cards)"}],
+                "effects": [{"move": {"from": "hand", "to": {"zone": "table", "group": "new"}, "cards": "picked.cards"}}, {"set": "deal.melded", "to": "true"}],
+                "then": { "if": "zone('hand', seat).size() == 0", "then": "endPhase", "else": "repeatStep" }
+              },
+              {
+                "id": "layOff",
+                "rule": "RU-3.3",
+                "pick": [{"as": "card", "from": "hand", "count": 1}],
+                "choose": [{"as": "meld", "type": "group", "of": "groups(zone('table'))", "where": "isMeld(concat(x.cards, [picked.card]))"}],
+                "effects": [{"move": {"from": "hand", "to": {"zone": "table", "group": "chosen.meld"}, "cards": "picked.card"}}],
+                "then": { "if": "zone('hand', seat).size() == 0", "then": "endPhase", "else": "repeatStep" }
+              },
+              { "id": "done" }
+            ]
+          },
+          {
+            "id": "discard",
+            "actions": [
+              {
+                "id": "discard",
+                "rule": "RU-4.1",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "c != deal.took"}],
+                "effects": [{"move": {"from": "hand", "to": "discard", "cards": "picked.card"}}],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, zone('hand', s).size() == 0)"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "seat",
+            "do": [
+              {
+                "if": "zone('hand', s).size() == 0",
+                "then": [{"add": "match.score[s]", "value": "seats().map(p, zone('hand', p).map(c, pip(c)).sum()).sum()"}],
+                "rule": "RU-5.2"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "descending(match.score)", "ties": "impossible", "rule": "RU-6.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"] },
+  "ai": { "profile": "meld.rummy", "params": {} },
+  "teaching": { "lessons": ["ru.l1-melds", "ru.l2-draw-discard", "ru.l3-go-out"] }
+}

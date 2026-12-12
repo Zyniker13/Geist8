@@ -1,0 +1,67 @@
+{
+  "format": "parlor.overlay/1",
+  "id": "durak.transfer",
+  "kind": "variant",
+  "extends": "durak.standard@^2.0",
+  "version": "2.0.1",
+  "name": { "key": "game.durak.transfer.name", "default": "Durak (Transfer)" },
+  "sources": [
+    {
+      "id": "pagat-perevodnoy",
+      "title": "Pagat: Perevodnoy Durak",
+      "url": "https://www.pagat.com/beating/perevodnoy_durak.html",
+      "role": "primary",
+      "accessed": "2026-12-12"
+    },
+    { "id": "wikipedia", "title": "Wikipedia: Durak", "url": "https://en.wikipedia.org/wiki/Durak", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "patch": [
+    {
+      "op": "append",
+      "path": "/phases/byId/play/params/steps/byId/act/actions",
+      "value": {
+        "id": "transfer",
+        "rule": "DUK-T.1",
+        "allowed": "seat == deal.defender && !deal.taking && zone('defence').size() == 0 && zone('attack').size() > 0 && zone('hand', nextActive(left(seat, 1))).size() > zone('attack').size()",
+        "pick": [
+          {
+            "as": "cards",
+            "from": "hand",
+            "min": 1,
+            "where": "c.rank == zone('attack')[0].rank",
+            "valid": "zone('hand', nextActive(left(seat, 1))).size() >= zone('attack').size() + cards.size()"
+          }
+        ],
+        "effects": [
+          { "move": {"from": "hand", "to": "attack", "cards": "picked.cards"} },
+          { "set": "deal.attacker", "to": "seat" },
+          { "set": "deal.defender", "to": "nextActive(left(seat, 1))" },
+          { "set": "deal.limit", "to": "zone('hand', deal.defender).size() < 6 ? zone('hand', deal.defender).size() : 6" },
+          { "set": "deal.passes", "to": "0" }
+        ]
+      }
+    },
+    {
+      "op": "append",
+      "path": "/rules",
+      "value": {
+        "id": "DUK-T.1",
+        "text": {
+          "key": "rule.duk.t.1",
+          "default": "Before beating any card of the attack, the defender may transfer it by adding one or more cards of the same rank. That player becomes the attacker and the next player in turn must defend against all the cards. A transfer is not allowed if the new defender holds fewer cards than the attack would then contain, and an attack may be transferred more than once."
+        }
+      }
+    },
+    {
+      "op": "append",
+      "path": "/rules",
+      "value": {
+        "id": "DUK-T.2",
+        "text": {
+          "key": "rule.duk.t.2",
+          "default": "After a transferred attack the player who made the original attack still draws first, and the player who finally defended draws last."
+        }
+      }
+    }
+  ]
+}

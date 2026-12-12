@@ -1,0 +1,165 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "freecell.standard",
+  "game": "freecell",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.freecell.name", "default": "FreeCell" },
+  "summary": {
+    "key": "game.freecell.summary",
+    "default": "A one-player patience in which all 52 cards are dealt face up into eight columns. Four free cells each hold one card for a while, and the aim is to build all four suits up from the ace."
+  },
+  "classification": { "pagat": "outplay/solitaire/freecell", "objective": "build-foundations", "tags": ["solitaire", "single-player", "foundations", "free-cells"] },
+  "sources": [
+    { "id": "wikipedia", "title": "Wikipedia: FreeCell", "url": "https://en.wikipedia.org/wiki/FreeCell", "role": "primary", "accessed": "2026-12-12" },
+    {
+      "id": "solitaire-laboratory",
+      "title": "Solitaire Laboratory: FreeCell Frequently Asked Questions",
+      "url": "https://solitairelaboratory.com/fcfaq.html",
+      "role": "secondary",
+      "accessed": "2026-12-12"
+    }
+  ],
+  "players": { "counts": [1], "default": 1, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "FC-1.1",
+      "text": {
+        "key": "rule.fc.1.1",
+        "default": "One player uses 52 cards, all dealt face up into eight columns: seven cards in each of the first four and six in each of the others. There are four free cells and four foundations, all empty at the start."
+      }
+    },
+    { "id": "FC-2.1", "text": {"key": "rule.fc.2.1", "default": "Each foundation is built up in one suit from the ace to the king."} },
+    {
+      "id": "FC-2.2",
+      "text": {
+        "key": "rule.fc.2.2",
+        "default": "The last card of a column may be moved to a foundation, to an empty free cell, to an empty column, or onto a card of the opposite colour that is one rank higher."
+      }
+    },
+    { "id": "FC-2.3", "text": {"key": "rule.fc.2.3", "default": "Each free cell holds one card. A card in a cell may be moved to a foundation or to a column."} },
+    {
+      "id": "FC-2.4",
+      "text": {
+        "key": "rule.fc.2.4",
+        "default": "Cards move one at a time. A run of cards in sequence and alternating colours may be moved together when it is short enough to have been moved one card at a time: at most the number of empty cells plus one, doubled for each empty column other than the one moved to."
+      }
+    },
+    { "id": "FC-3.1", "text": {"key": "rule.fc.3.1", "default": "The game is won when all 52 cards are on the foundations."} }
+  ],
+  "zones": [
+    { "id": "k1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k5", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k6", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k7", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "k8", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "c1", "scope": "shared", "visibility": "public", "capacity": 1 },
+    { "id": "c2", "scope": "shared", "visibility": "public", "capacity": 1 },
+    { "id": "c3", "scope": "shared", "visibility": "public", "capacity": 1 },
+    { "id": "c4", "scope": "shared", "visibility": "public", "capacity": 1 }
+  ],
+  "vars": {
+    "result": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "moves": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "gaveUp": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "rv(c: card) -> int": "c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 2",
+    "red(c: card) -> bool": "c.suit == 'H' || c.suit == 'D'",
+    "fitsF(c: card, pile: list<card>) -> bool": "pile.size() == 0 ? c.rank == 'A' : (c.suit == last(pile).suit && rv(c) == rv(last(pile)) + 1)",
+    "fitsK(c: card, pile: list<card>) -> bool": "pile.size() == 0 || (red(c) != red(last(pile)) && rv(c) + 1 == rv(last(pile)))",
+    "isRun(cards: list<card>) -> bool": "!adjacent(cards).exists(p, red(p[0]) == red(p[1]) || rv(p[0]) != rv(p[1]) + 1)",
+    "emptyCells() -> int": "['c1', 'c2', 'c3', 'c4'].filter(z, zone(z).size() == 0).size()",
+    "emptyColumns() -> int": "['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8'].filter(z, zone(z).size() == 0).size()",
+    "pow2(n: int) -> int": "n <= 0 ? 1 : (n == 1 ? 2 : (n == 2 ? 4 : (n == 3 ? 8 : (n == 4 ? 16 : (n == 5 ? 32 : (n == 6 ? 64 : 128))))))",
+    "isCell(z: zone) -> bool": "['c1', 'c2', 'c3', 'c4'].exists(y, y == z)",
+    "won() -> bool": "zone('f1').size() + zone('f2').size() + zone('f3').size() + zone('f4').size() == 52"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "none" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "FC-1.1",
+      "params": {
+        "packets": [
+          { "to": "k1", "count": 7 },
+          { "to": "k2", "count": 7 },
+          { "to": "k3", "count": 7 },
+          { "to": "k4", "count": 7 },
+          { "to": "k5", "count": 6 },
+          { "to": "k6", "count": 6 },
+          { "to": "k7", "count": 6 },
+          { "to": "k8", "count": 6 }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "FC-2.2",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "move",
+            "actions": [
+              {
+                "id": "toFoundation",
+                "rule": "FC-2.1",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "c1", "c2", "c3", "c4"], "where": "zone(x).size() > 0" },
+                  { "as": "to", "type": "zone", "of": ["f1", "f2", "f3", "f4"], "where": "fitsF(last(zone(chosen.from)), zone(x))" }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "top(1)"}}]
+              },
+              {
+                "id": "toCell",
+                "rule": "FC-2.3",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8"], "where": "zone(x).size() > 0" },
+                  { "as": "to", "type": "zone", "of": ["c1", "c2", "c3", "c4"], "where": "zone(x).size() == 0" }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "top(1)"}}]
+              },
+              {
+                "id": "toColumn",
+                "rule": "FC-2.4",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "c1", "c2", "c3", "c4"], "where": "zone(x).size() > 0" },
+                  { "as": "n", "type": "int", "min": 1, "max": "isCell(chosen.from) ? 1 : zone(chosen.from).size()", "where": "isRun(lastN(zone(chosen.from), x))" },
+                  {
+                    "as": "to",
+                    "type": "zone",
+                    "of": ["k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8"],
+                    "where": "x != chosen.from && fitsK(lastN(zone(chosen.from), chosen.n)[0], zone(x)) && chosen.n <= (emptyCells() + 1) * pow2(emptyColumns() - (zone(x).size() == 0 ? 1 : 0))"
+                  }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "lastN(zone(chosen.from), chosen.n)"}}]
+              },
+              { "id": "giveUp", "effects": [{"set": "deal.gaveUp", "to": "true"}], "then": "endPhase" }
+            ]
+          }
+        ],
+        "afterAction": [{"add": "match.moves[seat]", "value": "1"}],
+        "endWhen": "won()",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "won() ? 1 : 0"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "impossible", "rule": "FC-3.1" },
+  "display": { "layout": "solitaire", "board": "freecell", "scoreSheet": ["moves"] },
+  "ai": { "profile": "solitaire.freecell", "params": {} },
+  "teaching": { "lessons": ["fc.l1-moves", "fc.l2-free-cells"] }
+}

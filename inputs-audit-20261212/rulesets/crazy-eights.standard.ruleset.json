@@ -1,0 +1,175 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "crazy-eights.standard",
+  "game": "crazy-eights",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.crazy-eights.name", "default": "Crazy Eights" },
+  "summary": {
+    "key": "game.crazy-eights.summary",
+    "default": "Players take turns to play a card that matches the top of the discard pile in suit or rank. Eights are wild and let you name the next suit. The first to run out of cards ends the deal and the others count the cards they are left with."
+  },
+  "classification": { "pagat": "outplay/shedding/crazy-eights", "objective": "shed-cards", "tags": ["shedding", "wild", "suit-change"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Crazy Eights", "url": "https://www.pagat.com/eights/crazy8s.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Crazy Eights", "url": "https://bicyclecards.com/rules/crazy-eights", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4, 5, 6], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 500,
+      "default": 100,
+      "label": { "key": "opt.crazy-eights.target", "default": "Penalty points that end the game" },
+      "rules": ["CE-5.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "CE-1.1",
+      "text": {
+        "key": "rule.ce.1.1",
+        "default": "Two to six players use 52 cards. Each player receives five cards, or seven when two play. The rest form a face-down stock and its top card is turned up to start the discard pile."
+      }
+    },
+    { "id": "CE-1.2", "text": {"key": "rule.ce.1.2", "default": "If the turned card is an eight, the dealer names the suit to be played first."} },
+    {
+      "id": "CE-2.1",
+      "text": {
+        "key": "rule.ce.2.1",
+        "default": "Starting at the dealer's left, on your turn you play one card face up on the discard pile. It must match the top card in suit or in rank."
+      }
+    },
+    {
+      "id": "CE-2.2",
+      "text": {
+        "key": "rule.ce.2.2",
+        "default": "An eight may be played on any card. The player of an eight names a suit, and the next card played must be of that suit or another eight."
+      }
+    },
+    { "id": "CE-2.3", "text": {"key": "rule.ce.2.3", "default": "If you cannot or do not wish to play, you draw the top card of the stock and your turn ends."} },
+    { "id": "CE-3.1", "text": {"key": "rule.ce.3.1", "default": "When the stock is used up, the played cards except the top one are shuffled to make a new stock."} },
+    {
+      "id": "CE-4.1",
+      "text": {
+        "key": "rule.ce.4.1",
+        "default": "The deal ends when a player plays their last card. It also ends if no stock can be made and a whole round passes without a card being played."
+      }
+    },
+    {
+      "id": "CE-4.2",
+      "text": {
+        "key": "rule.ce.4.2",
+        "default": "Each player counts the cards left in hand as penalty points: 50 for an eight, 10 for a king, queen or jack, and face value for other cards, with an ace as one."
+      }
+    },
+    {
+      "id": "CE-5.1",
+      "text": { "key": "rule.ce.5.1", "default": "The game ends when a player reaches the agreed number of penalty points, and the player with the fewest points wins." }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "discard", "scope": "shared", "visibility": "public", "ordered": true }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "suit": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "idle": { "scope": "deal", "type": "int", "initial": "0" }
+  },
+  "defs": { "penalty(c: card) -> int": "c.rank == '8' ? 50 : (c.rank == 'A' ? 1 : (rankIndex('natural', c.rank) >= 9 ? 10 : rankIndex('natural', c.rank) + 2))" },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "CE-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [],
+        "then": [
+          { "forEach": "seat", "do": [{"move": {"from": "stock", "to": "hand", "toSeat": "s", "cards": "top(seats().size() == 2 ? 7 : 5)"}}] },
+          { "move": {"from": "stock", "to": "discard", "cards": "top(1)"} },
+          { "set": "deal.suit", "to": "last(zone('discard')).suit" }
+        ]
+      }
+    },
+    {
+      "id": "starter",
+      "mechanic": "turn-play",
+      "rule": "CE-1.2",
+      "when": "last(zone('discard')).rank == '8'",
+      "params": {
+        "firstPlayer": "dealer",
+        "steps": [
+          {
+            "id": "name",
+            "actions": [{"id": "nameSuit", "choose": [{"as": "suit", "type": "suit"}], "effects": [{"set": "deal.suit", "to": "chosen.suit"}], "then": "endPhase"}]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "CE-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "turn",
+            "actions": [
+              {
+                "id": "play",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "c.rank != '8' && (c.suit == deal.suit || c.rank == last(zone('discard')).rank)"}],
+                "effects": [{"move": {"from": "hand", "to": "discard", "cards": "picked.card"}}, {"set": "deal.suit", "to": "picked.card.suit"}, {"set": "deal.idle", "to": "0"}],
+                "then": "endTurn"
+              },
+              {
+                "id": "playEight",
+                "rule": "CE-2.2",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "c.rank == '8'"}],
+                "choose": [{"as": "suit", "type": "suit"}],
+                "effects": [{"move": {"from": "hand", "to": "discard", "cards": "picked.card"}}, {"set": "deal.suit", "to": "chosen.suit"}, {"set": "deal.idle", "to": "0"}],
+                "then": "endTurn"
+              },
+              {
+                "id": "draw",
+                "rule": "CE-2.3",
+                "effects": [
+                  {
+                    "if": "zone('stock').size() == 0 && zone('discard').size() > 1",
+                    "then": [
+                      { "let": "top", "be": "last(zone('discard'))" },
+                      { "move": {"from": "discard", "to": "stock", "cards": "shuffled(zone('discard').filter(c, c != top))"} }
+                    ],
+                    "rule": "CE-3.1"
+                  },
+                  { "if": "zone('stock').size() == 0", "then": [{"add": "deal.idle", "value": "1"}], "else": [{"set": "deal.idle", "to": "0"}] },
+                  { "move": {"from": "stock", "to": "hand", "cards": "top(1)"} }
+                ],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, zone('hand', s).size() == 0) || deal.idle >= seats().size()"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": { "effects": [{"forEach": "seat", "do": [{"add": "match.score[s]", "value": "zone('hand', s).map(c, penalty(c)).sum()", "rule": "CE-4.2"}]}] }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "ascending(match.score)", "ties": "shared", "rule": "CE-5.1" },
+  "display": { "layout": "circle", "scoreSheet": ["score"] },
+  "ai": { "profile": "shed.crazy8s", "params": {} },
+  "teaching": { "lessons": ["ce.l1-matching", "ce.l2-eights"] }
+}

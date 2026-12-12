@@ -1,0 +1,138 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "whist.standard",
+  "game": "whist",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.whist.name", "default": "Whist" },
+  "summary": {
+    "key": "game.whist.summary",
+    "default": "Two partnerships play thirteen tricks with the suit of the dealer's last card as trump; the side that takes more than six tricks scores one point for each trick over six."
+  },
+  "classification": { "pagat": "outplay/trick-taking/plain/whist", "objective": "capture-tricks", "tags": ["trick-taking", "partnership", "trump"] },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Whist", "url": "https://www.pagat.com/whist/whist.html", "role": "primary", "accessed": "2026-12-12"},
+    {
+      "id": "club-code-1864",
+      "title": "The Laws of Whist (English club code, 1864), as printed in Cavendish, The Laws and Principles of Whist, 18th edition, 1889",
+      "url": "https://gutenberg.org/cache/epub/51039/pg51039-images.html",
+      "role": "official",
+      "accessed": "2026-12-12"
+    },
+    {"id": "bicycle", "title": "Bicycle: Whist", "url": "https://bicyclecards.com/how-to-play/whist/", "role": "secondary", "accessed": "2026-12-12"}
+  ],
+  "players": { "counts": [4], "default": 4, "teams": "partnershipOpposite" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    { "id": "target", "type": "int", "min": 5, "max": 10, "default": 5, "label": {"key": "opt.whist.target", "default": "Points for game"}, "rules": ["WH-5.1"] },
+    { "id": "honours", "type": "bool", "default": true, "label": {"key": "opt.whist.honours", "default": "Score honours"}, "rules": ["WH-4.2"] }
+  ],
+  "rules": [
+    {
+      "id": "WH-1.1",
+      "text": {
+        "key": "rule.wh.1.1",
+        "default": "Four players in two fixed partnerships, partners facing each other, each receive 13 cards from a 52-card pack. Cards rank from ace (high) down to two."
+      }
+    },
+    {
+      "id": "WH-1.2",
+      "text": { "key": "rule.wh.1.2", "default": "The last card dealt, which belongs to the dealer, is shown to everyone and its suit is trump for the deal." }
+    },
+    { "id": "WH-2.1", "text": {"key": "rule.wh.2.1", "default": "The player to the dealer's left leads to the first trick and may lead any card."} },
+    { "id": "WH-2.2", "text": {"key": "rule.wh.2.2", "default": "You must follow suit if you can; otherwise you may play any card."} },
+    {
+      "id": "WH-2.3",
+      "text": {
+        "key": "rule.wh.2.3",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. The winner leads to the next trick."
+      }
+    },
+    { "id": "WH-4.1", "text": {"key": "rule.wh.4.1", "default": "The side that wins more than six tricks scores one point for each trick above six."} },
+    {
+      "id": "WH-4.2",
+      "text": {
+        "key": "rule.wh.4.2",
+        "default": "Honours are the ace, king, queen and jack of trumps. A side that was dealt all four scores 4 points and a side dealt three scores 2. Tricks are scored first, honours are not scored once a side has reached game, and a side that began the deal one point short of game cannot score honours."
+      }
+    },
+    { "id": "WH-5.1", "text": {"key": "rule.wh.5.1", "default": "The first side to reach the points for game wins."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "team", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "honours": { "scope": "teamDeal", "type": "int", "initial": "0" },
+    "startScore": { "scope": "teamDeal", "type": "int", "initial": "0" }
+  },
+  "defs": { "isHonour(c: card) -> bool": "c.suit == deal.trump && ['A', 'K', 'Q', 'J'].exists(r, r == c.rank)" },
+  "setup": { "firstDealer": "lowCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "WH-1.1",
+      "params": {
+        "packets": [{"to": "hand", "each": 13}],
+        "then": [
+          { "set": "deal.trump", "to": "zone('hand', dealer)[12].suit", "rule": "WH-1.2" },
+          { "emit": "trumpCard", "data": {"card": "zone('hand', dealer)[12].id", "seat": "dealer"} }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.trump",
+        "order": "natural",
+        "follow": { "mustFollow": true, "rule": "WH-2.2" },
+        "firstLeader": "left(dealer, 1)",
+        "firstLeaderRule": "WH-2.1",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "WH-2.3",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          { "forEach": "seat", "do": [{"add": "deal.honours[team(s)]", "value": "playedBy(s).filter(c, isHonour(c)).size()"}] },
+          { "move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"} }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "team",
+            "do": [
+              { "set": "deal.startScore[t]", "to": "match.score[t]" },
+              { "if": "tricksWon(t) > 6", "then": [{"add": "match.score[t]", "value": "tricksWon(t) - 6"}], "rule": "WH-4.1" }
+            ]
+          },
+          {
+            "if": "options.honours && !teams().exists(t, match.score[t] >= options.target)",
+            "then": [
+              {
+                "forEach": "team",
+                "do": [{"if": "deal.honours[t] >= 3 && deal.startScore[t] < options.target - 1", "then": [{"add": "match.score[t]", "value": "deal.honours[t] == 4 ? 4 : 2"}]}]
+              }
+            ],
+            "rule": "WH-4.2"
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "teams().exists(t, match.score[t] >= options.target)", "rank": "descending(match.score)", "ties": "impossible", "rule": "WH-5.1" },
+  "display": { "layout": "fourAroundPartners", "scoreSheet": ["score"], "showTrump": true, "trickHistory": "lastOnly" },
+  "ai": { "profile": "trick.whist", "params": {} },
+  "teaching": { "lessons": ["wh.l1-follow-suit", "wh.l2-trump"] }
+}

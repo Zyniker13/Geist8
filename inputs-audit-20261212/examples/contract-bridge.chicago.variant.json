@@ -1,0 +1,38 @@
+{
+  "format": "parlor.overlay/1",
+  "id": "contract-bridge.chicago",
+  "kind": "variant",
+  "extends": "contract-bridge.rubber@^1.0",
+  "version": "1.0.1",
+  "name": { "key": "game.bridge.chicago.name", "default": "Contract Bridge (Chicago)" },
+  "sources": [
+    { "id": "pagat-chicago", "title": "Pagat: Chicago (four-deal bridge)", "url": "https://www.pagat.com/auctionwhist/bridge.html#chicago", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "acbl-rubber", "title": "ACBL: Laws of Rubber Bridge (2014), Appendix 4: Chicago or Four-Deal Bridge", "url": "https://cdn.acbl.org/wp-content/uploads/2015/02/Laws-of-Rubber-Bridge.pdf", "role": "official", "accessed": "2026-12-12" }
+  ],
+  "patch": [
+    { "op": "add", "path": "/vars/dealsPlayed", "value": { "scope": "match", "type": "int", "initial": "0" } },
+    { "op": "replace", "path": "/defs/vulnerable(t: team) -> bool", "value": "match.dealsPlayed == 0 ? false : (match.dealsPlayed == 3 ? true : t == team(dealer))", "note": "Deal 1 neither side, deals 2 and 3 the dealer's side, deal 4 both sides, whoever deals first." },
+    { "op": "replace", "path": "/options/byId/passOut/default", "value": "redealSameDealer" },
+    { "op": "replace", "path": "/phases/byId/score/params/effects", "value": [
+      { "let": "dt", "be": "team(deal.declarer)" },
+      { "let": "r", "be": "bridge.score(deal.contract, declarerTricks(), vulnerable(dt), 'rubber')" },
+      { "add": "match.below[dt]", "value": "r.below", "rule": "BRG-5.1" },
+      { "add": "match.above[dt]", "value": "r.above", "rule": "BRG-5.2" },
+      { "add": "match.above[opponents(dt)]", "value": "r.defenders", "rule": "BRG-5.2" },
+      { "if": "options.honors", "then": [ { "forEach": "team", "do": [ { "add": "match.above[t]", "value": "bridge.honors(dealtHands(), strainSuit(), t)" } ] } ], "rule": "BRG-5.6" },
+      {
+        "if": "match.below[dt] >= 100",
+        "then": [ { "add": "match.above[dt]", "value": "vulnerable(dt) ? 500 : 300" }, { "forEach": "team", "do": [ { "add": "match.above[t]", "value": "match.below[t]" }, { "set": "match.below[t]", "to": "0" } ] } ],
+        "else": [ { "if": "match.dealsPlayed == 3 && r.below > 0", "then": [ { "add": "match.above[dt]", "value": "100" } ] } ],
+        "rule": "BRG-C.3"
+      },
+      { "add": "match.dealsPlayed", "value": "1" },
+      { "if": "match.dealsPlayed == 4", "then": [ { "forEach": "team", "do": [ { "add": "match.above[t]", "value": "match.below[t]" }, { "set": "match.below[t]", "to": "0" } ] } ], "rule": "BRG-C.1" }
+    ] },
+    { "op": "replace", "path": "/end", "value": { "check": "afterDeal", "when": "match.dealsPlayed == 4", "rank": "descending(match.above)", "ties": "shared", "rule": "BRG-C.1" } },
+    { "op": "remove", "path": "/rules/byId/BRG-5.5" },
+    { "op": "append", "path": "/rules", "value": { "id": "BRG-C.1", "text": { "key": "rule.brg.c.1", "default": "A round of Chicago is four deals, one by each player in turn. A deal that all four players pass is dealt again by the same dealer and does not count. After the fourth deal the side with the higher total of points wins." } } },
+    { "op": "append", "path": "/rules", "value": { "id": "BRG-C.2", "text": { "key": "rule.brg.c.2", "default": "Vulnerability is fixed by the deal: neither side on the first deal, the dealer's side on the second and third, both sides on the fourth." } } },
+    { "op": "append", "path": "/rules", "value": { "id": "BRG-C.3", "text": { "key": "rule.brg.c.3", "default": "A side that completes a game scores 300 at once if it is not vulnerable on that deal, or 500 if it is; there is no rubber bonus. Part-scores carry from deal to deal until either side makes a game, which wipes out both sides' part-scores. A part-score made on the fourth deal that does not complete a game scores 100 extra." } } }
+  ]
+}

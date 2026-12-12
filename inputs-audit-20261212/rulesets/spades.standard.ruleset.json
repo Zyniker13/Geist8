@@ -1,0 +1,189 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "spades.standard",
+  "game": "spades",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.spades.name", "default": "Spades" },
+  "summary": {
+    "key": "game.spades.summary",
+    "default": "Partners each bid the number of tricks they expect to take and the two bids are added. Spades are always trump. A side scores 10 points for each trick bid if it makes its total, and a nil bid wins or loses 100."
+  },
+  "classification": { "pagat": "outplay/trick-taking/plain/spades", "objective": "capture-tricks", "tags": ["trick-taking", "partnership", "trump", "bidding", "nil"] },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Spades", "url": "https://www.pagat.com/auctionwhist/spades.html", "role": "primary", "accessed": "2026-12-12"},
+    {"id": "bicycle", "title": "Bicycle: Spades", "url": "https://bicyclecards.com/rules/spades", "role": "secondary", "accessed": "2026-12-12"}
+  ],
+  "players": { "counts": [4], "default": 4, "teams": "partnershipOpposite" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    { "id": "target", "type": "int", "min": 100, "max": 1000, "default": 500, "label": {"key": "opt.spades.target", "default": "Points for game"}, "rules": ["SPD-5.1"] },
+    { "id": "nil", "type": "bool", "default": true, "label": {"key": "opt.spades.nil", "default": "Allow nil bids"}, "rules": ["SPD-2.2"] },
+    { "id": "sandbags", "type": "bool", "default": true, "label": {"key": "opt.spades.sandbags", "default": "Ten bags cost 100 points"}, "rules": ["SPD-4.3"] }
+  ],
+  "rules": [
+    {
+      "id": "SPD-1.1",
+      "text": {
+        "key": "rule.spd.1.1",
+        "default": "Four players in two fixed partnerships, partners facing each other, each receive 13 cards from a 52-card pack. Cards rank from ace (high) down to two, and spades are always trump."
+      }
+    },
+    {
+      "id": "SPD-2.1",
+      "text": {
+        "key": "rule.spd.2.1",
+        "default": "Starting at the dealer's left, each player in turn makes one bid, a number of tricks from 1 to 13. Nobody may pass, and a bid need not be higher than the bids before it. The two partners' bids are added to give the number of tricks their side must take."
+      }
+    },
+    { "id": "SPD-2.2", "text": {"key": "rule.spd.2.2", "default": "A bid of no tricks is nil: the bidder undertakes to win no trick at all."} },
+    { "id": "SPD-3.1", "text": {"key": "rule.spd.3.1", "default": "The player to the dealer's left leads to the first trick."} },
+    { "id": "SPD-3.2", "text": {"key": "rule.spd.3.2", "default": "You must follow suit if you can; otherwise you may play any card."} },
+    {
+      "id": "SPD-3.3",
+      "text": { "key": "rule.spd.3.3", "default": "A spade may not be led until a spade has been played on the lead of another suit, unless the leader holds nothing but spades." }
+    },
+    {
+      "id": "SPD-3.4",
+      "text": {
+        "key": "rule.spd.3.4",
+        "default": "The highest spade wins the trick, or the highest card of the suit led if no spade was played. The winner leads to the next trick."
+      }
+    },
+    {
+      "id": "SPD-4.1",
+      "text": {
+        "key": "rule.spd.4.1",
+        "default": "A side that takes at least as many tricks as it bid scores 10 points for each trick bid, plus 1 point for each extra trick. Each extra trick is a bag."
+      }
+    },
+    { "id": "SPD-4.2", "text": {"key": "rule.spd.4.2", "default": "A side that takes fewer tricks than it bid loses 10 points for each trick bid."} },
+    { "id": "SPD-4.3", "text": {"key": "rule.spd.4.3", "default": "Each time a side has collected ten bags it loses 100 points and ten bags are taken off its count."} },
+    {
+      "id": "SPD-4.4",
+      "text": {
+        "key": "rule.spd.4.4",
+        "default": "A nil bidder who takes no trick wins 100 points for the side; a nil bidder who takes a trick loses 100. The partner's bid is scored separately either way."
+      }
+    },
+    {
+      "id": "SPD-4.5",
+      "text": { "key": "rule.spd.4.5", "default": "Tricks taken by a nil bidder do not count towards the partner's bid, but each of them counts as a bag." }
+    },
+    {
+      "id": "SPD-5.1",
+      "text": { "key": "rule.spd.5.1", "default": "The first side to reach the points for game wins. If both sides reach it on the same deal, the higher score wins." }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "team", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "bags": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "bid": { "scope": "seatDeal", "type": "int", "initial": "-1" },
+    "nil": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "tricks": { "scope": "seatDeal", "type": "int", "initial": "0" },
+    "spadesBroken": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "sideBid(t: team) -> int": "seats().filter(s, team(s) == t).map(s, deal.bid[s]).sum()",
+    "sideTricks(t: team) -> int": "seats().filter(s, team(s) == t && !deal.nil[s]).map(s, deal.tricks[s]).sum()",
+    "nilTricks(t: team) -> int": "seats().filter(s, team(s) == t && deal.nil[s]).map(s, deal.tricks[s]).sum()"
+  },
+  "setup": { "firstDealer": "highCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "SPD-1.1", "params": {"packets": [{"to": "hand", "each": 13}]} },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bids",
+            "rule": "SPD-2.1",
+            "calls": [
+              { "id": "bid", "param": "int", "allowed": "param >= 1 && param <= 13", "sets": [{"set": "deal.bid[seat]", "to": "param"}] },
+              { "id": "nil", "allowed": "options.nil", "sets": [{"set": "deal.bid[seat]", "to": "0"}, {"set": "deal.nil[seat]", "to": "true", "rule": "SPD-2.2"}] }
+            ]
+          }
+        ],
+        "endWhen": "!seats().exists(s, deal.bid[s] < 0)"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "'S'",
+        "order": "natural",
+        "follow": { "mustFollow": true, "rule": "SPD-3.2" },
+        "firstLeader": "left(dealer, 1)",
+        "firstLeaderRule": "SPD-3.1",
+        "leadAllowed": { "expr": "c.suit != 'S' || deal.spadesBroken", "otherwise": "any", "rule": "SPD-3.3" },
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "SPD-3.4",
+        "nextLeader": "winner",
+        "onCardPlayed": [{"if": "c.suit == 'S'", "then": [{"set": "deal.spadesBroken", "to": "true"}]}],
+        "onTrickEnd": [{"add": "deal.tricks[trick.winner]", "value": "1"}, {"move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"}}]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "team",
+            "do": [
+              {
+                "if": "sideBid(t) > 0",
+                "then": [
+                  {
+                    "if": "sideTricks(t) >= sideBid(t)",
+                    "then": [
+                      { "add": "match.score[t]", "value": "10 * sideBid(t) + sideTricks(t) - sideBid(t)", "rule": "SPD-4.1" },
+                      { "add": "match.bags[t]", "value": "sideTricks(t) - sideBid(t)" }
+                    ],
+                    "else": [{"add": "match.score[t]", "value": "0 - 10 * sideBid(t)", "rule": "SPD-4.2"}]
+                  }
+                ]
+              },
+              {
+                "if": "nilTricks(t) > 0",
+                "then": [{"add": "match.score[t]", "value": "nilTricks(t)"}, {"add": "match.bags[t]", "value": "nilTricks(t)"}],
+                "rule": "SPD-4.5"
+              }
+            ]
+          },
+          { "forEach": "seat", "do": [{"if": "deal.nil[s]", "then": [{"add": "match.score[team(s)]", "value": "deal.tricks[s] == 0 ? 100 : -100"}], "rule": "SPD-4.4"}] },
+          {
+            "forEach": "team",
+            "do": [
+              {
+                "if": "options.sandbags && match.bags[t] >= 10",
+                "then": [{"add": "match.score[t]", "value": "-100"}, {"add": "match.bags[t]", "value": "-10"}],
+                "rule": "SPD-4.3"
+              },
+              {
+                "if": "options.sandbags && match.bags[t] >= 10",
+                "then": [{"add": "match.score[t]", "value": "-100"}, {"add": "match.bags[t]", "value": "-10"}],
+                "rule": "SPD-4.3"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "teams().exists(t, match.score[t] >= options.target)", "rank": "descending(match.score)", "ties": "playOff", "rule": "SPD-5.1" },
+  "display": { "layout": "fourAroundPartners", "scoreSheet": ["score", "bags"], "showTrump": true, "trickHistory": "lastOnly" },
+  "ai": { "profile": "trick.spades", "params": {} },
+  "teaching": { "lessons": ["spades.l1-bidding", "spades.l2-nil", "spades.l3-bags"] }
+}

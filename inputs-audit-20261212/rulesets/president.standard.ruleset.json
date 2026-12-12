@@ -1,0 +1,229 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "president.standard",
+  "game": "president",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.president.name", "default": "President" },
+  "summary": {
+    "key": "game.president.summary",
+    "default": "A climbing game in which players race to get rid of their cards by beating the previous play with the same number of higher cards. The order of finishing gives each player a title for the next deal, from President down to Scum."
+  },
+  "classification": { "pagat": "climbing/president", "objective": "climbing-shedding", "tags": ["climbing", "shedding", "sets"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: President", "url": "https://www.pagat.com/climbing/president.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Presidents", "url": "https://bicyclecards.com/how-to-play/presidents", "role": "secondary", "accessed": "2026-12-12" },
+    { "id": "wikipedia", "title": "Wikipedia: President (card game)", "url": "https://en.wikipedia.org/wiki/President_(card_game)", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [4, 5, 6, 7], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2"] },
+  "options": [{"id": "target", "type": "int", "min": 5, "max": 50, "default": 11, "label": {"key": "opt.president.target", "default": "Points for game"}, "rules": ["PRE-6.1"]}],
+  "rules": [
+    {
+      "id": "PRE-1.1",
+      "text": {
+        "key": "rule.pre.1.1",
+        "default": "Four to seven players use 52 cards. The cards rank from two (high) through ace, king, queen and so on down to three (low), and suits do not matter. All the cards are dealt out, so some players may have one more than others."
+      }
+    },
+    {
+      "id": "PRE-2.1",
+      "text": { "key": "rule.pre.2.1", "default": "In the first deal the player to the dealer's left leads. The leader plays any single card or any set of cards of equal rank." }
+    },
+    {
+      "id": "PRE-2.2",
+      "text": {
+        "key": "rule.pre.2.2",
+        "default": "Each player in turn then either passes or plays the same number of cards, all of one rank that is higher than the previous play. Cards of equal rank do not beat a play."
+      }
+    },
+    {
+      "id": "PRE-2.3",
+      "text": { "key": "rule.pre.2.3", "default": "You may pass even if you could play, and a player who has passed may still play when the turn comes round again." }
+    },
+    {
+      "id": "PRE-2.4",
+      "text": {
+        "key": "rule.pre.2.4",
+        "default": "When a play is followed by passes from every other player, the played cards are set aside and the player who played last leads again. If that player has no cards left, the lead passes to the next player in turn who has cards."
+      }
+    },
+    {
+      "id": "PRE-3.1",
+      "text": {
+        "key": "rule.pre.3.1",
+        "default": "The first player to run out of cards is President, the next Vice-President and so on, and the last player left holding cards is Scum."
+      }
+    },
+    {
+      "id": "PRE-4.1",
+      "text": { "key": "rule.pre.4.1", "default": "From the second deal on, before play, the Scum gives their highest card to the President, who gives any one card back." }
+    },
+    { "id": "PRE-4.2", "text": {"key": "rule.pre.4.2", "default": "From the second deal on, the President leads first."} },
+    { "id": "PRE-5.1", "text": {"key": "rule.pre.5.1", "default": "The President scores two points for the deal and the Vice-President one."} },
+    { "id": "PRE-6.1", "text": {"key": "rule.pre.6.1", "default": "The game ends when a player reaches the points for game, and the highest score wins."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "byRank" },
+    { "id": "pile", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "out", "scope": "shared", "visibility": "none" }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "title": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "place": { "scope": "seatDeal", "type": "int", "initial": "0" },
+    "finished": { "scope": "deal", "type": "int", "initial": "0" },
+    "count": { "scope": "deal", "type": "int", "initial": "0" },
+    "rankNow": { "scope": "deal", "type": "int", "initial": "-1" },
+    "lastPlayer": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "passes": { "scope": "deal", "type": "int", "initial": "0" },
+    "turnTo": { "scope": "deal", "type": "seat?", "initial": "null" }
+  },
+  "defs": {
+    "strength(c: card) -> int": "rankIndex('natural', c.rank)",
+    "president() -> seat": "seats().filter(s, match.title[s] == 1)[0]",
+    "scum() -> seat": "seats().filter(s, match.title[s] == seats().size())[0]",
+    "others() -> int": "seats().filter(s, zone('hand', s).size() > 0 && s != deal.lastPlayer).size()"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "PRE-1.1", "params": {"packets": [{"to": "hand", "all": true}]} },
+    {
+      "id": "tribute",
+      "mechanic": "turn-play",
+      "rule": "PRE-4.1",
+      "when": "deal.index > 0",
+      "params": {
+        "firstPlayer": "scum()",
+        "steps": [
+          {
+            "id": "give",
+            "actions": [
+              {
+                "id": "giveHighest",
+                "auto": true,
+                "effects": [
+                  {
+                    "move": {
+                      "from": "hand",
+                      "to": { "zone": "hand", "seat": "president()" },
+                      "cards": "zone('hand', seat).filter(c, strength(c) == zone('hand', seat).map(d, strength(d)).max())[0]"
+                    }
+                  }
+                ],
+                "then": "endPhase"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "return",
+      "mechanic": "turn-play",
+      "rule": "PRE-4.1",
+      "when": "deal.index > 0",
+      "params": {
+        "firstPlayer": "president()",
+        "steps": [
+          {
+            "id": "give",
+            "actions": [
+              {
+                "id": "giveBack",
+                "pick": [{"as": "card", "from": "hand", "count": 1}],
+                "effects": [{"move": {"from": "hand", "to": {"zone": "hand", "seat": "scum()"}, "cards": "picked.card"}}],
+                "then": "endPhase"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "PRE-2.1",
+      "params": {
+        "firstPlayer": "deal.index == 0 ? left(dealer, 1) : president()",
+        "activeSeats": "seats().filter(s, zone('hand', s).size() > 0)",
+        "nextPlayer": "deal.turnTo",
+        "steps": [
+          {
+            "id": "turn",
+            "actions": [
+              {
+                "id": "lead",
+                "allowed": "deal.count == 0",
+                "pick": [{"as": "cards", "from": "hand", "min": 1, "valid": "!cards.exists(c, c.rank != cards[0].rank)"}],
+                "effects": [
+                  { "move": {"from": "hand", "to": "pile", "cards": "picked.cards"} },
+                  { "set": "deal.count", "to": "picked.cards.size()" },
+                  { "set": "deal.rankNow", "to": "strength(picked.cards[0])" },
+                  { "set": "deal.lastPlayer", "to": "seat" },
+                  { "set": "deal.passes", "to": "0" }
+                ]
+              },
+              {
+                "id": "beat",
+                "rule": "PRE-2.2",
+                "allowed": "deal.count > 0",
+                "pick": [{"as": "cards", "from": "hand", "count": "deal.count", "valid": "!cards.exists(c, c.rank != cards[0].rank) && strength(cards[0]) > deal.rankNow"}],
+                "effects": [
+                  { "move": {"from": "hand", "to": "pile", "cards": "picked.cards"} },
+                  { "set": "deal.count", "to": "picked.cards.size()" },
+                  { "set": "deal.rankNow", "to": "strength(picked.cards[0])" },
+                  { "set": "deal.lastPlayer", "to": "seat" },
+                  { "set": "deal.passes", "to": "0" }
+                ]
+              },
+              { "id": "pass", "rule": "PRE-2.3", "allowed": "deal.count > 0", "effects": [{"add": "deal.passes", "value": "1"}] }
+            ]
+          }
+        ],
+        "afterAction": [
+          {
+            "if": "zone('hand', seat).size() == 0 && deal.place[seat] == 0",
+            "then": [{"add": "deal.finished", "value": "1"}, {"set": "deal.place[seat]", "to": "deal.finished"}],
+            "rule": "PRE-3.1"
+          },
+          {
+            "if": "deal.count > 0 && deal.passes >= others()",
+            "then": [
+              { "move": {"from": "pile", "to": "out", "cards": "all"} },
+              { "set": "deal.count", "to": "0" },
+              { "set": "deal.rankNow", "to": "-1" },
+              { "set": "deal.passes", "to": "0" },
+              { "set": "deal.turnTo", "to": "nextActive(deal.lastPlayer)" }
+            ],
+            "else": [{"set": "deal.turnTo", "to": "nextActive(left(seat, 1))"}],
+            "rule": "PRE-2.4"
+          }
+        ],
+        "endWhen": "seats().filter(s, zone('hand', s).size() > 0).size() <= 1",
+        "onEnd": [{"forEach": "seat", "do": [{"if": "deal.place[s] == 0", "then": [{"set": "deal.place[s]", "to": "seats().size()"}]}]}]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "seat",
+            "do": [
+              { "set": "match.title[s]", "to": "deal.place[s]" },
+              { "add": "match.score[s]", "value": "deal.place[s] == 1 ? 2 : (deal.place[s] == 2 ? 1 : 0)", "rule": "PRE-5.1" }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "descending(match.score)", "ties": "shared", "rule": "PRE-6.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"] },
+  "ai": { "profile": "climbing", "params": {} },
+  "teaching": { "lessons": ["pre.l1-sets", "pre.l2-beating"] }
+}

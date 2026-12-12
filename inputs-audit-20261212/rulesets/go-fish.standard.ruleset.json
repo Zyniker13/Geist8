@@ -1,0 +1,106 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "go-fish.standard",
+  "game": "go-fish",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.go-fish.name", "default": "Go Fish" },
+  "summary": {
+    "key": "game.go-fish.summary",
+    "default": "Players ask each other for cards of a rank they already hold, and draw from the stock when the answer is no. Four of a kind make a book, and the player with the most books wins."
+  },
+  "classification": { "pagat": "outplay/fishing/go-fish", "objective": "collect-sets", "tags": ["fishing", "collection", "four-of-a-kind"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Go Fish", "url": "https://www.pagat.com/quartet/gofish.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Go Fish", "url": "https://bicyclecards.com/rules/go-fish", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4, 5, 6], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "GF-1.1",
+      "text": { "key": "rule.gf.1.1", "default": "Two to six players use 52 cards. Each player receives five cards, or seven when two play. The rest form a face-down stock." }
+    },
+    {
+      "id": "GF-2.1",
+      "text": {
+        "key": "rule.gf.2.1",
+        "default": "The player to the dealer's left starts. On your turn you ask any one other player for all their cards of a named rank, and you must hold at least one card of that rank yourself."
+      }
+    },
+    { "id": "GF-2.2", "text": {"key": "rule.gf.2.2", "default": "A player who has cards of that rank must hand all of them over, and you have another turn."} },
+    {
+      "id": "GF-2.3",
+      "text": {
+        "key": "rule.gf.2.3",
+        "default": "If the player has none, you draw the top card of the stock. If it is of the rank you asked for, you show it and have another turn. Otherwise the turn passes to the left."
+      }
+    },
+    { "id": "GF-3.1", "text": {"key": "rule.gf.3.1", "default": "Whenever you hold all four cards of a rank you lay them face up as a book."} },
+    { "id": "GF-4.1", "text": {"key": "rule.gf.4.1", "default": "Play ends when a player has no cards left or the stock runs out. The player with the most books wins."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "byRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "books", "scope": "seat", "visibility": "public" }
+  ],
+  "vars": { "score": {"scope": "seatMatch", "type": "int", "initial": "0"}, "again": {"scope": "deal", "type": "bool", "initial": "false"} },
+  "defs": { "books(s: seat) -> int": "zone('books', s).filter(c, c.suit == 'S').size()" },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GF-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [],
+        "then": [{"forEach": "seat", "do": [{"move": {"from": "stock", "to": "hand", "toSeat": "s", "cards": "top(seats().size() == 2 ? 7 : 5)"}}]}]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "GF-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "onTurnStart": [{"move": {"from": "hand", "to": "books", "rule": "GF-3.1", "cards": "zone('hand', seat).filter(c, zone('hand', seat).filter(d, d.rank == c.rank).size() == 4)"}}],
+        "steps": [
+          {
+            "id": "ask",
+            "actions": [
+              {
+                "id": "ask",
+                "choose": [{"as": "target", "type": "seat", "where": "x != seat"}, {"as": "rank", "type": "rank", "where": "zone('hand', seat).exists(c, c.rank == x)"}],
+                "effects": [
+                  { "let": "got", "be": "zone('hand', chosen.target).filter(c, c.rank == chosen.rank)" },
+                  {
+                    "if": "got.size() > 0",
+                    "then": [{"move": {"from": {"zone": "hand", "seat": "chosen.target"}, "to": "hand", "rule": "GF-2.2", "cards": "got"}}, {"set": "deal.again", "to": "true"}],
+                    "else": [
+                      { "let": "drawn", "be": "last(zone('stock'))" },
+                      { "move": {"from": "stock", "to": "hand", "rule": "GF-2.3", "cards": "top(1)"} },
+                      { "set": "deal.again", "to": "drawn.rank == chosen.rank" },
+                      { "if": "deal.again", "then": [{"emit": "fished", "data": {"card": "drawn"}}] }
+                    ]
+                  }
+                ],
+                "then": { "if": "deal.again", "then": "extraTurn", "else": "endTurn" }
+              }
+            ]
+          }
+        ],
+        "afterAction": [{"move": {"from": "hand", "to": "books", "rule": "GF-3.1", "cards": "zone('hand', seat).filter(c, zone('hand', seat).filter(d, d.rank == c.rank).size() == 4)"}}],
+        "endWhen": "zone('stock').size() == 0 || seats().exists(s, zone('hand', s).size() == 0)",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.score[s]", "to": "books(s)"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.score)", "ties": "shared", "rule": "GF-4.1" },
+  "display": { "layout": "circle", "scoreSheet": ["score"] },
+  "ai": { "profile": "fish.go-fish", "params": {} },
+  "teaching": { "lessons": ["gf.l1-asking", "gf.l2-sets"] }
+}

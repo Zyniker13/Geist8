@@ -1,0 +1,214 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "klondike.standard",
+  "game": "klondike",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.klondike.name", "default": "Klondike" },
+  "summary": {
+    "key": "game.klondike.summary",
+    "default": "The classic one-player patience. Build the four suits up from the ace on the foundations, moving cards between seven columns in descending order and alternating colours, and turning cards from the stock."
+  },
+  "classification": { "pagat": "outplay/solitaire/klondike", "objective": "build-foundations", "tags": ["solitaire", "single-player", "foundations", "tableau"] },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Klondike (solitaire)",
+      "url": "https://en.wikipedia.org/wiki/Klondike_(solitaire)",
+      "role": "primary",
+      "accessed": "2026-12-12"
+    },
+    { "id": "bicycle", "title": "Bicycle: Klondike", "url": "https://bicyclecards.com/rules/klondike", "role": "secondary", "accessed": "2026-12-12" },
+    { "id": "denexa", "title": "Denexa Games: Klondike", "url": "https://www.denexa.com/blog/klondike/", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [1], "default": 1, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    {
+      "id": "draw",
+      "type": "enum",
+      "values": ["1", "3"],
+      "default": "3",
+      "label": { "key": "opt.klondike.draw", "default": "Cards turned from the stock at a time" },
+      "rules": ["KL-3.1"]
+    },
+    {
+      "id": "passes",
+      "type": "enum",
+      "values": ["1", "3", "unlimited"],
+      "default": "unlimited",
+      "label": { "key": "opt.klondike.passes", "default": "Times through the stock" },
+      "rules": ["KL-3.2"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "KL-1.1",
+      "text": {
+        "key": "rule.kl.1.1",
+        "default": "One player uses 52 cards. Seven columns are dealt with one to seven cards, and only the last card of each column is face up. The other 24 cards form the stock."
+      }
+    },
+    { "id": "KL-2.1", "text": {"key": "rule.kl.2.1", "default": "Each of the four foundations is built up in one suit from the ace to the king."} },
+    {
+      "id": "KL-2.2",
+      "text": {
+        "key": "rule.kl.2.2",
+        "default": "In the columns, cards are built down in alternating colours. A face-up card may be moved together with all the cards lying on it."
+      }
+    },
+    {
+      "id": "KL-2.3",
+      "text": {
+        "key": "rule.kl.2.3",
+        "default": "When a face-down card is uncovered it is turned face up. Only a king, alone or with the cards lying on it, may be moved to an empty column."
+      }
+    },
+    {
+      "id": "KL-3.1",
+      "text": {
+        "key": "rule.kl.3.1",
+        "default": "Cards are turned from the stock to a waste pile one or three at a time, as chosen before the game. The top card of the waste pile may be played to a column or a foundation."
+      }
+    },
+    {
+      "id": "KL-3.2",
+      "text": {
+        "key": "rule.kl.3.2",
+        "default": "When the stock is empty the waste pile is turned over to make a new stock, for as many times through the stock as chosen before the game."
+      }
+    },
+    { "id": "KL-4.1", "text": {"key": "rule.kl.4.1", "default": "The game is won when all 52 cards are on the foundations."} }
+  ],
+  "zones": [
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "waste", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t5", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t6", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t7", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "d1", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d2", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d3", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d4", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d5", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d6", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d7", "scope": "shared", "visibility": "none", "ordered": true }
+  ],
+  "vars": {
+    "result": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "moves": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "gaveUp": { "scope": "deal", "type": "bool", "initial": "false" },
+    "passes": { "scope": "deal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "rv(c: card) -> int": "c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 2",
+    "red(c: card) -> bool": "c.suit == 'H' || c.suit == 'D'",
+    "fitsF(c: card, pile: list<card>) -> bool": "pile.size() == 0 ? c.rank == 'A' : (c.suit == last(pile).suit && rv(c) == rv(last(pile)) + 1)",
+    "fitsT(c: card, pile: list<card>) -> bool": "pile.size() == 0 ? c.rank == 'K' : (red(c) != red(last(pile)) && rv(c) + 1 == rv(last(pile)))",
+    "won() -> bool": "zone('f1').size() + zone('f2').size() + zone('f3').size() + zone('f4').size() == 52"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "none" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "KL-1.1",
+      "params": {
+        "packets": [
+          { "to": "d2", "count": 1 },
+          { "to": "d3", "count": 2 },
+          { "to": "d4", "count": 3 },
+          { "to": "d5", "count": 4 },
+          { "to": "d6", "count": 5 },
+          { "to": "d7", "count": 6 },
+          { "to": "t1", "count": 1 },
+          { "to": "t2", "count": 1 },
+          { "to": "t3", "count": 1 },
+          { "to": "t4", "count": 1 },
+          { "to": "t5", "count": 1 },
+          { "to": "t6", "count": 1 },
+          { "to": "t7", "count": 1 },
+          { "to": "stock", "count": 24 }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "KL-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "move",
+            "actions": [
+              {
+                "id": "toFoundation",
+                "rule": "KL-2.1",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["waste", "t1", "t2", "t3", "t4", "t5", "t6", "t7"], "where": "zone(x).size() > 0" },
+                  { "as": "to", "type": "zone", "of": ["f1", "f2", "f3", "f4"], "where": "fitsF(last(zone(chosen.from)), zone(x))" }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "top(1)"}}]
+              },
+              {
+                "id": "toColumn",
+                "rule": "KL-2.2",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["waste", "t1", "t2", "t3", "t4", "t5", "t6", "t7"], "where": "zone(x).size() > 0" },
+                  { "as": "n", "type": "int", "min": 1, "max": "chosen.from == 'waste' ? 1 : zone(chosen.from).size()" },
+                  {
+                    "as": "to",
+                    "type": "zone",
+                    "of": ["t1", "t2", "t3", "t4", "t5", "t6", "t7"],
+                    "where": "x != chosen.from && fitsT(lastN(zone(chosen.from), chosen.n)[0], zone(x))"
+                  }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "lastN(zone(chosen.from), chosen.n)"}}]
+              },
+              {
+                "id": "turnStock",
+                "rule": "KL-3.1",
+                "allowed": "zone('stock').size() > 0",
+                "effects": [{"move": {"from": "stock", "to": "waste", "cards": "reversed(top(options.draw == '3' ? 3 : 1))"}}]
+              },
+              {
+                "id": "newStock",
+                "rule": "KL-3.2",
+                "allowed": "zone('stock').size() == 0 && zone('waste').size() > 0 && (options.passes == 'unlimited' || deal.passes < (options.passes == '3' ? 2 : 0))",
+                "effects": [{"move": {"from": "waste", "to": "stock", "cards": "reversed(all)"}}, {"add": "deal.passes", "value": "1"}]
+              },
+              { "id": "giveUp", "effects": [{"set": "deal.gaveUp", "to": "true"}], "then": "endPhase" }
+            ]
+          }
+        ],
+        "afterAction": [
+          { "if": "zone('t1').size() == 0 && zone('d1').size() > 0", "then": [{"move": {"from": "d1", "to": "t1", "cards": "top(1)"}}] },
+          { "if": "zone('t2').size() == 0 && zone('d2').size() > 0", "then": [{"move": {"from": "d2", "to": "t2", "cards": "top(1)"}}] },
+          { "if": "zone('t3').size() == 0 && zone('d3').size() > 0", "then": [{"move": {"from": "d3", "to": "t3", "cards": "top(1)"}}] },
+          { "if": "zone('t4').size() == 0 && zone('d4').size() > 0", "then": [{"move": {"from": "d4", "to": "t4", "cards": "top(1)"}}] },
+          { "if": "zone('t5').size() == 0 && zone('d5').size() > 0", "then": [{"move": {"from": "d5", "to": "t5", "cards": "top(1)"}}] },
+          { "if": "zone('t6').size() == 0 && zone('d6').size() > 0", "then": [{"move": {"from": "d6", "to": "t6", "cards": "top(1)"}}] },
+          { "if": "zone('t7').size() == 0 && zone('d7').size() > 0", "then": [{"move": {"from": "d7", "to": "t7", "cards": "top(1)"}}] },
+          { "add": "match.moves[seat]", "value": "1" }
+        ],
+        "endWhen": "won()",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "won() ? 1 : 0"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "impossible", "rule": "KL-4.1" },
+  "display": { "layout": "solitaire", "board": "klondike", "scoreSheet": ["moves"] },
+  "ai": { "profile": "solitaire.klondike", "params": {} },
+  "teaching": { "lessons": ["kl.l1-moves", "kl.l2-foundations"] }
+}
