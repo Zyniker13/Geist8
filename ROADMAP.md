@@ -114,6 +114,19 @@ Added 2026-12-12, after 0.3.0 shipped. Every in-scope game now plays, but five r
 `docs/SUMMARY.md` (generated), `CHANGELOG.md`, and tag `v0.4.0`.
 Done when: the tag is pushed with CI green.
 
+## Research R1: A modular game engine for user-made games
+Added 2026-12-12 at Mahler's request, to do after `v0.4.0` is tagged. This is research, not a build: no app code and no new mechanics. Mahler asked whether Parlor could have a card-game engine that loads modular game files, so users can add their own games or tweak existing ones, and he expects it to be a large undertaking that needs a lot of testing. This lab already is a small version of that: a data-driven interpreter, a ruleset schema, overlays, and a playtester. Start from what the lab has learned, and measure rather than guess.
+
+Write `docs/research/modular-game-engine.md` and answer, with evidence from this repository:
+1. **What the lab already proves.** How much of the in-scope catalogue the current ruleset format and interpreter express without game-specific code, and which games needed new interpreter mechanics (list them from the proposals and decisions). Count how many mechanics each later game added, to show whether the format is converging or still growing.
+2. **Authoring.** Who could write a game file: a hobbyist, a careful power user, or only a developer? Judge the current format against that, and say what an editor, templates, or a "tweak an existing game" path (overlays) would need. Overlays are the likely first step; say how far they go.
+3. **Safety and limits.** A user file must never run code, hang, or exhaust memory. Say what the interpreter already bounds (move limits, expression evaluation) and what a hostile or broken file could still do. Include App Store Review Guideline 2.5.2 (downloaded code) and how data-only rulesets stand under it; cite the guideline text and say plainly where you are unsure.
+4. **Testing a game nobody on the team wrote.** What automatic checks could tell a user their game is broken before they play it: schema validation, static checks (unreachable phases, scoring that can't reach the target), seeded playtests with finish rates and findings, and the heuristic players. Estimate the run time of a check on a phone, and what can't be checked automatically.
+5. **The engine in the app.** Port the interpreter to Swift, or embed it? Compare the two on correctness (one conformance suite shared by both), size, speed, and upkeep. Propose how the lab's rulesets and playtest results would become the app engine's conformance suite.
+6. **Versioning and sharing.** Format versions, migrations, what happens to a user's game when the engine changes, and how games would be shared or imported.
+7. **Recommendation.** Viable or not, and in what form: for example overlays only, then a curated format, then full user games. Give phases with rough sizes, the test burden of each, the main risks, and what Mahler or Parlor would have to decide.
+
+Done when: the file is committed with CI green, each section cites the repository files, decisions, and playtest numbers it relies on, and "Review the modular engine research" is under Needs the Maintainer in `STATUS.md`.
 ## A1: Assess the lab against the catalogue's audit
 Added 2026-12-12, to do after Research R1. The Parlor Catalogue was audited on 2026-12-12: 27 rulesets were rewritten because they didn't match their games, every ruleset file was then compared with official rules or two independent sources, and 27 issues were opened. The audited catalogue is in `inputs-audit-20261212/`, with those issues under its `issues/` folder. Everything this lab has shipped was built and playtested against the older snapshot in `inputs/`, so its results describe the old rules.
 
