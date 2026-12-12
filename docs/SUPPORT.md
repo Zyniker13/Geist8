@@ -258,33 +258,38 @@ loop forever or invent a rule the ruleset does not state.
 
 ## oh-hell.standard, contract-bridge.rubber (bidding phases)
 
-**Status: play legally; do not reach a finish under the harness's naive
-policies (2026-12-04).** Both are the same class as spades: a bidding
-game whose end condition needs contracts that resolve.
+**Status: oh-hell RESOLVED under the heuristic (982/1000, 2026-12-12);
+contract-bridge still an exception (0/200, decision 0069).** Both are the
+same class as spades: a bidding game whose end condition needs contracts
+that resolve.
 
 - **oh-hell** (OH-4.1): ladder deals 1..12, target 100. Equal random
   players' bids don't track their tricks, so most seats miss and the
   penalty makes score drift downward — it reached −5530 across seats in
   20,000 moves with only single deals ever reaching +10. The target is
-  approached only by players whose bids are accurate.
+  approached only by players whose bids are accurate. **Under the M24
+  heuristic (bid + bid-exactness play) it finishes 982/1000, clean.**
 - **contract-bridge.rubber** (BRG-5.1/5.5): a random auction ends on the
   ladder cap every time (all 64 auctions observed landed on 7NT), the
   declarer never makes 13 tricks, so below-the-line never reaches 100
   and `match.games` stays 0 forever while honors pile above the line
-  (9,600+ points). The rubber can never complete.
+  (9,600+ points). The rubber can never complete. **The M24 heuristic does
+  not fix it: the sparse [1, 7] ladder (BRG-2.2) still climbs to 7NT and the
+  declarer never makes 13 tricks under random defence (decision 0069).**
 
 Both are implemented and rule-exact (bidding ladder, contract scoring,
 rubber bonus expressions verified); the failure is policy, not
 interpretation.
 
 - **What would fix it:** a bidding policy that estimates its own trick
-  count (Monte-Carlo or hand-strength heuristics), as for spades.
-  Recorded for the playtester milestone with the spades entry above.
+  count (Monte-Carlo or hand-strength heuristics), as for spades. The M24
+  heuristic does this for oh-hell; bridge needs a ladder-aware bid or a
+  heuristic defence (decision 0069).
 
 ## pedro.proposed (bidding phases)
 
-**Status: play legally; do not reach a finish under the harness's naive
-policies (2026-12-11).** The same class as oh-hell and bridge: Pedro /
+**Status: play legally; 847/1000 under the heuristic, short of 950
+(2026-12-12, decision 0069).** The same class as oh-hell and bridge: Pedro /
 Cinch bids a point total (7..14) and the bidding team's score moves with
 the contract — make it and the team adds its trick points, set it and the
 team SUBTRACTS the bid (PD-5.1).
@@ -295,7 +300,9 @@ team SUBTRACTS the bid (PD-5.1).
   produce 7+ points for the declaring team, so almost every deal is set
   and the bid penalty drives both team scores negative (a 200-deal probe
   reached −13,711/−14,261). The cumulative 62 target is approached only
-  by bidders whose contracts are accurate.
+  by bidders whose contracts are accurate. **Under the M24 heuristic it
+  finishes 847/1000, clean — short of the 950 target; the random defence
+  sets enough contracts that the target is reached in 847 of 1,000 games.**
 - The mechanics themselves are rule-exact: the purge-and-replenish
   (dealer takes every remaining trump, conservation verified), the
   pedro/low-pedro strengths, the trick-winner scoring, the make/set
@@ -304,22 +311,29 @@ team SUBTRACTS the bid (PD-5.1).
   delta decodes exactly: defense +6, bidder −14 set + 1 trump-two = −13).
 
 - **What would fix it:** a bidding policy that estimates its own point
-  count (the pedros are known at bid time, as in oh-hell's fix list).
+  count (the pedros are known at bid time, as in oh-hell's fix list). The
+  M24 heuristic does this; the remaining gap to 950 is the random defence
+  setting contracts (decision 0069).
 
 ## preferans.standard (bidding phases)
 
-**Status: play legally; do not reach a finish under the harness's naive
-policies (2026-12-11).** The same class as pedro/oh-hell/bridge: Preferans
-bids a 6–10 trick contract plus trump, and the soloist's score moves with
-the contract — make it and the declarer adds the contract value, fail it
-and the declarer subtracts it, with the whisters' whist/dump tiers on top.
+**Status: play legally; 0/200 under the heuristic — the solo contract under
+`teams: none` is the exact rule that stops it (2026-12-12, decision 0069).**
+The same class as pedro/oh-hell/bridge: Preferans bids a 6–10 trick contract
+plus trump, and the soloist's score moves with the contract — make it and the
+declarer adds the contract value, fail it and the declarer subtracts it, with
+the whisters' whist/dump tiers on top.
 
 - **preferans.standard** (PF-5.1): under uniform random play the bidder
   always takes the maximum 6–10 trick bid and the 10-card post-talon hands
   rarely produce 6+ declarer tricks, so almost every deal is set; the pool
   penalty drives all three scores negative and the 600 target is never
   reached. With the target at 100 (a probe value), the game finishes in 2–5
-  deals — the mechanics work, the target is a policy limit.
+  deals — the mechanics work, the target is a policy limit. **Under the M24
+  heuristic it is still 0/200: `teams: none` means the declarer must make a
+  7+ contract alone against two self-interested defenders, and random defence
+  wins enough to set it in ~174 of 216 deals; the whist/dump penalties then
+  outweigh the makes (decision 0069).**
 - The mechanics are rule-exact: the whist round (rotateTo + skipWhen
   declarer — the defenders choose whist/noWhist, decision 0066), the
   play-in-the-light (the dummy `seats` list gives a whister both defenders'
