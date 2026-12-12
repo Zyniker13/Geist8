@@ -99,3 +99,17 @@ Added 2026-12-11, after 0.2.0 shipped. The 2026-12-08 maintainer decision still 
 ## Last: 0.3.0
 `docs/SUMMARY.md` (generated), `CHANGELOG.md`, and tag `v0.3.0`.
 Done when: the tag is pushed with CI green, every in-scope game in `inputs/docs/COVERAGE.md` either plays or has a committed failing blocker test, and "Review the proposals for Parlor" under Needs the Maintainer lists the new proposals.
+
+## 0.4.0: Playtests that finish
+Added 2026-12-12, after 0.3.0 shipped. Every in-scope game now plays, but five rulesets still can't show that a match finishes, so the playtest can't check that their scoring reaches its target:
+- Michigan finishes 978 of 1,000 games. Seed 3 and 21 other seeds hit the 20,000-move end bound (`findings/michigan.standard.summary.json`).
+- Pedro, Oh Hell, Contract Bridge, and Preferans are documented exceptions that finish 0 games. Decision 0068 showed why: the M22 heuristic bidder names makeable contracts, but random card play never makes them. The limit is the play, not the bid.
+
+- **M23: Michigan's end bound.** Replay seed 3 and the other unfinished seeds. Find out whether the session loops (a part that never ends, or a turn that never advances) or whether 20,000 moves is simply below what a three-part session needs. Then fix the cause. If the bound is too low, derive it from the ruleset (each part's own bound, summed) rather than raising a constant. Add a test for the seed that failed.
+  Done when: Michigan finishes 1,000 of 1,000 games with no findings.
+- **M24: A heuristic play policy for contract games.** Add a seeded, deterministic card-play policy as a playtest option beside `--heuristic`. The declarer's side plays to make its contract, and the defenders play to set it. When a seat still needs tricks, it plays the lowest card that wins the trick so far, and otherwise the lowest card it holds, following the ruleset's legal moves only. Keep the random player as the default for every other check, and keep both policies pure functions of the visible state and the seed.
+  Done when: with the heuristic bid and play, Pedro, Oh Hell, Contract Bridge, and Preferans each finish at least 950 of 1,000 games with no findings, every phase and scoring rule is reached at least once, and `docs/SUPPORT.md` has no documented finish-rate exceptions left. If one game still can't reach 950 after a real attempt, record why in a decision with the measured rate and the exact rule that stops it, and go on.
+
+## Last: 0.4.0
+`docs/SUMMARY.md` (generated), `CHANGELOG.md`, and tag `v0.4.0`.
+Done when: the tag is pushed with CI green.
