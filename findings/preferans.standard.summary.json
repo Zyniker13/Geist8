@@ -3,7 +3,7 @@
   "documented_exception": true,
   "findings": [],
   "finished": 0,
-  "games": 300,
+  "games": 200,
   "path": "proposed-rulesets/0024/preferans.ruleset.json",
   "phases_missing": [
     "score"

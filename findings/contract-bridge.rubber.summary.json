@@ -3,7 +3,7 @@
   "documented_exception": true,
   "findings": [],
   "finished": 0,
-  "games": 300,
+  "games": 200,
   "path": "inputs/examples/contract-bridge.rubber.ruleset.json",
   "phases_missing": [],
   "rules_missing": [],

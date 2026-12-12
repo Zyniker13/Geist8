@@ -105,19 +105,27 @@ def heuristic_bid(state: GameState, legal: list[dict[str, Any]]) -> dict[str, An
     [1, 7] ladder bids 1 instead of jumping to a hopeless grand. A hand with
     no high cards and no long suit passes (it cannot make even the minimum).
     """
+    # Preferans' whist round: a defender chooses whist (play in the light) or
+    # noWhist. Whisting takes on the dump penalty if the defenders set the
+    # contract, so the policy whists only with a strong hand and passes
+    # otherwise — a deterministic decision instead of a random one.
+    calls = {m.get("call") for m in legal}
+    if "whist" in calls and "noWhist" in calls:
+        seat = int(legal[0].get("seat", 0))
+        if _hand_potential(state, seat) >= 5:
+            return next(m for m in legal if m.get("call") == "whist")
+        return next(m for m in legal if m.get("call") == "noWhist")
     bids = [m for m in legal if _bid_count(m) is not None]
     if not bids:
         return None
     seat = int(bids[0].get("seat", 0))
     potential = _hand_potential(state, seat)
     cheapest = min(int(_bid_count(m) or 0) for m in bids)
+    # The hand's ceiling: a contract a few rungs past the hand's own estimate
+    # is still worth making (a contract is not a sure thing), but a ladder
+    # that has climbed far past the hand stops it bidding rather than climb
+    # into a hopeless contract.
     if potential <= 0 or cheapest > potential + 3:
-        # A worthless hand, or the auction has forced the cheapest rung well
-        # past the hand's own potential (Pedro's and Bridge's ladders climb
-        # one rung per seat): pass rather than commit to a contract the hand
-        # cannot fulfil. The +3 slack lets a hand cover a few rungs past its
-        # estimate (a contract is not a sure thing), but a ladder that has
-        # climbed far past the hand stops it bidding.
         passes = [m for m in legal if m.get("call") == "pass"]
         return passes[0] if passes else None
     # Underbid: the lowest rung offered (the minimum commitment).
@@ -239,6 +247,12 @@ def heuristic_play(state: GameState, legal: list[dict[str, Any]]) -> dict[str, A
     if not plays:
         return None
     seat = int(plays[0].get("seat", 0))
+    # A controlled (dummy) move carries `dummy` = the exposed seat whose hand
+    # is being played; the contract check must read THAT seat's side, not the
+    # controller's (Preferans play-in-the-light: the whister plays the
+    # defenders' hands, and the declarer's own hand is one of them).
+    controlled = plays[0].get("dummy")
+    contract_seat = int(controlled) if controlled is not None else seat
     params: dict[str, Any] = {}
     try:
         from .engine import _current_phase
@@ -256,37 +270,41 @@ def heuristic_play(state: GameState, legal: list[dict[str, Any]]) -> dict[str, A
         return min(plays, key=lambda m: (strength(str(m["play"])), str(m["play"])))
     # Following: the lowest card that wins the trick so far, else the lowest.
     winner = _current_trick_winner(state, params)
-    if winner is not None and winner != seat and _needs_tricks(state, seat):
-        # Try to win the trick with the lowest winning card.
+    if winner is not None and winner != contract_seat and _needs_tricks(state, contract_seat):
+        # Try to win the trick with the lowest winning card. A card wins the
+        # trick if, under the ruleset's own winner rule, it would beat every
+        # card played so far: a trump beats a non-trump (and a higher trump
+        # beats a lower one); otherwise a higher card of the led suit wins.
         led = _suit_of(state, trick[0][1], params, None)
+        trump = str(params.get("trump", "none") or "none")
+
+        def eff(card):
+            return _suit_of(state, card, params, None)
+
+        def strength(card):
+            return _strength_of_card(state, card, params)
+
+        def is_trump(card):
+            return trump != "none" and eff(card) == trump
+
+        def beats(candidate, other):
+            """True when `candidate` would beat `other` in the trick."""
+            if is_trump(candidate):
+                return not is_trump(other) or strength(candidate) > strength(other)
+            if eff(candidate) == led and eff(other) == led:
+                return strength(candidate) > strength(other)
+            return False
 
         def wins(m):
             c = str(m["play"])
-            eff = _suit_of(state, c, params, None)
-            trump = str(params.get("trump", "none") or "none")
-            # A trump beats a non-trump; else higher of the led suit wins.
-            if trump != "none" and eff == trump:
-                best_eff = _suit_of(state, trick[-1][1], params, None)
-                return best_eff != trump or _strength_of_card(state, c, params) > _strength_of_card(
-                    state, trick[-1][1], params
-                )
-            if eff == led:
-                best = max(
-                    (
-                        _strength_of_card(state, tc, params)
-                        for ps, tc in trick
-                        if _suit_of(state, tc, params, None) == led
-                    ),
-                    default=-1,
-                )
-                return _strength_of_card(state, c, params) > best
-            return False
+            # The candidate must beat every card already in the trick.
+            return all(beats(c, tc) for _, tc in trick)
 
         winners = [m for m in plays if wins(m)]
         if winners:
             return min(
                 winners,
-                key=lambda m: (_strength_of_card(state, str(m["play"]), params), str(m["play"])),
+                key=lambda m: (strength(str(m["play"])), str(m["play"])),
             )
 
     # Otherwise (or no winning card): the lowest card held.
