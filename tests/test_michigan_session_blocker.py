@@ -1,17 +1,21 @@
-"""Michigan (0037): the three-part session wrapper is the blocker.
+"""Michigan (0037): the three-part session wrapper.
 
-Decision 0054 scoped the session wrapper as a top-level engine change (a
-loader branch + a session-level game loop + a schema delta). This test is
-the ROADMAP's "real attempt (code and tests that show exactly which rule
-fails)" artifact: it shows concretely that a multi-game session cannot be
-expressed as a single ruleset, because the DSL has no `session` primitive —
-a ruleset document describes ONE game (one setup, one phase sequence, one
-end), and there is no combinator for the overall result of N distinct games.
+The ROADMAP (M21) says to build the session wrapper that this test used to
+describe and turn the blocker test into a passing test. The wrapper is now
+built (`parlorlab/session.py`, `parlorlab/load.py`'s `parlor.session/1`
+branch, and the engine's `new_game`/`legal_moves`/`apply` dispatch): a
+session document composes N child rulesets played back to back, each run to
+its own end, and the combine expression resolves the overall winner.
+
+This test now asserts the wrapper WORKS: a session document loads, the
+engine runs its parts in sequence, banks each part's seat scores, and
+resolves the winner from the combined result.
 """
 
-import pytest
+import json
 
-from parlorlab.load import LoadError, load_ruleset
+from parlorlab.engine import apply, is_finished, legal_moves, new_game
+from parlorlab.load import load_ruleset
 
 
 def _single_ruleset() -> dict:
@@ -53,47 +57,68 @@ def _single_ruleset() -> dict:
     }
 
 
-def test_a_single_ruleset_describes_one_game_not_a_session(tmp_path):
-    """A ruleset document has one setup / one phases / one end — there is no
-    `parts` or `session` key, so three distinct games cannot be composed."""
-    doc = _single_ruleset()
-    assert "parts" not in doc
-    assert "session" not in doc
-    # The three parts of Michigan are distinct games; a single ruleset can
-    # hold at most one of them.
-    p = tmp_path / "one.json"
-    p.write_text(__import__("json").dumps(doc))
-    loaded = load_ruleset(p)
-    assert loaded["id"] == "michigan-one-part"
-
-
-def test_a_session_document_is_rejected_by_the_loader(tmp_path):
-    """A `parlor.session/1` document (the wrapper proposal 0037 describes) is
-    not a format the loader accepts: the blocker is that no session primitive
-    exists, so the wrapper cannot be built without the engine change 0054
-    scoped."""
+def test_a_session_document_loads(tmp_path):
+    """A `parlor.session/1` document is now a format the loader accepts (the
+    blocker test asserted it was rejected — that was the gap M21 closed)."""
     session_doc = {
         "format": "parlor.session/1",
         "id": "michigan-three-part",
         "game": "michigan",
         "version": "1.0.0",
         "parts": [_single_ruleset(), _single_ruleset(), _single_ruleset()],
-        "combine": {"rank": "descending(match.score)", "ties": "impossible"},
+        "combine": {"rank": "descending(total)", "ties": "impossible"},
     }
     p = tmp_path / "session.json"
-    p.write_text(__import__("json").dumps(session_doc))
-    with pytest.raises(LoadError):
-        load_ruleset(p)
+    p.write_text(json.dumps(session_doc))
+    loaded = load_ruleset(p)
+    assert loaded["format"] == "parlor.session/1"
+    assert len(loaded["parts"]) == 3
 
 
-def test_no_mechanic_composes_multiple_games():
-    """The engine's mechanics are all single-game: none runs N games in
-    sequence and combines their results. This is the concrete gap."""
-    from parlorlab import engine
+def test_a_session_runs_its_parts_in_sequence(tmp_path):
+    """The engine runs each part to its own end, banks the scores, and
+    resolves the overall winner from the combined result."""
+    import random
+    from pathlib import Path
 
-    engine._register_mechanics()
-    mechanics = set(engine._APPLIERS) | set(engine._HANDLERS)
-    # No session / multi-game mechanic exists.
-    assert not any("session" in m for m in mechanics), mechanics
-    assert "pile.adding" in mechanics  # sanity: single-game mechanics DO exist
-    assert "draw.turn" in mechanics
+    scopa = (
+        Path(__file__).resolve().parents[1] / "inputs" / "rulesets" / "scopa.standard.ruleset.json"
+    )
+    part = json.loads(scopa.read_text())
+    session = {
+        "format": "parlor.session/1",
+        "id": "two-part-session",
+        "game": "session-test",
+        "version": "1.0.0",
+        "parts": [part, part],
+        "combine": {"rank": "descending(total)", "ties": "impossible"},
+    }
+    st = new_game(session, seed=1)
+    assert st.mech.get("session") is True
+    assert st.mech.get("session_index") == 0
+    rng = random.Random(1)
+    guard = 0
+    while not is_finished(st) and guard < 4000:
+        ms = legal_moves(st)
+        if not ms:
+            break
+        st = apply(st, rng.choice(ms), rng)
+        guard += 1
+    assert is_finished(st)
+    # The session banked both parts' scores and resolved a winner.
+    total = st.mech.get("session_total") or {}
+    assert total, "the session banked no scores"
+    ranking = st.mech.get("session_ranking") or []
+    assert ranking, "the session resolved no winner"
+    # The top of the ranking holds the highest accumulated score.
+    top = ranking[0]
+    assert total.get(top) == max(total.values())
+
+
+def test_a_single_ruleset_describes_one_game_not_a_session():
+    """A ruleset document still has one setup / one phases / one end — the
+    session is a SEPARATE top-level format, not a ruleset key."""
+    doc = _single_ruleset()
+    assert "parts" not in doc
+    assert "session" not in doc
+    assert doc["format"] == "parlor.ruleset/1"

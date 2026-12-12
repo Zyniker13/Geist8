@@ -99,6 +99,33 @@ def _load_snapshot_checker() -> ModuleType:
     return snap
 
 
+def _check_session(doc, validator, snap, errors: list[str]) -> None:
+    """Structurally check a parlor.session/1 document: each part is an ordinary
+    ruleset (schema + snapshot checked), and the wrapper carries the combine."""
+    for key in ("id", "game", "version", "parts", "combine"):
+        if key not in doc:
+            errors.append(f"session: missing required key {key!r}")
+    parts = doc.get("parts")
+    if not isinstance(parts, list) or not parts:
+        errors.append("session: parts must be a non-empty list")
+        return
+    for i, part in enumerate(parts):
+        if not isinstance(part, dict):
+            errors.append(f"session: parts[{i}] is not an object")
+            continue
+        if part.get("format") != "parlor.ruleset/1":
+            errors.append(f"session: parts[{i}] must be a parlor.ruleset/1 document")
+            continue
+        for err in sorted(validator.iter_errors(part), key=str):
+            errors.append(
+                f"session parts[{i}] schema: " + " / ".join(map(str, err.path)) + ": " + err.message
+            )
+        snap.check_ruleset(part, errors)
+    combine = doc.get("combine")
+    if not isinstance(combine, dict) or "rank" not in combine:
+        errors.append("session: combine needs a rank expression")
+
+
 def main(argv: list[str]) -> int:
     schema_path = _schema_path()
     snap = _load_snapshot_checker()
@@ -133,6 +160,8 @@ def main(argv: list[str]) -> int:
             snap.check_ruleset(doc, errors)
         elif fmt == "parlor.overlay/1":
             snap.check_overlay(doc, errors, snap.local_base_index())
+        elif fmt == "parlor.session/1":
+            _check_session(doc, validator, snap, errors)
         else:
             errors.append(f"unknown format '{fmt}'")
         if errors:

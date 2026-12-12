@@ -31,6 +31,10 @@ def new_game(
     """Deal the first cycle and park the engine at the first non-deal phase."""
     from .load import new_state
 
+    if doc.get("format") == "parlor.session/1":
+        from .session import new_session_game
+
+        return new_session_game(doc, seed, num_players=num_players, overrides=overrides)
     state = new_state(doc, num_players=num_players, overrides=overrides)
     rng = random.Random(seed)
     state = advance_rng(state, rng)
@@ -331,6 +335,10 @@ def legal_moves(state: GameState) -> list[dict[str, Any]]:
     _register_mechanics()
     if state.finished:
         return []
+    from .session import is_session, legal_session_moves
+
+    if is_session(state):
+        return legal_session_moves(state)
     phase = _current_phase(state)
     mech = phase.get("mechanic") or ""
     if mech == "score":
@@ -347,6 +355,10 @@ def apply(state: GameState, move: dict[str, Any], rng: random.Random | None = No
     """Apply a legal move, returning the new state. Pure: no mutation."""
     if state.finished:
         raise MoveError("game is finished")
+    from .session import apply_session, is_session
+
+    if is_session(state):
+        return apply_session(state, move, rng)
     if move not in legal_moves(state):
         raise MoveError(f"move not legal: {move!r}")
     rng = rng or _rng_from(state)

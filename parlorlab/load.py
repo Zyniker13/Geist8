@@ -15,7 +15,8 @@ class LoadError(Exception):
 
 
 def load_ruleset(path: str | Path) -> dict[str, Any]:
-    """Read and structurally check a ruleset document (parlor.ruleset/1)."""
+    """Read and structurally check a ruleset document (parlor.ruleset/1) or a
+    multi-game session document (parlor.session/1)."""
     p = Path(path)
     try:
         doc = json.loads(p.read_text())
@@ -23,6 +24,8 @@ def load_ruleset(path: str | Path) -> dict[str, Any]:
         raise LoadError(f"cannot read {p}: {e}") from e
     except json.JSONDecodeError as e:
         raise LoadError(f"{p} is not valid JSON: {e}") from e
+    if doc.get("format") == "parlor.session/1":
+        return load_session(p, doc)
     if doc.get("format") != "parlor.ruleset/1":
         raise LoadError(f"{p}: expected format parlor.ruleset/1, got {doc.get('format')!r}")
     for key in (
@@ -43,6 +46,49 @@ def load_ruleset(path: str | Path) -> dict[str, Any]:
         if key not in doc:
             raise LoadError(f"{p}: missing required key {key!r}")
     assert isinstance(doc, dict)
+    return doc
+
+
+def load_session(path: str | Path, doc: dict[str, Any]) -> dict[str, Any]:
+    """Read and structurally check a multi-game session document
+    (parlor.session/1): N child rulesets played back to back, whose combined
+    result resolves the overall winner (proposal 0037 / decision 0054)."""
+    p = Path(path)
+    for key in ("id", "game", "version", "parts", "combine"):
+        if key not in doc:
+            raise LoadError(f"{p}: missing required key {key!r}")
+    parts = doc.get("parts")
+    if not isinstance(parts, list) or not parts:
+        raise LoadError(f"{p}: parts must be a non-empty list")
+    for i, part in enumerate(parts):
+        if not isinstance(part, dict):
+            raise LoadError(f"{p}: parts[{i}] is not an object")
+        if part.get("format") != "parlor.ruleset/1":
+            raise LoadError(
+                f"{p}: parts[{i}] must be a parlor.ruleset/1 document, got {part.get('format')!r}"
+            )
+        for key in (
+            "id",
+            "game",
+            "version",
+            "phases",
+            "zones",
+            "players",
+            "deck",
+            "orders",
+            "options",
+            "vars",
+            "defs",
+            "setup",
+            "end",
+        ):
+            if key not in part:
+                raise LoadError(f"{p}: parts[{i}] missing required key {key!r}")
+    combine = doc.get("combine")
+    if not isinstance(combine, dict):
+        raise LoadError(f"{p}: combine must be an object")
+    if "rank" not in combine:
+        raise LoadError(f"{p}: combine needs a rank expression")
     return doc
 
 
