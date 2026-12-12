@@ -101,6 +101,36 @@ def test_a_stop_passes_the_lead_left():
     assert saw_pass, "a stop must surface a pass move"
 
 
+def test_a_same_suit_endgame_ends_the_play():
+    """MICH-3.3: when every seat's whole hand is the suit just played, no one
+    can lead a different suit, so the play ends (the cards go to the kitty)
+    instead of looping pass-forever. This was seed 3's wedge: all four hands
+    diamonds, every lead excluded, 300 consecutive passes."""
+    from parlorlab.stops import stops_done
+
+    class _Z:
+        def __init__(self, hands):
+            self._hands = hands
+
+        def cards_of(self, zone, seat):
+            return self._hands[seat]
+
+    class _S:
+        num_seats = 4
+        zones = _Z([("4D",), ("9D",), ("8D",), ("JD", "KD")])
+        mech = {"stops_suit": "D", "stops_lead": None, "stops_turn": 2}
+
+    assert stops_done(_S()) is True
+
+    # One seat still holds a different suit: the play continues.
+    class _S2:
+        num_seats = 4
+        zones = _Z([("4D",), ("9D",), ("8D",), ("JD", "KC")])
+        mech = {"stops_suit": "D", "stops_lead": None, "stops_turn": 2}
+
+    assert stops_done(_S2()) is False
+
+
 def test_the_michigan_session_composes_three_parts(tmp_path):
     """The session wrapper composes three stops parts back to back."""
     import random

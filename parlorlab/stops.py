@@ -55,8 +55,22 @@ def stops_enter(state: GameState) -> GameState:
 
 
 def stops_done(state: GameState) -> bool:
-    """MICH-3.4: a player with no cards ends the play."""
-    return any(not state.zones.cards_of("hand", s) for s in range(int(state.num_seats)))
+    """MICH-3.4: a player with no cards ends the play. MICH-3.3: when no one
+    can lead a different suit (every seat's whole hand is the suit just
+    played), the play ends too — everyone puts their remaining cards into the
+    kitty. Without that second condition a same-suit endgame loops forever:
+    every seat's only lead is excluded, so every seat passes, forever."""
+    if any(not state.zones.cards_of("hand", s) for s in range(int(state.num_seats))):
+        return True
+    # No one can lead: every seat with cards has only the excluded suit.
+    last_suit = state.mech.get("stops_suit")
+    if last_suit is None:
+        return False
+    for s in range(int(state.num_seats)):
+        hand = state.zones.cards_of("hand", s)
+        if hand and any(_suit(c) != last_suit for c in hand):
+            return False  # this seat can lead a different suit
+    return True
 
 
 def _legal_leads(state: GameState, seat: int) -> list[str]:
