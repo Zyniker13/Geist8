@@ -23,8 +23,11 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-ROOT = Path(__file__).resolve().parent.parent
-INPUTS_CHECKER = ROOT / "inputs" / "scripts" / "consistency.py"
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from parlorlab.paths import INPUTS  # noqa: E402
+
+INPUTS_CHECKER = INPUTS / "scripts" / "consistency.py"
 
 
 # Proposed schema: the latest record's file under schema/proposed/.

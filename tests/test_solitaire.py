@@ -9,7 +9,7 @@ from typing import Any
 from parlorlab import engine
 from parlorlab.load import load_ruleset
 
-INPUTS = Path(__file__).resolve().parents[1] / "inputs"
+INPUTS = __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
 
 
 def _doc(name: str) -> dict[str, Any]:

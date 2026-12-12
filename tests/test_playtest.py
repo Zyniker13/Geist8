@@ -20,8 +20,10 @@ from parlorlab.playtest import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-RULESETS = REPO / "inputs" / "rulesets"
-EXAMPLES = REPO / "inputs" / "examples"
+from parlorlab.paths import INPUTS  # noqa: E402
+
+RULESETS = INPUTS / "rulesets"
+EXAMPLES = INPUTS / "examples"
 
 
 def _load(path: Path) -> dict[str, Any]:

@@ -8,14 +8,17 @@ sweeping, role swap, the trump card's place, and pile-cap boundaries.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from parlorlab import engine
 
 _DURAK = json.loads(
-    (Path(__file__).parents[1] / "inputs" / "rulesets" / "durak.standard.ruleset.json").read_text()
+    (
+        __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
+        / "rulesets"
+        / "durak.standard.ruleset.json"
+    ).read_text()
 )
 
 _ORDER = "678910JQKA"

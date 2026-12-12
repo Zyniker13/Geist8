@@ -17,7 +17,14 @@ def test_snapshot_rulesets_are_consistent() -> None:
     import sys
 
     result = subprocess.run(
-        [sys.executable, str(ROOT / "inputs" / "scripts" / "consistency.py")],
+        [
+            sys.executable,
+            str(
+                __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
+                / "scripts"
+                / "consistency.py"
+            ),
+        ],
         capture_output=True,
         text=True,
         cwd=ROOT,

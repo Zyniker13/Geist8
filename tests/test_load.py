@@ -15,7 +15,7 @@ from parlorlab.load import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-INPUTS = ROOT / "inputs"
+from parlorlab.paths import INPUTS  # noqa: E402
 
 
 def test_load_all_snapshot_rulesets() -> None:

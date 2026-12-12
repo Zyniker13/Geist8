@@ -79,10 +79,11 @@ def test_a_session_runs_its_parts_in_sequence(tmp_path):
     """The engine runs each part to its own end, banks the scores, and
     resolves the overall winner from the combined result."""
     import random
-    from pathlib import Path
 
     scopa = (
-        Path(__file__).resolve().parents[1] / "inputs" / "rulesets" / "scopa.standard.ruleset.json"
+        __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
+        / "rulesets"
+        / "scopa.standard.ruleset.json"
     )
     part = json.loads(scopa.read_text())
     session = {

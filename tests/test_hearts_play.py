@@ -5,7 +5,7 @@ from pathlib import Path
 from parlorlab.engine import apply, is_finished, legal_moves, new_game
 
 ROOT = Path(__file__).resolve().parent.parent
-INPUTS = ROOT / "inputs"
+from parlorlab.paths import INPUTS  # noqa: E402
 
 
 def play_random_hearts(seed: int) -> tuple[bool, int]:

@@ -8,7 +8,7 @@ from parlorlab.load import load_ruleset, new_state
 from parlorlab.state import Zone, Zones
 
 ROOT = Path(__file__).resolve().parent.parent
-INPUTS = ROOT / "inputs"
+from parlorlab.paths import INPUTS  # noqa: E402
 
 
 def dealt(doc_path: Path, players: int | None = None, seed: int = 7):

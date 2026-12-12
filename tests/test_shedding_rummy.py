@@ -7,13 +7,13 @@ first-move policy, and one game per ruleset replays exactly.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from parlorlab.engine import apply, is_finished, legal_moves, new_game
+from parlorlab.paths import INPUTS  # noqa: E402
 
-RULESETS_DIR = Path(__file__).resolve().parents[1] / "inputs" / "rulesets"
+RULESETS_DIR = INPUTS / "rulesets"
 
 # rummy.standard deals reach the 500 target in ~50-80 deals (about 11k
 # moves at two moves per turn), so the cap must sit well above that.

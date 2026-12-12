@@ -29,13 +29,11 @@ the positional mis-orderings this survey ruled out.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from parlorlab.context import build_ctx, rank_index_for
 from parlorlab.expr import evaluate_source
 from parlorlab.load import load_ruleset
 
-INPUTS = Path(__file__).resolve().parents[1] / "inputs"
+INPUTS = __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
 
 
 def _rank_index_of(doc: dict, rank: str) -> int:

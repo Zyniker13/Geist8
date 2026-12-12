@@ -11,13 +11,21 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _rubber() -> dict:
     return json.loads(
-        (ROOT / "inputs" / "examples" / "contract-bridge.rubber.ruleset.json").read_text()
+        (
+            __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
+            / "examples"
+            / "contract-bridge.rubber.ruleset.json"
+        ).read_text()
     )
 
 
 def _chicago() -> dict:
     overlay = json.loads(
-        (ROOT / "inputs" / "examples" / "contract-bridge.chicago.variant.json").read_text()
+        (
+            __import__("parlorlab.paths", fromlist=["INPUTS"]).INPUTS
+            / "examples"
+            / "contract-bridge.chicago.variant.json"
+        ).read_text()
     )
     return apply_overlay(_rubber(), overlay)
 
