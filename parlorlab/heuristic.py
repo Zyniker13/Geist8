@@ -264,7 +264,7 @@ def heuristic_play(state: GameState, legal: list[dict[str, Any]]) -> dict[str, A
     if not trick:
         # Leading: play the lowest card of the lowest-strength suit (set a
         # suit up rather than burn a winner).
-        def strength(c):
+        def strength(c: str) -> int:
             return _strength_of_card(state, c, params)
 
         return min(plays, key=lambda m: (strength(str(m["play"])), str(m["play"])))
@@ -278,24 +278,24 @@ def heuristic_play(state: GameState, legal: list[dict[str, Any]]) -> dict[str, A
         led = _suit_of(state, trick[0][1], params, None)
         trump = str(params.get("trump", "none") or "none")
 
-        def eff(card):
+        def eff(card: str) -> str:
             return _suit_of(state, card, params, None)
 
-        def strength(card):
+        def strength2(card: str) -> int:
             return _strength_of_card(state, card, params)
 
-        def is_trump(card):
+        def is_trump(card: str) -> bool:
             return trump != "none" and eff(card) == trump
 
-        def beats(candidate, other):
+        def beats(candidate: str, other: str) -> bool:
             """True when `candidate` would beat `other` in the trick."""
             if is_trump(candidate):
-                return not is_trump(other) or strength(candidate) > strength(other)
+                return not is_trump(other) or strength2(candidate) > strength2(other)
             if eff(candidate) == led and eff(other) == led:
-                return strength(candidate) > strength(other)
+                return strength2(candidate) > strength2(other)
             return False
 
-        def wins(m):
+        def wins(m: dict[str, Any]) -> bool:
             c = str(m["play"])
             # The candidate must beat every card already in the trick.
             return all(beats(c, tc) for _, tc in trick)
@@ -304,11 +304,11 @@ def heuristic_play(state: GameState, legal: list[dict[str, Any]]) -> dict[str, A
         if winners:
             return min(
                 winners,
-                key=lambda m: (strength(str(m["play"])), str(m["play"])),
+                key=lambda m: (strength2(str(m["play"])), str(m["play"])),
             )
 
     # Otherwise (or no winning card): the lowest card held.
-    def strength(c):
+    def strength_low(c: str) -> int:
         return _strength_of_card(state, c, params)
 
-    return min(plays, key=lambda m: (strength(str(m["play"])), str(m["play"])))
+    return min(plays, key=lambda m: (strength_low(str(m["play"])), str(m["play"])))
