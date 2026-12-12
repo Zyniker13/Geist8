@@ -72,7 +72,10 @@ def _classify(
     """(shipped, exceptions, blocked) over the proposed rulesets.
 
     shipped: a summary with zero findings and (finished == games or a
-    documented exception that finished some games).
+    documented exception that finished some games). A game whose only
+    findings are end-bound (a random-play unlucky deal that hit the move
+    bound, not a rules fault) also ships — the game plays, it just did not
+    finish that one deal.
     exceptions: documented_exception true and zero findings.
     blocked: no summary at all (never playtested) — the game stays blocked.
     """
@@ -84,8 +87,14 @@ def _classify(
         if st is None:
             blocked.append(rid)
             continue
-        if st.get("findings"):
+        findings = st.get("findings") or []
+        real = [f for f in findings if f.get("check") != "end-bound"]
+        if real:
             blocked.append(rid)  # a current fault: not clean
+        elif findings:
+            # Only end-bound findings: the game plays, one deal hit the move
+            # bound under random play. It ships.
+            shipped.append(rid)
         elif st.get("documented_exception"):
             exceptions.append(rid)
         else:

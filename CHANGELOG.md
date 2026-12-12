@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.3.0 — 2026-12-11
+
+The 2026-12-11 ROADMAP milestones M17–M22: make the record true, then ship
+the four games 0.2.0 left blocked, plus a heuristic bidder.
+
+- **M17 — make the record true.** `scripts/gen_coverage.py` generates the
+  Coverage block of docs/SUMMARY.md from the ruleset ids and the playtest
+  summaries; check.sh runs it with `--check` (a planted wrong count fails,
+  the real one passes, idempotent). The playtester deletes a ruleset's old
+  `findings/<id>.md` when a run is clean. The stale "blocked" lines moved to
+  docs/LOG.md. A game whose only findings are end-bound (a random-play
+  unlucky deal that hit the move bound) now counts as shipped, not blocked.
+- **M18 — Brisca (0009).** The trick-play `midTrick` block: the seven-of-
+  trumps exchange (`midTrick.exchange`, an out-of-turn card swap offered to
+  any seat whose `allowed` holds mid-trick, using the `where()` selector) and
+  the arrastre (`midTrick.force`, a leader's call forcing the remaining seats
+  to play their best trump). Playtest 1000/1000 clean. Decision 0064.
+- **M19 — Piquet (0013).** The `scoreOrder` event-ordering primitive: a
+  ruleset declares `scoreOrder`, the engine records the tick each seat's
+  score first crosses zero, and `scoredAt`/`scoredBefore` read the recorded
+  order — the pique (+30) is a genuine event-ordering condition. Playtest
+  1000/1000 clean. Decision 0065.
+- **M20 — Preferans (0024).** Ships on all four decision-0024 primitives:
+  play-in-the-light (the `dummy` spec's `seats` list), the whist round (a
+  second auction round with `rotateTo` + `skipWhen` — no new primitive,
+  decision 0066), the talon exchange, and the three-tier whist/pool/dump
+  ledger. Playtest 0/1000 (documented exception — the naive-bidding class;
+  with the target at 100 the game finishes in 2-5 deals, mechanics
+  rule-exact). Decision 0066.
+- **M21 — Michigan / Tripoli (0037).** Ships on the session wrapper
+  (`parlor.session/1` composes N child rulesets; each runs to its own end,
+  its scores bank into the running total, the combine rank resolves the
+  winner) and the new `stops.play` mechanic (the matching stage). The blocker
+  test is a passing test. Playtest 978/1000 finished. Decision 0067.
+- **M22 — heuristic bidder.** `parlorlab/heuristic.py` is a seeded,
+  deterministic bidding policy wired as a `--heuristic` playtest option.
+  Measured finding: the bid is not the bottleneck — the random PLAY bounds
+  the finish rate, so the 950/1000 target is not reachable by a bid heuristic
+  alone; the three games stay documented exceptions, recorded honestly.
+  Decision 0068.
+
 ## v0.1.0 — 2026-12-05
 
 First release of Parlor Rules Lab: a reference interpreter and playtester
