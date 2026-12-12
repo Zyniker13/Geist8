@@ -1,0 +1,129 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "spite-and-malice.standard",
+  "game": "spite-and-malice",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.spite-and-malice.name", "default": "Spite and Malice" },
+  "summary": {
+    "key": "game.spite-and-malice.summary",
+    "default": "A competitive patience for two with two packs. Each player tries to be first to play off a pay-off pile of 20 cards onto shared centre stacks that are built up from ace to queen. Kings are wild."
+  },
+  "classification": { "pagat": "patience/spitemal", "objective": "build-foundations", "tags": ["competitive-patience", "two-player", "foundations", "wild-kings"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Spite and Malice", "url": "https://www.pagat.com/patience/spitemal.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "denexa", "title": "Denexa Games: Spite and Malice", "url": "https://www.denexa.com/blog/spite-and-malice/", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2 },
+  "orders": { "natural": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "SM-1.1",
+      "text": {
+        "key": "rule.sm.1.1",
+        "default": "Two players use two packs shuffled together, 104 cards. Each player receives a pay-off pile of 20 cards, face down with the top card turned up, and a hand of five cards. The rest form the stock."
+      }
+    },
+    { "id": "SM-1.2", "text": {"key": "rule.sm.1.2", "default": "The player with the higher top pay-off card plays first."} },
+    { "id": "SM-2.1", "text": {"key": "rule.sm.2.1", "default": "At the start of your turn you draw from the stock to bring your hand up to five cards."} },
+    {
+      "id": "SM-2.2",
+      "text": {
+        "key": "rule.sm.2.2",
+        "default": "There may be up to three centre stacks. Each starts with an ace and is built up one rank at a time to the queen, whatever the suits."
+      }
+    },
+    {
+      "id": "SM-2.3",
+      "text": {
+        "key": "rule.sm.2.3",
+        "default": "You may play to a centre stack from your hand, from the top of your pay-off pile or from the top of one of your side stacks, as often as you can. When the top pay-off card is played the next one is turned up."
+      }
+    },
+    { "id": "SM-2.4", "text": {"key": "rule.sm.2.4", "default": "Kings are wild: a king may be played to a centre stack as the next card that stack needs."} },
+    { "id": "SM-2.5", "text": {"key": "rule.sm.2.5", "default": "A centre stack that reaches the queen is removed and shuffled into the stock."} },
+    {
+      "id": "SM-3.1",
+      "text": {
+        "key": "rule.sm.3.1",
+        "default": "Each player has up to four side stacks. You end your turn by discarding one card from your hand onto any of your side stacks. Only the top card of a side stack can be played, and only to a centre stack."
+      }
+    },
+    { "id": "SM-3.2", "text": {"key": "rule.sm.3.2", "default": "If you play all five cards of your hand without discarding, you draw five more and carry on."} },
+    {
+      "id": "SM-4.1",
+      "text": { "key": "rule.sm.4.1", "default": "The first player to play the last card of their pay-off pile wins. If the stock runs out the game is a draw." }
+    }
+  ],
+  "zones": [
+    { "id": "payoff", "scope": "seat", "visibility": "top", "ordered": true },
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "byRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "c1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "c2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "c3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "s1", "scope": "seat", "visibility": "public", "ordered": true },
+    { "id": "s2", "scope": "seat", "visibility": "public", "ordered": true },
+    { "id": "s3", "scope": "seat", "visibility": "public", "ordered": true },
+    { "id": "s4", "scope": "seat", "visibility": "public", "ordered": true }
+  ],
+  "vars": { "result": {"scope": "seatMatch", "type": "int", "initial": "0"} },
+  "defs": {
+    "sv(c: card) -> int": "rankIndex('natural', c.rank) + 1",
+    "fitsC(c: card, pile: list<card>) -> bool": "pile.size() < 12 && (c.rank == 'K' || sv(c) == pile.size() + 1)",
+    "available(c: card, s: seat) -> bool": "zoneOf(c) == 'hand' || c == last(zone(zoneOf(c), s))"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "alternate" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "SM-1.1", "params": {"source": "stock", "packets": [{"to": "payoff", "each": 20}, {"to": "hand", "each": 5}]} },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "SM-2.1",
+      "params": {
+        "firstPlayer": "sv(last(zone('payoff', dealer))) > sv(last(zone('payoff', left(dealer, 1)))) ? dealer : left(dealer, 1)",
+        "onTurnStart": [{"move": {"from": "stock", "to": "hand", "cards": "top(zone('hand', seat).size() >= 5 ? 0 : 5 - zone('hand', seat).size())"}}],
+        "steps": [
+          {
+            "id": "move",
+            "actions": [
+              {
+                "id": "toCentre",
+                "rule": "SM-2.3",
+                "pick": [{"as": "card", "from": ["hand", "payoff", "s1", "s2", "s3", "s4"], "count": 1, "where": "available(c, seat)"}],
+                "choose": [{"as": "to", "type": "zone", "of": ["c1", "c2", "c3"], "where": "fitsC(picked.card, zone(x))"}],
+                "effects": [
+                  { "move": {"from": {"ref": "zoneOf(picked.card)"}, "to": {"ref": "chosen.to"}, "cards": "picked.card"} },
+                  {
+                    "if": "zone(chosen.to).size() == 12",
+                    "then": [{"move": {"from": {"ref": "chosen.to"}, "to": "stock", "cards": "all"}}, {"move": {"from": "stock", "to": "stock", "cards": "shuffled(all)"}}],
+                    "rule": "SM-2.5"
+                  },
+                  { "if": "zone('hand', seat).size() == 0", "then": [{"move": {"from": "stock", "to": "hand", "cards": "top(5)"}}], "rule": "SM-3.2" }
+                ],
+                "then": { "if": "zone('payoff', seat).size() == 0", "then": "endPhase", "else": "repeatStep" }
+              },
+              {
+                "id": "discard",
+                "rule": "SM-3.1",
+                "pick": [{"as": "card", "from": "hand", "count": 1}],
+                "choose": [{"as": "to", "type": "zone", "of": ["s1", "s2", "s3", "s4"], "where": "true"}],
+                "effects": [{"move": {"from": "hand", "to": {"ref": "chosen.to"}, "cards": "picked.card"}}],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, zone('payoff', s).size() == 0) || zone('stock').size() == 0",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "zone('payoff', s).size() == 0 ? 1 : 0"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "shared", "rule": "SM-4.1" },
+  "display": { "layout": "solitaire", "board": "spite-and-malice", "scoreSheet": [] },
+  "ai": { "profile": "solitaire.spite-and-malice", "params": {} },
+  "teaching": { "lessons": ["sm.l1-draw-and-build", "sm.l2-wild-kings"] }
+}

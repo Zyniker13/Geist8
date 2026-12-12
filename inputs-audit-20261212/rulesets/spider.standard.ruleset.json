@@ -1,0 +1,233 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "spider.standard",
+  "game": "spider",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.spider.name", "default": "Spider" },
+  "summary": {
+    "key": "game.spider.summary",
+    "default": "A one-player patience with two packs. Cards are built down in ten columns regardless of suit, but only runs of one suit can be moved together, and a full run from king to ace in one suit is removed. Clearing all eight runs wins."
+  },
+  "classification": { "pagat": "outplay/solitaire/spider", "objective": "build-foundations", "tags": ["solitaire", "single-player", "foundations", "two-deck"] },
+  "sources": [
+    { "id": "wikipedia", "title": "Wikipedia: Spider (solitaire)", "url": "https://en.wikipedia.org/wiki/Spider_(solitaire)", "role": "primary", "accessed": "2026-12-12" },
+    {
+      "id": "solitaire-laboratory",
+      "title": "Solitaire Laboratory: Questions about Spider and its strategy",
+      "url": "https://solitairelaboratory.com/spider.html",
+      "role": "secondary",
+      "accessed": "2026-12-12"
+    },
+    { "id": "bicycle", "title": "Bicycle: Spider Solitaire", "url": "https://bicyclecards.com/rules/spider-solitaire", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [1], "default": 1, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2 },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "SP-1.1",
+      "text": {
+        "key": "rule.sp.1.1",
+        "default": "One player uses two packs, 104 cards. Fifty-four cards are dealt into ten columns, six cards in each of the first four and five in each of the others, and only the last card of each column is face up. The other 50 cards form the stock."
+      }
+    },
+    {
+      "id": "SP-2.1",
+      "text": {
+        "key": "rule.sp.2.1",
+        "default": "The last card of a column, or a run of cards of one suit in descending sequence at the end of a column, may be moved onto a card that is one rank higher, whatever its suit. The ace is low and nothing may be placed on an ace."
+      }
+    },
+    {
+      "id": "SP-2.2",
+      "text": { "key": "rule.sp.2.2", "default": "When a face-down card is uncovered it is turned face up. Any card or movable run may be moved to an empty column." }
+    },
+    {
+      "id": "SP-3.1",
+      "text": {
+        "key": "rule.sp.3.1",
+        "default": "When no column is empty, a card may be dealt from the stock face up onto each column. The stock gives five such deals."
+      }
+    },
+    { "id": "SP-4.1", "text": {"key": "rule.sp.4.1", "default": "A complete run of thirteen cards of one suit from king down to ace is removed from the layout."} },
+    { "id": "SP-4.2", "text": {"key": "rule.sp.4.2", "default": "The game is won when all eight runs have been removed."} }
+  ],
+  "zones": [
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "out", "scope": "shared", "visibility": "public" },
+    { "id": "t1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t5", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t6", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t7", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t8", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t9", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "t10", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "d1", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d2", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d3", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d4", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d5", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d6", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d7", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d8", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d9", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "d10", "scope": "shared", "visibility": "none", "ordered": true }
+  ],
+  "vars": {
+    "result": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "moves": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "gaveUp": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "rv(c: card) -> int": "c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 2",
+    "isRun(cards: list<card>) -> bool": "!adjacent(cards).exists(p, p[0].suit != p[1].suit || rv(p[0]) != rv(p[1]) + 1)",
+    "noSpaces() -> bool": "!['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10'].exists(z, zone(z).size() == 0)",
+    "won() -> bool": "zone('out').size() == 104"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "none" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SP-1.1",
+      "params": {
+        "packets": [
+          { "to": "d1", "count": 5 },
+          { "to": "d2", "count": 5 },
+          { "to": "d3", "count": 5 },
+          { "to": "d4", "count": 5 },
+          { "to": "d5", "count": 4 },
+          { "to": "d6", "count": 4 },
+          { "to": "d7", "count": 4 },
+          { "to": "d8", "count": 4 },
+          { "to": "d9", "count": 4 },
+          { "to": "d10", "count": 4 },
+          { "to": "t1", "count": 1 },
+          { "to": "t2", "count": 1 },
+          { "to": "t3", "count": 1 },
+          { "to": "t4", "count": 1 },
+          { "to": "t5", "count": 1 },
+          { "to": "t6", "count": 1 },
+          { "to": "t7", "count": 1 },
+          { "to": "t8", "count": 1 },
+          { "to": "t9", "count": 1 },
+          { "to": "t10", "count": 1 },
+          { "to": "stock", "count": 50 }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "SP-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "move",
+            "actions": [
+              {
+                "id": "move",
+                "rule": "SP-2.1",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"], "where": "zone(x).size() > 0" },
+                  { "as": "n", "type": "int", "min": 1, "max": "zone(chosen.from).size()", "where": "isRun(lastN(zone(chosen.from), x))" },
+                  {
+                    "as": "to",
+                    "type": "zone",
+                    "of": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+                    "where": "x != chosen.from && (zone(x).size() == 0 || rv(lastN(zone(chosen.from), chosen.n)[0]) + 1 == rv(last(zone(x))))"
+                  }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "lastN(zone(chosen.from), chosen.n)"}}]
+              },
+              {
+                "id": "dealRow",
+                "rule": "SP-3.1",
+                "allowed": "zone('stock').size() > 0 && noSpaces()",
+                "effects": [
+                  { "move": {"from": "stock", "to": "t1", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t2", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t3", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t4", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t5", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t6", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t7", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t8", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t9", "cards": "top(1)"} },
+                  { "move": {"from": "stock", "to": "t10", "cards": "top(1)"} }
+                ]
+              },
+              { "id": "giveUp", "effects": [{"set": "deal.gaveUp", "to": "true"}], "then": "endPhase" }
+            ]
+          }
+        ],
+        "afterAction": [
+          {
+            "if": "zone('t1').size() >= 13 && lastN(zone('t1'), 13)[0].rank == 'K' && isRun(lastN(zone('t1'), 13))",
+            "then": [{"move": {"from": "t1", "to": "out", "cards": "lastN(zone('t1'), 13)"}}]
+          },
+          {
+            "if": "zone('t2').size() >= 13 && lastN(zone('t2'), 13)[0].rank == 'K' && isRun(lastN(zone('t2'), 13))",
+            "then": [{"move": {"from": "t2", "to": "out", "cards": "lastN(zone('t2'), 13)"}}]
+          },
+          {
+            "if": "zone('t3').size() >= 13 && lastN(zone('t3'), 13)[0].rank == 'K' && isRun(lastN(zone('t3'), 13))",
+            "then": [{"move": {"from": "t3", "to": "out", "cards": "lastN(zone('t3'), 13)"}}]
+          },
+          {
+            "if": "zone('t4').size() >= 13 && lastN(zone('t4'), 13)[0].rank == 'K' && isRun(lastN(zone('t4'), 13))",
+            "then": [{"move": {"from": "t4", "to": "out", "cards": "lastN(zone('t4'), 13)"}}]
+          },
+          {
+            "if": "zone('t5').size() >= 13 && lastN(zone('t5'), 13)[0].rank == 'K' && isRun(lastN(zone('t5'), 13))",
+            "then": [{"move": {"from": "t5", "to": "out", "cards": "lastN(zone('t5'), 13)"}}]
+          },
+          {
+            "if": "zone('t6').size() >= 13 && lastN(zone('t6'), 13)[0].rank == 'K' && isRun(lastN(zone('t6'), 13))",
+            "then": [{"move": {"from": "t6", "to": "out", "cards": "lastN(zone('t6'), 13)"}}]
+          },
+          {
+            "if": "zone('t7').size() >= 13 && lastN(zone('t7'), 13)[0].rank == 'K' && isRun(lastN(zone('t7'), 13))",
+            "then": [{"move": {"from": "t7", "to": "out", "cards": "lastN(zone('t7'), 13)"}}]
+          },
+          {
+            "if": "zone('t8').size() >= 13 && lastN(zone('t8'), 13)[0].rank == 'K' && isRun(lastN(zone('t8'), 13))",
+            "then": [{"move": {"from": "t8", "to": "out", "cards": "lastN(zone('t8'), 13)"}}]
+          },
+          {
+            "if": "zone('t9').size() >= 13 && lastN(zone('t9'), 13)[0].rank == 'K' && isRun(lastN(zone('t9'), 13))",
+            "then": [{"move": {"from": "t9", "to": "out", "cards": "lastN(zone('t9'), 13)"}}]
+          },
+          {
+            "if": "zone('t10').size() >= 13 && lastN(zone('t10'), 13)[0].rank == 'K' && isRun(lastN(zone('t10'), 13))",
+            "then": [{"move": {"from": "t10", "to": "out", "cards": "lastN(zone('t10'), 13)"}}]
+          },
+          { "if": "zone('t1').size() == 0 && zone('d1').size() > 0", "then": [{"move": {"from": "d1", "to": "t1", "cards": "top(1)"}}] },
+          { "if": "zone('t2').size() == 0 && zone('d2').size() > 0", "then": [{"move": {"from": "d2", "to": "t2", "cards": "top(1)"}}] },
+          { "if": "zone('t3').size() == 0 && zone('d3').size() > 0", "then": [{"move": {"from": "d3", "to": "t3", "cards": "top(1)"}}] },
+          { "if": "zone('t4').size() == 0 && zone('d4').size() > 0", "then": [{"move": {"from": "d4", "to": "t4", "cards": "top(1)"}}] },
+          { "if": "zone('t5').size() == 0 && zone('d5').size() > 0", "then": [{"move": {"from": "d5", "to": "t5", "cards": "top(1)"}}] },
+          { "if": "zone('t6').size() == 0 && zone('d6').size() > 0", "then": [{"move": {"from": "d6", "to": "t6", "cards": "top(1)"}}] },
+          { "if": "zone('t7').size() == 0 && zone('d7').size() > 0", "then": [{"move": {"from": "d7", "to": "t7", "cards": "top(1)"}}] },
+          { "if": "zone('t8').size() == 0 && zone('d8').size() > 0", "then": [{"move": {"from": "d8", "to": "t8", "cards": "top(1)"}}] },
+          { "if": "zone('t9').size() == 0 && zone('d9').size() > 0", "then": [{"move": {"from": "d9", "to": "t9", "cards": "top(1)"}}] },
+          { "if": "zone('t10').size() == 0 && zone('d10').size() > 0", "then": [{"move": {"from": "d10", "to": "t10", "cards": "top(1)"}}] },
+          { "add": "match.moves[seat]", "value": "1" }
+        ],
+        "endWhen": "won()",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "won() ? 1 : 0"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "impossible", "rule": "SP-4.2" },
+  "display": { "layout": "solitaire", "board": "spider", "scoreSheet": ["moves"] },
+  "ai": { "profile": "solitaire.spider", "params": {} },
+  "teaching": { "lessons": ["sp.l1-moves", "sp.l2-same-suit-runs"] }
+}

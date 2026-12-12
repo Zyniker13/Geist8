@@ -1,0 +1,131 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "beggar-my-neighbor.standard",
+  "game": "beggar-my-neighbor",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.beggar-my-neighbor.name", "default": "Beggar My Neighbor" },
+  "summary": {
+    "key": "game.beggar-my-neighbor.summary",
+    "default": "Players turn cards from face-down piles onto a central pile. An ace, king, queen or jack makes the next player pay cards, and a payment of plain cards gives the whole pile to the player who was owed. The last player with cards wins."
+  },
+  "classification": { "pagat": "war/beggar_my_neighbour", "objective": "accumulate-cards", "tags": ["war", "accumulation", "pairs", "turn-based"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Beggar My Neighbour", "url": "https://www.pagat.com/war/beggar_my_neighbour.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "wikipedia", "title": "Wikipedia: Beggar-my-neighbour", "url": "https://en.wikipedia.org/wiki/Beggar-my-neighbour", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4, 5, 6], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "BMN-1.1",
+      "text": {
+        "key": "rule.bmn.1.1",
+        "default": "Two to six players use 52 cards, dealt out one at a time as far as they go into face-down piles that the players do not look at."
+      }
+    },
+    {
+      "id": "BMN-2.1",
+      "text": { "key": "rule.bmn.2.1", "default": "Starting at the dealer's left, each player in turn turns the top card of their pile face up onto a central pile." }
+    },
+    {
+      "id": "BMN-2.2",
+      "text": {
+        "key": "rule.bmn.2.2",
+        "default": "When an ace, king, queen or jack is turned, the next player must pay for it by turning cards one at a time onto the pile: four for an ace, three for a king, two for a queen, one for a jack."
+      }
+    },
+    {
+      "id": "BMN-2.3",
+      "text": {
+        "key": "rule.bmn.2.3",
+        "default": "If every card of the payment is a plain card, the player who turned the court card or ace takes the whole pile, puts it face down under their own pile and turns the next card."
+      }
+    },
+    {
+      "id": "BMN-2.4",
+      "text": {
+        "key": "rule.bmn.2.4",
+        "default": "If a payment card is itself an ace, king, queen or jack, the payment stops there and the next player in turn must pay for that card."
+      }
+    },
+    { "id": "BMN-3.1", "text": {"key": "rule.bmn.3.1", "default": "A player with no cards left drops out. The last player with cards wins."} },
+    {
+      "id": "BMN-3.2",
+      "text": { "key": "rule.bmn.3.2", "default": "A player who runs out of cards in the middle of a payment drops out, and the pile goes to the player who was owed." }
+    }
+  ],
+  "zones": [{"id": "pile", "scope": "seat", "visibility": "none", "ordered": true}, {"id": "centre", "scope": "shared", "visibility": "public", "ordered": true}],
+  "vars": {
+    "result": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "owed": { "scope": "deal", "type": "int", "initial": "0" },
+    "creditor": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "turnTo": { "scope": "deal", "type": "seat?", "initial": "null" }
+  },
+  "defs": {
+    "pay(c: card) -> int": "c.rank == 'A' ? 4 : (c.rank == 'K' ? 3 : (c.rank == 'Q' ? 2 : (c.rank == 'J' ? 1 : 0)))",
+    "holders() -> int": "seats().filter(s, zone('pile', s).size() > 0).size()"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "BMN-1.1", "params": {"packets": [{"to": "pile", "all": true}]} },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "BMN-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "activeSeats": "seats().filter(s, zone('pile', s).size() > 0 || s == deal.creditor)",
+        "nextPlayer": "deal.turnTo",
+        "steps": [
+          {
+            "id": "turn",
+            "actions": [
+              {
+                "id": "turnCard",
+                "auto": true,
+                "effects": [
+                  { "move": {"from": "pile", "to": "centre", "cards": "top(1)"} },
+                  { "let": "v", "be": "pay(last(zone('centre')))" },
+                  {
+                    "if": "v > 0",
+                    "then": [{"set": "deal.owed", "to": "v"}, {"set": "deal.creditor", "to": "seat"}, {"set": "deal.turnTo", "to": "nextActive(left(seat, 1))"}],
+                    "else": [
+                      {
+                        "if": "deal.owed > 0",
+                        "then": [
+                          { "add": "deal.owed", "value": "-1" },
+                          {
+                            "if": "deal.owed == 0 || zone('pile', seat).size() == 0",
+                            "then": [
+                              { "move": {"from": "centre", "to": {"zone": "pile", "seat": "deal.creditor", "at": "bottom"}, "rule": "BMN-2.3", "cards": "all"} },
+                              { "set": "deal.turnTo", "to": "deal.creditor" },
+                              { "set": "deal.owed", "to": "0" },
+                              { "set": "deal.creditor", "to": "null" }
+                            ],
+                            "else": [{"set": "deal.turnTo", "to": "seat"}]
+                          }
+                        ],
+                        "else": [{"set": "deal.turnTo", "to": "nextActive(left(seat, 1))"}]
+                      }
+                    ],
+                    "rule": "BMN-2.2"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "endWhen": "holders() <= 1 && (deal.creditor == null || zone('pile', deal.creditor).size() > 0)",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "zone('pile', s).size() > 0 ? 1 : 0"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "impossible", "rule": "BMN-3.1" },
+  "display": { "layout": "circle", "scoreSheet": [] },
+  "ai": { "profile": "beggar-my-neighbor.standard", "params": {} },
+  "teaching": { "lessons": ["beggar-my-neighbor.l1-play", "beggar-my-neighbor.l2-match"] }
+}

@@ -1,0 +1,185 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "manille.standard",
+  "game": "manille",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.manille.name", "default": "Manille" },
+  "summary": {
+    "key": "game.manille.summary",
+    "default": "A partnership point-trick game with 32 cards in which the ten is the highest card of each suit. The dealer names trump or no trump, the other side may double, and the side with more than 30 of the 60 card points scores the excess."
+  },
+  "classification": { "pagat": "manille", "objective": "point-trick", "tags": ["trick-taking", "point-trick", "partnership", "piquet"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Manillen", "url": "https://www.pagat.com/manille/manillen.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "wikipedia", "title": "Wikipedia: Manille", "url": "https://en.wikipedia.org/wiki/Manille", "role": "secondary", "accessed": "2026-12-12" },
+    {
+      "id": "iwwa",
+      "title": "IWWA: Specifiek reglement voor Manillen, version 3 of 25 August 2026 (tournament rules)",
+      "url": "https://www.whistiwwa.com/_files/ugd/e6fad6_640827b47e49490caf697e82079a8e81.pdf",
+      "role": "official",
+      "accessed": "2026-12-12"
+    },
+    { "id": "whisthub", "title": "Whisthub: Manille rules", "url": "https://www.whisthub.com/manille/rules", "role": "secondary", "accessed": "2026-12-12" },
+    { "id": "regles-du-jeu", "title": "Règles du Jeu: Règle de la Manille (French form)", "url": "https://www.regles-du-jeu.net/regles-de-la-manille/", "role": "context", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [4], "default": 4, "teams": "partnershipOpposite" },
+  "deck": { "base": "french-52", "remove": ["2C", "2D", "2H", "2S", "3C", "3D", "3H", "3S", "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S", "6C", "6D", "6H", "6S"] },
+  "orders": { "natural": ["7", "8", "9", "J", "Q", "K", "A", "10"] },
+  "options": [{"id": "target", "type": "int", "min": 41, "max": 201, "default": 101, "label": {"key": "opt.manille.target", "default": "Points for game"}, "rules": ["MAN-5.1"]}],
+  "rules": [
+    {
+      "id": "MAN-1.1",
+      "text": {
+        "key": "rule.man.1.1",
+        "default": "Four players in two fixed partnerships use 32 cards. In every suit the cards rank ten (high), ace, king, queen, jack, nine, eight, seven."
+      }
+    },
+    { "id": "MAN-1.2", "text": {"key": "rule.man.1.2", "default": "Each player receives eight cards, dealt three, two and three."} },
+    {
+      "id": "MAN-2.1",
+      "text": { "key": "rule.man.2.1", "default": "The dealer looks at their cards and names a trump suit or chooses to play without trumps. A deal without trumps counts double." }
+    },
+    {
+      "id": "MAN-2.2",
+      "text": { "key": "rule.man.2.2", "default": "Either opponent of the dealer may double. If they do, either player of the dealer's side may redouble, except in a deal without trumps, which cannot be redoubled." }
+    },
+    { "id": "MAN-3.1", "text": {"key": "rule.man.3.1", "default": "The player to the dealer's left leads to the first trick. You must follow suit if you can."} },
+    {
+      "id": "MAN-3.2",
+      "text": {
+        "key": "rule.man.3.2",
+        "default": "When an opponent is winning the trick you must beat the winning card if you can: with a higher card when you follow suit, or with a trump when you cannot follow."
+      }
+    },
+    { "id": "MAN-3.3", "text": {"key": "rule.man.3.3", "default": "When your partner is winning the trick you need not beat it."} },
+    { "id": "MAN-3.4", "text": {"key": "rule.man.3.4", "default": "You may not play a trump lower than a trump already in the trick unless you hold nothing but trumps."} },
+    {
+      "id": "MAN-3.5",
+      "text": {
+        "key": "rule.man.3.5",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. The winner leads to the next trick."
+      }
+    },
+    {
+      "id": "MAN-4.1",
+      "text": {
+        "key": "rule.man.4.1",
+        "default": "Each ten counts 5, ace 4, king 3, queen 2 and jack 1, 60 points in all. The side with more than 30 scores the amount by which it exceeds 30, multiplied by two for no trumps and by two again for a double and for a redouble. As a deal without trumps cannot be redoubled, these never multiply the score by more than four. A side that takes every trick scores 30 times the multiplier and nothing more."
+      }
+    },
+    { "id": "MAN-4.2", "text": {"key": "rule.man.4.2", "default": "If each side has 30 nobody scores and the next deal counts double."} },
+    { "id": "MAN-5.1", "text": {"key": "rule.man.5.1", "default": "The first side to reach the points for game wins."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "team", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "carry": { "scope": "match", "type": "int", "initial": "1" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "chosen": { "scope": "deal", "type": "bool", "initial": "false" },
+    "noTrump": { "scope": "deal", "type": "bool", "initial": "false" },
+    "doubled": { "scope": "deal", "type": "bool", "initial": "false" },
+    "redoubled": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "strength(c: card) -> int": "rankIndex('natural', c.rank)",
+    "value(c: card) -> int": "c.rank == '10' ? 5 : (c.rank == 'A' ? 4 : (c.rank == 'K' ? 3 : (c.rank == 'Q' ? 2 : (c.rank == 'J' ? 1 : 0))))",
+    "underTrump(c: card) -> bool": "c.suit == deal.trump && trick.winningCard.suit == deal.trump && strength(c) < strength(trick.winningCard)",
+    "onlyTrumps(s: seat) -> bool": "!zone('hand', s).exists(h, h.suit != deal.trump)",
+    "factor() -> int": "match.carry * (deal.noTrump ? 2 : 1) * (deal.doubled ? 2 : 1) * (deal.redoubled ? 2 : 1)",
+    "points(t: team) -> int": "zone('taken', t).map(c, value(c)).sum()",
+    "hasSuit(s: seat, u: suit) -> bool": "zone('hand', s).exists(h, h.suit == u)",
+    "beatsNow(c: card) -> bool": "(c.suit == trick.winningCard.suit && strength(c) > strength(trick.winningCard)) || (c.suit == deal.trump && trick.winningCard.suit != deal.trump)",
+    "canBeatWith(s: seat, u: suit) -> bool": "zone('hand', s).exists(h, h.suit == u && beatsNow(h))"
+  },
+  "setup": { "firstDealer": "highCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "MAN-1.2", "params": {"packets": [{"to": "hand", "each": 3}, {"to": "hand", "each": 2}, {"to": "hand", "each": 3}]} },
+    {
+      "id": "trump",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "dealer",
+        "rounds": [
+          {
+            "id": "choose",
+            "rule": "MAN-2.1",
+            "calls": [
+              { "id": "name", "param": "suit", "sets": [{"set": "deal.trump", "to": "param"}, {"set": "deal.chosen", "to": "true"}] },
+              { "id": "noTrump", "sets": [{"set": "deal.noTrump", "to": "true"}, {"set": "deal.chosen", "to": "true"}] }
+            ]
+          }
+        ],
+        "endWhen": "deal.chosen"
+      }
+    },
+    {
+      "id": "double",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "double",
+            "rule": "MAN-2.2",
+            "calls": [{"id": "pass"}, {"id": "double", "allowed": "team(seat) != team(dealer) && !deal.doubled", "sets": [{"set": "deal.doubled", "to": "true"}]}]
+          },
+          {
+            "id": "redouble",
+            "rule": "MAN-2.2",
+            "calls": [
+              { "id": "pass" },
+              { "id": "redouble", "allowed": "team(seat) == team(dealer) && deal.doubled && !deal.redoubled && !deal.noTrump", "sets": [{"set": "deal.redoubled", "to": "true"}] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.trump",
+        "order": "natural",
+        "follow": { "mustFollow": true, "rule": "MAN-3.1" },
+        "firstLeader": "left(dealer, 1)",
+        "firstLeaderRule": "MAN-3.1",
+        "playAllowed": {
+          "expr": "hasSuit(seat, trick.ledSuit) ? (team(trick.winningSeat) == team(seat) || beatsNow(c) || !canBeatWith(seat, trick.ledSuit)) : (team(trick.winningSeat) == team(seat) || !canBeatWith(seat, deal.trump) ? (!underTrump(c) || onlyTrumps(seat)) : (c.suit == deal.trump && beatsNow(c)))",
+          "otherwise": "any",
+          "rule": "MAN-3.2"
+        },
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "MAN-3.5",
+        "nextLeader": "winner",
+        "onTrickEnd": [{"move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"}}]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "if": "teams().exists(t, points(t) > 30)",
+            "then": [
+              { "forEach": "team", "do": [{"if": "points(t) > 30", "then": [{"add": "match.score[t]", "value": "(points(t) - 30) * factor()"}], "rule": "MAN-4.1"}] },
+              { "set": "match.carry", "to": "1" }
+            ],
+            "else": [{"set": "match.carry", "to": "match.carry * 2", "rule": "MAN-4.2"}]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "teams().exists(t, match.score[t] >= options.target)", "rank": "descending(match.score)", "ties": "impossible", "rule": "MAN-5.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"], "showTrump": false },
+  "ai": { "profile": "trick.partnership", "params": {} },
+  "teaching": { "lessons": ["man.l1-ten-high", "man.l2-points"] }
+}

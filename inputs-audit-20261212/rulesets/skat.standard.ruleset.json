@@ -1,0 +1,328 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "skat.standard",
+  "game": "skat",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.skat.name", "default": "Skat" },
+  "summary": {
+    "key": "game.skat.summary",
+    "default": "The German three-player game with 32 cards. One player wins the bidding, may take the two-card skat, and plays alone against the other two in a suit game, a grand with only jacks as trumps, or a null game with no tricks."
+  },
+  "classification": { "pagat": "schafkopf/skat", "objective": "point-trick", "tags": ["trick-taking", "point-trick", "bidding", "solo", "german-32"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Skat", "url": "https://www.pagat.com/schafkopf/skat.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "isko", "title": "Internationale Skatordnung (ISkO), edition of November 2022, Deutscher Skatverband and ISPA-World", "url": "https://dskv.de/app/uploads/sites/43/2022/11/ISkO-2022.pdf", "role": "official", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [3], "default": 3, "teams": "none" },
+  "deck": { "base": "french-52", "remove": ["2C", "2D", "2H", "2S", "3C", "3D", "3H", "3S", "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S", "6C", "6D", "6H", "6S"] },
+  "orders": { "natural": ["7", "8", "9", "10", "J", "Q", "K", "A"], "plain": ["7", "8", "9", "J", "Q", "K", "10", "A"], "jackSuits": ["D", "H", "S", "C"] },
+  "options": [{"id": "deals", "type": "int", "min": 3, "max": 99, "default": 36, "label": {"key": "opt.skat.deals", "default": "Number of deals"}, "rules": ["SKT-8.1"]}],
+  "rules": [
+    {
+      "id": "SKT-1.1",
+      "text": {
+        "key": "rule.skt.1.1",
+        "default": "Three players use 32 cards, ace down to seven in each suit. Each player receives ten cards and two go face down to the skat, dealt three each, two to the skat, four each, three each."
+      }
+    },
+    { "id": "SKT-1.2", "text": {"key": "rule.skt.1.2", "default": "The player to the dealer's left is forehand, the next is middlehand and the third is rearhand."} },
+    {
+      "id": "SKT-2.1",
+      "text": {
+        "key": "rule.skt.2.1",
+        "default": "Bids are numbers that are possible game values, starting at 18. Middlehand bids to forehand, who answers each bid by holding it or passing. When one of them passes, rearhand bids to the survivor in the same way. The last player left in is the declarer and must play a game worth at least the last bid."
+      }
+    },
+    {
+      "id": "SKT-2.2",
+      "text": {
+        "key": "rule.skt.2.2",
+        "default": "If middlehand and rearhand both pass without bidding, forehand may play at 18 or pass. If all three pass the cards are thrown in and the next player deals."
+      }
+    },
+    {
+      "id": "SKT-3.1",
+      "text": {
+        "key": "rule.skt.3.1",
+        "default": "The declarer either picks up the skat and then lays away any two cards face down, or leaves the skat untouched and plays from the hand."
+      }
+    },
+    { "id": "SKT-3.2", "text": {"key": "rule.skt.3.2", "default": "The declarer then names the game: a suit game with the named suit as trumps, a grand, or a null."} },
+    {
+      "id": "SKT-3.3",
+      "text": {
+        "key": "rule.skt.3.3",
+        "default": "In a hand game the declarer may also announce schneider, or schwarz, or play ouvert with the cards exposed, which also announces schwarz. A null may be played ouvert with or without the skat."
+      }
+    },
+    {
+      "id": "SKT-4.1",
+      "text": {
+        "key": "rule.skt.4.1",
+        "default": "In suit games and grand the four jacks are the highest trumps, ranking clubs, spades, hearts, diamonds. In a suit game the trump suit follows below them. Within a suit the order is ace, ten, king, queen, nine, eight, seven."
+      }
+    },
+    {
+      "id": "SKT-4.2",
+      "text": { "key": "rule.skt.4.2", "default": "In a null game there are no trumps and the order in every suit is ace, king, queen, jack, ten, nine, eight, seven." }
+    },
+    {
+      "id": "SKT-4.3",
+      "text": {
+        "key": "rule.skt.4.3",
+        "default": "Forehand leads to the first trick. You must follow suit if you can, and the jacks count as trumps, not as cards of their own suits. If you cannot follow you may play any card."
+      }
+    },
+    {
+      "id": "SKT-4.4",
+      "text": {
+        "key": "rule.skt.4.4",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. The winner leads to the next trick."
+      }
+    },
+    {
+      "id": "SKT-5.1",
+      "text": { "key": "rule.skt.5.1", "default": "Each ace counts 11, ten 10, king 4, queen 3 and jack 2, 120 in all. The two cards of the skat count for the declarer." }
+    },
+    {
+      "id": "SKT-5.2",
+      "text": {
+        "key": "rule.skt.5.2",
+        "default": "The declarer wins a suit game or grand with at least 61 card points. If schneider was announced the declarer needs 90, and if schwarz was announced every trick."
+      }
+    },
+    {
+      "id": "SKT-5.3",
+      "text": {
+        "key": "rule.skt.5.3",
+        "default": "The declarer wins a null game by taking no tricks. Here the deal is played to the end even after the declarer has taken a trick."
+      }
+    },
+    { "id": "SKT-6.1", "text": {"key": "rule.skt.6.1", "default": "The base value is 9 for diamonds, 10 for hearts, 11 for spades, 12 for clubs and 24 for grand."} },
+    {
+      "id": "SKT-6.2",
+      "text": {
+        "key": "rule.skt.6.2",
+        "default": "The multiplier is the number of matadors (the unbroken run of top trumps, from the jack of clubs down, that the declarer either holds or lacks, counting the skat), plus one for the game, one for hand, one for schneider, one for schneider announced, one for schwarz, one for schwarz announced and one for ouvert. A declarer who announces schneider, schwarz or ouvert and fails loses at the announced level at least: every factor up to that level counts as if it had been made, and none counts twice."
+      }
+    },
+    { "id": "SKT-6.3", "text": {"key": "rule.skt.6.3", "default": "A null game is worth 23, null hand 35, null ouvert 46 and null ouvert hand 59."} },
+    { "id": "SKT-7.1", "text": {"key": "rule.skt.7.1", "default": "A declarer who wins a game worth at least the bid scores its value."} },
+    { "id": "SKT-7.2", "text": {"key": "rule.skt.7.2", "default": "A declarer who loses has twice the value of the game taken off their score."} },
+    {
+      "id": "SKT-7.3",
+      "text": {
+        "key": "rule.skt.7.3",
+        "default": "If the game turns out to be worth less than the bid, the declarer loses, and the value used is the lowest multiple of the base value that is not less than the bid."
+      }
+    },
+    { "id": "SKT-8.1", "text": {"key": "rule.skt.8.1", "default": "A session is an agreed number of deals, the same number dealt by each player. The highest total wins."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "skat", "scope": "shared", "visibility": "none" },
+    { "id": "laid", "scope": "shared", "visibility": "none" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "seat", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "bid": { "scope": "deal", "type": "int", "initial": "0" },
+    "caller": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "responder": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "turnTo": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "stage": { "scope": "deal", "type": "int", "initial": "0" },
+    "declarer": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "hand": { "scope": "deal", "type": "bool", "initial": "false" },
+    "game": { "scope": "deal", "type": "string", "initial": "'none'" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "announced": { "scope": "deal", "type": "int", "initial": "0" },
+    "ouvert": { "scope": "deal", "type": "bool", "initial": "false" },
+    "matadors": { "scope": "deal", "type": "int", "initial": "0" },
+    "tricks": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "suitOf(c: card) -> suit": "deal.game != 'null' && (c.rank == 'J' || (deal.game == 'suit' && c.suit == deal.trump)) ? 'T' : c.suit",
+    "strength(c: card) -> int": "deal.game == 'null' ? rankIndex('natural', c.rank) : (c.rank == 'J' ? 100 + rankIndex('jackSuits', c.suit) : rankIndex('plain', c.rank))",
+    "value(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? 2 : 0))))",
+    "holding() -> list<card>": "concat(concat(zone('hand', deal.declarer), zone('laid')), zone('skat'))",
+    "held(c: card) -> bool": "holding().exists(h, h == c)",
+    "matadors() -> int": "deck().filter(u, suitOf(u) == 'T' && held(u) == held('JC') && !deck().exists(v, suitOf(v) == 'T' && strength(v) > strength(u) && held(v) != held('JC'))).size()",
+    "points() -> int": "zone('taken', deal.declarer).map(c, value(c)).sum() + zone('laid').map(c, value(c)).sum() + zone('skat').map(c, value(c)).sum()",
+    "base() -> int": "deal.game == 'grand' ? 24 : (deal.trump == 'C' ? 12 : (deal.trump == 'S' ? 11 : (deal.trump == 'H' ? 10 : 9)))",
+    "schneider() -> bool": "points() >= 90 || points() <= 30",
+    "schwarz() -> bool": "deal.tricks[deal.declarer] == 10 || deal.tricks[deal.declarer] == 0",
+    "multiplier() -> int": "deal.matadors + 1 + (deal.hand ? 1 : 0) + ((schneider() || deal.announced >= 1) ? 1 : 0) + (deal.announced >= 1 ? 1 : 0) + ((schwarz() || deal.announced >= 2) ? 1 : 0) + (deal.announced >= 2 ? 1 : 0) + (deal.ouvert ? 1 : 0)",
+    "nullValue() -> int": "deal.hand ? (deal.ouvert ? 59 : 35) : (deal.ouvert ? 46 : 23)",
+    "gameValue() -> int": "deal.game == 'null' ? nullValue() : base() * multiplier()",
+    "made() -> bool": "deal.game == 'null' ? deal.tricks[deal.declarer] == 0 : (points() >= (deal.announced >= 1 ? 90 : 61) && (deal.announced < 2 || deal.tricks[deal.declarer] == 10) && gameValue() >= deal.bid)",
+    "finalValue() -> int": "gameValue() >= deal.bid ? gameValue() : (deal.bid + base() - 1) - (deal.bid + base() - 1) % base()"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "SKT-1.1",
+      "params": { "packets": [{"to": "hand", "each": 3}, {"to": "skat", "count": 2}, {"to": "hand", "each": 4}, {"to": "hand", "each": 3}] }
+    },
+    {
+      "id": "bid",
+      "mechanic": "turn-play",
+      "rule": "SKT-2.1",
+      "before": [{"set": "deal.caller", "to": "left(dealer, 2)"}, {"set": "deal.responder", "to": "left(dealer, 1)"}, {"set": "deal.turnTo", "to": "left(dealer, 2)"}],
+      "params": {
+        "firstPlayer": "left(dealer, 2)",
+        "nextPlayer": "deal.turnTo",
+        "steps": [
+          {
+            "id": "call",
+            "actions": [
+              {
+                "id": "bid",
+                "allowed": "deal.stage < 2 && seat == deal.caller && deal.turnTo == seat",
+                "choose": [
+                  {
+                    "as": "amount",
+                    "type": "int",
+                    "of": [
+                      18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 45, 46, 48, 50, 54, 55, 59, 60, 63, 66, 70, 72, 77, 80, 81, 84, 88, 90, 96, 99, 100, 108, 110, 117,
+                      120, 121, 126, 130, 132, 135, 140, 143, 144, 150, 153, 154, 156, 160, 162, 165, 168, 170, 176, 180, 187, 192, 198, 204, 216, 240, 264
+                    ],
+                    "where": "x > deal.bid"
+                  }
+                ],
+                "effects": [{"set": "deal.bid", "to": "chosen.amount"}, {"set": "deal.turnTo", "to": "deal.responder"}]
+              },
+              { "id": "hold", "allowed": "deal.stage < 2 && seat == deal.responder && deal.bid > 0", "effects": [{"set": "deal.turnTo", "to": "deal.caller"}] },
+              {
+                "id": "pass",
+                "allowed": "deal.stage < 2",
+                "effects": [
+                  { "let": "survivor", "be": "seat == deal.caller ? deal.responder : deal.caller" },
+                  {
+                    "if": "deal.stage == 0",
+                    "then": [
+                      { "set": "deal.stage", "to": "1" },
+                      { "set": "deal.responder", "to": "survivor" },
+                      { "set": "deal.caller", "to": "dealer" },
+                      { "set": "deal.turnTo", "to": "dealer" }
+                    ],
+                    "else": [
+                      {
+                        "if": "deal.bid > 0",
+                        "then": [{"set": "deal.declarer", "to": "survivor"}, {"set": "deal.stage", "to": "3"}],
+                        "else": [{"set": "deal.stage", "to": "2"}, {"set": "deal.turnTo", "to": "left(dealer, 1)"}]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "playAt18",
+                "allowed": "deal.stage == 2",
+                "rule": "SKT-2.2",
+                "effects": [{"set": "deal.bid", "to": "18"}, {"set": "deal.declarer", "to": "seat"}, {"set": "deal.stage", "to": "3"}]
+              },
+              { "id": "passOut", "allowed": "deal.stage == 2", "rule": "SKT-2.2", "effects": [{"set": "deal.stage", "to": "3"}] }
+            ]
+          }
+        ],
+        "endWhen": "deal.stage == 3"
+      }
+    },
+    {
+      "id": "intent",
+      "mechanic": "turn-play",
+      "rule": "SKT-3.1",
+      "when": "deal.declarer != null",
+      "params": {
+        "firstPlayer": "deal.declarer",
+        "steps": [{"id": "choose", "actions": [{"id": "pickUp", "then": "endPhase"}, {"id": "playHand", "effects": [{"set": "deal.hand", "to": "true"}], "then": "endPhase"}]}]
+      }
+    },
+    {
+      "id": "skat",
+      "mechanic": "exchange.kitty",
+      "rule": "SKT-3.1",
+      "when": "deal.declarer != null",
+      "params": { "seat": "deal.declarer", "take": "skat", "discard": 2, "discardTo": "laid", "skipIf": "deal.hand" }
+    },
+    {
+      "id": "declare",
+      "mechanic": "turn-play",
+      "rule": "SKT-3.2",
+      "when": "deal.declarer != null",
+      "params": {
+        "firstPlayer": "deal.declarer",
+        "steps": [
+          {
+            "id": "game",
+            "actions": [
+              { "id": "suit", "choose": [{"as": "suit", "type": "suit"}], "effects": [{"set": "deal.game", "to": "'suit'"}, {"set": "deal.trump", "to": "chosen.suit"}] },
+              { "id": "grand", "effects": [{"set": "deal.game", "to": "'grand'"}] },
+              { "id": "null", "allowed": "(deal.hand ? 59 : 46) >= deal.bid", "effects": [{"set": "deal.game", "to": "'null'"}] }
+            ]
+          },
+          {
+            "id": "announce",
+            "rule": "SKT-3.3",
+            "actions": [
+              { "id": "plain", "allowed": "deal.game != 'null' || (deal.hand ? 35 : 23) >= deal.bid", "then": "endPhase" },
+              { "id": "schneider", "allowed": "deal.hand && deal.game != 'null'", "effects": [{"set": "deal.announced", "to": "1"}], "then": "endPhase" },
+              { "id": "schwarz", "allowed": "deal.hand && deal.game != 'null'", "effects": [{"set": "deal.announced", "to": "2"}], "then": "endPhase" },
+              {
+                "id": "ouvert",
+                "allowed": "deal.hand || deal.game == 'null'",
+                "effects": [{"set": "deal.ouvert", "to": "true"}, {"if": "deal.game != 'null'", "then": [{"set": "deal.announced", "to": "2"}]}],
+                "then": "endPhase"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "when": "deal.declarer != null",
+      "before": [
+        { "set": "deal.matadors", "to": "deal.game == 'null' ? 0 : matadors()" },
+        { "if": "deal.ouvert", "then": [{"reveal": {"zone": "hand", "seat": "deal.declarer", "to": "all"}}] }
+      ],
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.game == 'null' ? null : 'T'",
+        "suitOf": "suitOf",
+        "strength": "strength",
+        "follow": { "mustFollow": true, "rule": "SKT-4.3" },
+        "firstLeader": "left(dealer, 1)",
+        "firstLeaderRule": "SKT-4.3",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "SKT-4.4",
+        "nextLeader": "winner",
+        "onTrickEnd": [{"add": "deal.tricks[trick.winner]", "value": "1"}, {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}}]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "when": "deal.declarer != null",
+      "params": {
+        "effects": [
+          {
+            "if": "made()",
+            "then": [{"add": "match.score[deal.declarer]", "value": "finalValue()", "rule": "SKT-7.1"}],
+            "else": [{"add": "match.score[deal.declarer]", "value": "0 - 2 * finalValue()", "rule": "SKT-7.2"}]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "deal.index >= options.deals - 1", "rank": "descending(match.score)", "ties": "shared", "rule": "SKT-8.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"], "showTrump": true, "showContract": true },
+  "ai": { "profile": "trick.solo", "params": {} },
+  "teaching": { "lessons": ["skt.l1-auction", "skt.l2-trumps", "skt.l3-scoring"] }
+}

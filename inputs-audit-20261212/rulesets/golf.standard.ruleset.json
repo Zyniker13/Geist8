@@ -1,0 +1,257 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "golf.standard",
+  "game": "golf",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.golf.name", "default": "Golf" },
+  "summary": {
+    "key": "game.golf.summary",
+    "default": "Each player has six cards face down in two rows of three and tries to end with the lowest total by swapping in cards drawn from the stock or the discard pile. Two equal cards in a column cancel out. The lowest total after nine deals wins."
+  },
+  "classification": { "pagat": "draw/golf", "objective": "exchange-comparison", "tags": ["draw-discard", "comparison", "layout"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Golf", "url": "https://www.pagat.com/draw/golf.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Six Card Golf", "url": "https://bicyclecards.com/rules/six-card-golf", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [{"id": "deals", "type": "int", "min": 1, "max": 18, "default": 9, "label": {"key": "opt.golf.deals", "default": "Number of deals"}, "rules": ["GLF-5.1"]}],
+  "rules": [
+    {
+      "id": "GLF-1.1",
+      "text": {
+        "key": "rule.glf.1.1",
+        "default": "Two to four players use 52 cards. Each player receives six cards face down and arranges them, unseen, in two rows of three. The rest form a face-down stock and its top card is turned up to start the discard pile."
+      }
+    },
+    { "id": "GLF-1.2", "text": {"key": "rule.glf.1.2", "default": "Before play each player turns any two of their six cards face up."} },
+    {
+      "id": "GLF-2.1",
+      "text": { "key": "rule.glf.2.1", "default": "Starting at the dealer's left, on your turn you draw the top card of the stock or the top card of the discard pile." }
+    },
+    {
+      "id": "GLF-2.2",
+      "text": {
+        "key": "rule.glf.2.2",
+        "default": "You may use the drawn card to replace any one of your six cards, face up or face down. The new card is placed face up and the replaced card goes face up on the discard pile."
+      }
+    },
+    {
+      "id": "GLF-2.3",
+      "text": { "key": "rule.glf.2.3", "default": "A card drawn from the stock may instead be discarded at once. A card taken from the discard pile must be used." }
+    },
+    { "id": "GLF-3.1", "text": {"key": "rule.glf.3.1", "default": "Play ends as soon as one player has all six cards face up. All other cards are then turned face up."} },
+    {
+      "id": "GLF-4.1",
+      "text": {
+        "key": "rule.glf.4.1",
+        "default": "Each ace counts 1, each two counts minus 2, cards from three to ten count their face value, jacks and queens count 10 and kings count nothing."
+      }
+    },
+    { "id": "GLF-4.2", "text": {"key": "rule.glf.4.2", "default": "Two cards of the same rank in the same column count nothing."} },
+    { "id": "GLF-5.1", "text": {"key": "rule.glf.5.1", "default": "The game lasts an agreed number of deals, normally nine, and the player with the lowest total wins."} }
+  ],
+  "zones": [
+    { "id": "g1", "scope": "seat", "visibility": "none", "capacity": 1 },
+    { "id": "g2", "scope": "seat", "visibility": "none", "capacity": 1 },
+    { "id": "g3", "scope": "seat", "visibility": "none", "capacity": 1 },
+    { "id": "g4", "scope": "seat", "visibility": "none", "capacity": 1 },
+    { "id": "g5", "scope": "seat", "visibility": "none", "capacity": 1 },
+    { "id": "g6", "scope": "seat", "visibility": "none", "capacity": 1 },
+    { "id": "drawn", "scope": "seat", "visibility": "owner", "capacity": 1 },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "discard", "scope": "shared", "visibility": "public", "ordered": true }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "fromDiscard": { "scope": "deal", "type": "bool", "initial": "false" },
+    "up1": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "up2": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "up3": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "up4": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "up5": { "scope": "seatDeal", "type": "bool", "initial": "false" },
+    "up6": { "scope": "seatDeal", "type": "bool", "initial": "false" }
+  },
+  "defs": {
+    "gv(c: card) -> int": "c.rank == 'A' ? 1 : (c.rank == '2' ? -2 : (c.rank == 'K' ? 0 : (rankIndex('natural', c.rank) >= 9 ? 10 : rankIndex('natural', c.rank) + 2)))",
+    "col(a: card, b: card) -> int": "a.rank == b.rank ? 0 : gv(a) + gv(b)",
+    "upCount(s: seat) -> int": "(deal.up1[s] ? 1 : 0) + (deal.up2[s] ? 1 : 0) + (deal.up3[s] ? 1 : 0) + (deal.up4[s] ? 1 : 0) + (deal.up5[s] ? 1 : 0) + (deal.up6[s] ? 1 : 0)",
+    "total(s: seat) -> int": "col(zone('g1', s)[0], zone('g4', s)[0]) + col(zone('g2', s)[0], zone('g5', s)[0]) + col(zone('g3', s)[0], zone('g6', s)[0])"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GLF-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [{"to": "g1", "each": 1}, {"to": "g2", "each": 1}, {"to": "g3", "each": 1}, {"to": "g4", "each": 1}, {"to": "g5", "each": 1}, {"to": "g6", "each": 1}],
+        "then": [{"move": {"from": "stock", "to": "discard", "cards": "top(1)"}}]
+      }
+    },
+    {
+      "id": "turnUp",
+      "mechanic": "turn-play",
+      "rule": "GLF-1.2",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "choose",
+            "actions": [
+              {
+                "id": "turnUp",
+                "choose": [{"as": "slots", "type": "enum", "of": ["1", "2", "3", "4", "5", "6"], "min": 2, "max": 2}],
+                "effects": [
+                  { "if": "chosen.slots.exists(x, x == '1')", "then": [{"reveal": {"zone": "g1", "seat": "seat", "to": "all"}}, {"set": "deal.up1[seat]", "to": "true"}] },
+                  { "if": "chosen.slots.exists(x, x == '2')", "then": [{"reveal": {"zone": "g2", "seat": "seat", "to": "all"}}, {"set": "deal.up2[seat]", "to": "true"}] },
+                  { "if": "chosen.slots.exists(x, x == '3')", "then": [{"reveal": {"zone": "g3", "seat": "seat", "to": "all"}}, {"set": "deal.up3[seat]", "to": "true"}] },
+                  { "if": "chosen.slots.exists(x, x == '4')", "then": [{"reveal": {"zone": "g4", "seat": "seat", "to": "all"}}, {"set": "deal.up4[seat]", "to": "true"}] },
+                  { "if": "chosen.slots.exists(x, x == '5')", "then": [{"reveal": {"zone": "g5", "seat": "seat", "to": "all"}}, {"set": "deal.up5[seat]", "to": "true"}] },
+                  { "if": "chosen.slots.exists(x, x == '6')", "then": [{"reveal": {"zone": "g6", "seat": "seat", "to": "all"}}, {"set": "deal.up6[seat]", "to": "true"}] }
+                ],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "!seats().exists(s, upCount(s) < 2)"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "GLF-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "draw",
+            "actions": [
+              {
+                "id": "drawStock",
+                "effects": [
+                  {
+                    "if": "zone('stock').size() == 0",
+                    "then": [
+                      { "let": "top", "be": "last(zone('discard'))" },
+                      { "move": {"from": "discard", "to": "stock", "cards": "shuffled(zone('discard').filter(c, c != top))"} }
+                    ]
+                  },
+                  { "move": {"from": "stock", "to": "drawn", "cards": "top(1)"} },
+                  { "set": "deal.fromDiscard", "to": "false" }
+                ]
+              },
+              {
+                "id": "takeDiscard",
+                "allowed": "zone('discard').size() > 0",
+                "effects": [{"move": {"from": "discard", "to": "drawn", "cards": "top(1)"}}, {"set": "deal.fromDiscard", "to": "true"}]
+              }
+            ]
+          },
+          {
+            "id": "place",
+            "actions": [
+              {
+                "id": "replace1",
+                "rule": "GLF-2.2",
+                "effects": [
+                  { "move": {"from": "g1", "to": "discard", "cards": "all"} },
+                  { "move": {"from": "drawn", "to": "g1", "cards": "all"} },
+                  { "reveal": {"zone": "g1", "seat": "seat", "to": "all"} },
+                  { "set": "deal.up1[seat]", "to": "true" }
+                ],
+                "then": "endTurn"
+              },
+              {
+                "id": "replace2",
+                "rule": "GLF-2.2",
+                "effects": [
+                  { "move": {"from": "g2", "to": "discard", "cards": "all"} },
+                  { "move": {"from": "drawn", "to": "g2", "cards": "all"} },
+                  { "reveal": {"zone": "g2", "seat": "seat", "to": "all"} },
+                  { "set": "deal.up2[seat]", "to": "true" }
+                ],
+                "then": "endTurn"
+              },
+              {
+                "id": "replace3",
+                "rule": "GLF-2.2",
+                "effects": [
+                  { "move": {"from": "g3", "to": "discard", "cards": "all"} },
+                  { "move": {"from": "drawn", "to": "g3", "cards": "all"} },
+                  { "reveal": {"zone": "g3", "seat": "seat", "to": "all"} },
+                  { "set": "deal.up3[seat]", "to": "true" }
+                ],
+                "then": "endTurn"
+              },
+              {
+                "id": "replace4",
+                "rule": "GLF-2.2",
+                "effects": [
+                  { "move": {"from": "g4", "to": "discard", "cards": "all"} },
+                  { "move": {"from": "drawn", "to": "g4", "cards": "all"} },
+                  { "reveal": {"zone": "g4", "seat": "seat", "to": "all"} },
+                  { "set": "deal.up4[seat]", "to": "true" }
+                ],
+                "then": "endTurn"
+              },
+              {
+                "id": "replace5",
+                "rule": "GLF-2.2",
+                "effects": [
+                  { "move": {"from": "g5", "to": "discard", "cards": "all"} },
+                  { "move": {"from": "drawn", "to": "g5", "cards": "all"} },
+                  { "reveal": {"zone": "g5", "seat": "seat", "to": "all"} },
+                  { "set": "deal.up5[seat]", "to": "true" }
+                ],
+                "then": "endTurn"
+              },
+              {
+                "id": "replace6",
+                "rule": "GLF-2.2",
+                "effects": [
+                  { "move": {"from": "g6", "to": "discard", "cards": "all"} },
+                  { "move": {"from": "drawn", "to": "g6", "cards": "all"} },
+                  { "reveal": {"zone": "g6", "seat": "seat", "to": "all"} },
+                  { "set": "deal.up6[seat]", "to": "true" }
+                ],
+                "then": "endTurn"
+              },
+              {
+                "id": "discardDrawn",
+                "rule": "GLF-2.3",
+                "allowed": "!deal.fromDiscard",
+                "effects": [{"move": {"from": "drawn", "to": "discard", "cards": "all"}}],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, upCount(s) == 6)",
+        "onEnd": [
+          {
+            "forEach": "seat",
+            "do": [
+              { "reveal": {"zone": "g1", "seat": "s", "to": "all"} },
+              { "reveal": {"zone": "g2", "seat": "s", "to": "all"} },
+              { "reveal": {"zone": "g3", "seat": "s", "to": "all"} },
+              { "reveal": {"zone": "g4", "seat": "s", "to": "all"} },
+              { "reveal": {"zone": "g5", "seat": "s", "to": "all"} },
+              { "reveal": {"zone": "g6", "seat": "s", "to": "all"} }
+            ]
+          }
+        ]
+      }
+    },
+    { "id": "score", "mechanic": "score", "params": {"effects": [{"forEach": "seat", "do": [{"add": "match.score[s]", "value": "total(s)", "rule": "GLF-4.1"}]}]} }
+  ],
+  "end": { "check": "afterDeal", "when": "deal.index >= options.deals - 1", "rank": "ascending(match.score)", "ties": "shared", "rule": "GLF-5.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"] },
+  "ai": { "profile": "draw.discard", "params": {} },
+  "teaching": { "lessons": ["glf.l1-layout", "glf.l2-draw-swap"] }
+}

@@ -1,0 +1,220 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "gin-rummy.standard",
+  "game": "gin-rummy",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.gin-rummy.name", "default": "Gin Rummy" },
+  "summary": {
+    "key": "game.gin-rummy.summary",
+    "default": "A two-player rummy game. Each player forms sets and runs in hand and may knock to end the deal once their unmatched cards total ten or less. Going gin with no unmatched cards earns a bonus."
+  },
+  "classification": { "pagat": "outplay/melding/gin-rummy", "objective": "meld", "tags": ["melding", "two-player", "knock", "deadwood"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Gin Rummy", "url": "https://www.pagat.com/rummy/ginrummy.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "gra", "title": "Gin Rummy Association: tournament rules, singles and partnership (knock-card form)", "url": "https://wsogr.com/gra-rules/", "role": "official", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Gin Rummy", "url": "https://bicyclecards.com/rules/gin-rummy", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    { "id": "target", "type": "int", "min": 50, "max": 500, "default": 100, "label": {"key": "opt.gin.target", "default": "Points for game"}, "rules": ["GIN-6.1"] },
+    { "id": "ginBonus", "type": "int", "min": 10, "max": 50, "default": 20, "label": {"key": "opt.gin.ginBonus", "default": "Bonus for going gin"}, "rules": ["GIN-5.3"] },
+    {
+      "id": "knockLimit",
+      "type": "int",
+      "min": 1,
+      "max": 10,
+      "default": 10,
+      "label": { "key": "opt.gin.knockLimit", "default": "Highest count you may knock with" },
+      "rules": ["GIN-3.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "GIN-1.1",
+      "text": {
+        "key": "rule.gin.1.1",
+        "default": "Two players use 52 cards. Each receives ten cards, the next card is turned face up to start the discard pile and the rest form a face-down stock."
+      }
+    },
+    {
+      "id": "GIN-1.2",
+      "text": {
+        "key": "rule.gin.1.2",
+        "default": "Sets are three or four cards of the same rank and runs are three or more cards of one suit in sequence, with the ace low. Cards that are in neither are unmatched and count ten for a king, queen or jack, one for an ace and face value otherwise."
+      }
+    },
+    {
+      "id": "GIN-2.1",
+      "text": {
+        "key": "rule.gin.2.1",
+        "default": "The non-dealer may take the turned card or refuse it. If it is refused the dealer may take it. If both refuse it, the non-dealer starts by drawing from the stock."
+      }
+    },
+    {
+      "id": "GIN-2.2",
+      "text": {
+        "key": "rule.gin.2.2",
+        "default": "After that, each turn begins by taking the top card of the stock or the top card of the discard pile and ends by discarding one card. You may not discard a card you took from the discard pile in the same turn."
+      }
+    },
+    {
+      "id": "GIN-3.1",
+      "text": {
+        "key": "rule.gin.3.1",
+        "default": "You may knock on any turn, after drawing, if the unmatched cards you would hold after discarding total ten or less. You discard and lay out your hand."
+      }
+    },
+    { "id": "GIN-3.2", "text": {"key": "rule.gin.3.2", "default": "A knocker with no unmatched cards has gone gin."} },
+    {
+      "id": "GIN-4.1",
+      "text": { "key": "rule.gin.4.1", "default": "Unless the knocker went gin, the other player may add unmatched cards to the knocker's sets and runs before counting." }
+    },
+    {
+      "id": "GIN-4.2",
+      "text": { "key": "rule.gin.4.2", "default": "If a player discards without knocking and only two cards remain in the stock, the deal is void and nobody scores." }
+    },
+    { "id": "GIN-5.1", "text": {"key": "rule.gin.5.1", "default": "A knocker whose count is lower than the opponent's scores the difference."} },
+    {
+      "id": "GIN-5.2",
+      "text": { "key": "rule.gin.5.2", "default": "If the opponent's count is equal or lower, the opponent scores the difference plus 10 for the undercut." }
+    },
+    { "id": "GIN-5.3", "text": {"key": "rule.gin.5.3", "default": "A player who goes gin scores the opponent's count plus the gin bonus."} },
+    {
+      "id": "GIN-6.1",
+      "text": {
+        "key": "rule.gin.6.1",
+        "default": "The game ends when a player reaches the points for game. That player adds a game bonus of 100, or 200 if the opponent scored nothing, and each player adds 20 for every deal they won. The higher total wins."
+      }
+    },
+    { "id": "GIN-6.2", "text": {"key": "rule.gin.6.2", "default": "The players deal in turn."} }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "discard", "scope": "shared", "visibility": "public", "ordered": true }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "boxes": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "total": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "opening": { "scope": "deal", "type": "int", "initial": "0" },
+    "refused": { "scope": "deal", "type": "card?", "initial": "null" },
+    "took": { "scope": "deal", "type": "card?", "initial": "null" },
+    "knocker": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "gin": { "scope": "deal", "type": "bool", "initial": "false" }
+  },
+  "defs": { "after(s: seat, c: card) -> list<card>": "zone('hand', s).filter(h, h != c)", "other(s: seat) -> seat": "left(s, 1)" },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "alternate" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "GIN-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [{"to": "hand", "each": 10}],
+        "then": [{"move": {"from": "stock", "to": "discard", "cards": "top(1)"}}, {"set": "deal.refused", "to": "last(zone('discard'))"}]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "GIN-2.2",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "onTurnStart": [{"set": "deal.took", "to": "null"}],
+        "steps": [
+          {
+            "id": "draw",
+            "actions": [
+              {
+                "id": "takeUpcard",
+                "rule": "GIN-2.1",
+                "allowed": "deal.opening < 2",
+                "effects": [
+                  { "set": "deal.took", "to": "last(zone('discard'))" },
+                  { "move": {"from": "discard", "to": "hand", "cards": "top(1)"} },
+                  { "set": "deal.opening", "to": "2" },
+                  { "set": "deal.refused", "to": "null" }
+                ]
+              },
+              { "id": "refuseUpcard", "rule": "GIN-2.1", "allowed": "deal.opening < 2", "effects": [{"add": "deal.opening", "value": "1"}], "then": "endTurn" },
+              { "id": "drawStock", "allowed": "deal.opening == 2", "effects": [{"move": {"from": "stock", "to": "hand", "cards": "top(1)"}}] },
+              {
+                "id": "takeDiscard",
+                "allowed": "deal.opening == 2 && zone('discard').size() > 0 && last(zone('discard')) != deal.refused",
+                "effects": [{"set": "deal.took", "to": "last(zone('discard'))"}, {"move": {"from": "discard", "to": "hand", "cards": "top(1)"}}]
+              }
+            ]
+          },
+          {
+            "id": "finish",
+            "actions": [
+              {
+                "id": "knock",
+                "rule": "GIN-3.1",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "c != deal.took && gin.deadwood(after(seat, c)) <= options.knockLimit"}],
+                "effects": [
+                  { "move": {"from": "hand", "to": "discard", "cards": "picked.card"} },
+                  { "set": "deal.knocker", "to": "seat" },
+                  { "set": "deal.gin", "to": "gin.deadwood(zone('hand', seat)) == 0" }
+                ],
+                "then": "endPhase"
+              },
+              {
+                "id": "discard",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "c != deal.took"}],
+                "effects": [{"move": {"from": "hand", "to": "discard", "cards": "picked.card"}}, {"set": "deal.refused", "to": "null"}],
+                "then": { "if": "zone('stock').size() <= 2", "then": "endPhase", "else": "endTurn" }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "when": "deal.knocker != null",
+      "params": {
+        "effects": [
+          { "let": "k", "be": "deal.knocker" },
+          { "let": "o", "be": "other(deal.knocker)" },
+          { "let": "kd", "be": "gin.deadwood(zone('hand', k))" },
+          { "let": "od", "be": "deal.gin ? gin.deadwood(zone('hand', o)) : gin.deadwoodAgainst(zone('hand', o), zone('hand', k))" },
+          {
+            "if": "deal.gin",
+            "then": [{"add": "match.score[k]", "value": "od + options.ginBonus", "rule": "GIN-5.3"}, {"add": "match.boxes[k]", "value": "1"}],
+            "else": [
+              {
+                "if": "kd < od",
+                "then": [{"add": "match.score[k]", "value": "od - kd", "rule": "GIN-5.1"}, {"add": "match.boxes[k]", "value": "1"}],
+                "else": [{"add": "match.score[o]", "value": "kd - od + 10", "rule": "GIN-5.2"}, {"add": "match.boxes[o]", "value": "1"}]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(s, match.score[s] >= options.target)",
+    "rank": "descending(match.total)",
+    "ties": "shared",
+    "rule": "GIN-6.1",
+    "matchEffects": [
+      {
+        "forEach": "seat",
+        "do": [{"set": "match.total[s]", "to": "match.score[s] + 20 * match.boxes[s] + (match.score[s] >= options.target ? (match.score[other(s)] == 0 ? 200 : 100) : 0)"}]
+      }
+    ]
+  },
+  "display": { "layout": "twoAcross", "scoreSheet": ["score", "boxes", "total"] },
+  "ai": { "profile": "meld.gin", "params": {} },
+  "teaching": { "lessons": ["gin.l1-melds", "gin.l2-knock", "gin.l3-gin"] }
+}

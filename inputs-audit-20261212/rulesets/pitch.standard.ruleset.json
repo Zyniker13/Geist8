@@ -1,0 +1,203 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "pitch.standard",
+  "game": "pitch",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.pitch.name", "default": "Pitch (Setback)" },
+  "summary": {
+    "key": "game.pitch.summary",
+    "default": "Four players in partnerships are dealt six cards each and bid for the right to pitch. The first card the pitcher leads sets trump, and the sides play for four points: high, low, jack and game."
+  },
+  "classification": { "pagat": "allfours/pitch", "objective": "point-trick", "tags": ["all-fours", "trick-taking", "partnership", "bidding"] },
+  "sources": [
+    {"id": "pagat", "title": "Pagat: Pitch", "url": "https://www.pagat.com/allfours/pitch.html", "role": "primary", "accessed": "2026-12-12"},
+    {"id": "bicycle", "title": "Bicycle: Pitch", "url": "https://bicyclecards.com/how-to-play/pitch", "role": "secondary", "accessed": "2026-12-12"}
+  ],
+  "players": { "counts": [4], "default": 4, "teams": "partnershipOpposite" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [{"id": "target", "type": "int", "min": 7, "max": 31, "default": 21, "label": {"key": "opt.pitch.target", "default": "Points for game"}, "rules": ["PIT-5.1"]}],
+  "rules": [
+    {
+      "id": "PIT-1.1",
+      "text": {
+        "key": "rule.pit.1.1",
+        "default": "Four players in two fixed partnerships, partners facing each other, each receive six cards from a 52-card pack, dealt three at a time. Cards rank from ace (high) down to two."
+      }
+    },
+    {
+      "id": "PIT-2.1",
+      "text": {
+        "key": "rule.pit.2.1",
+        "default": "There is one round of bidding, starting at the dealer's left. Each player passes or bids 2, 3, 4 or smudge, which counts as 5, and each bid must be higher than the one before."
+      }
+    },
+    {
+      "id": "PIT-2.2",
+      "text": {
+        "key": "rule.pit.2.2",
+        "default": "The dealer bids last and may take the contract by bidding the same number as the highest bid so far. If the other three pass, the dealer must bid."
+      }
+    },
+    {
+      "id": "PIT-3.1",
+      "text": { "key": "rule.pit.3.1", "default": "The highest bidder is the pitcher and leads to the first trick. The suit of the card led is trump for the deal." }
+    },
+    {
+      "id": "PIT-3.2",
+      "text": { "key": "rule.pit.3.2", "default": "If you hold a card of the suit led you must either follow suit or play a trump. If you hold none you may play any card." }
+    },
+    {
+      "id": "PIT-3.3",
+      "text": {
+        "key": "rule.pit.3.3",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. The winner leads to the next trick."
+      }
+    },
+    { "id": "PIT-4.1", "text": {"key": "rule.pit.4.1", "default": "High: one point to the side that was dealt the highest trump in play."} },
+    { "id": "PIT-4.2", "text": {"key": "rule.pit.4.2", "default": "Low: one point to the side that wins the trick containing the lowest trump in play."} },
+    { "id": "PIT-4.3", "text": {"key": "rule.pit.4.3", "default": "Jack: one point to the side that wins the trick containing the jack of trumps, if it was dealt."} },
+    {
+      "id": "PIT-4.4",
+      "text": {
+        "key": "rule.pit.4.4",
+        "default": "Game: one point to the side whose tricks contain the higher total, counting each ace 4, king 3, queen 2, jack 1 and ten 10. If the totals are equal nobody scores it."
+      }
+    },
+    {
+      "id": "PIT-4.5",
+      "text": {
+        "key": "rule.pit.4.5",
+        "default": "If the pitcher's side wins at least as many points as it bid, it scores the points it won; otherwise it loses the amount of its bid. The other side always scores the points it won."
+      }
+    },
+    {
+      "id": "PIT-4.6",
+      "text": { "key": "rule.pit.4.6", "default": "A smudge is made only by winning all four points and all six tricks. It scores 5 if made and loses 5 if not." }
+    },
+    {
+      "id": "PIT-5.1",
+      "text": { "key": "rule.pit.5.1", "default": "The first side to reach the points for game wins, but a side can win only at the end of a deal in which it made its own bid." }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "team", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "won": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "highBid": { "scope": "deal", "type": "int", "initial": "0" },
+    "pitcher": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "highStrength": { "scope": "deal", "type": "int", "initial": "-1" },
+    "highTeam": { "scope": "deal", "type": "team?", "initial": "null" },
+    "made": { "scope": "teamDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "strength(c: card) -> int": "rankIndex('natural', c.rank)",
+    "gameValue(c: card) -> int": "c.rank == 'A' ? 4 : (c.rank == 'K' ? 3 : (c.rank == 'Q' ? 2 : (c.rank == 'J' ? 1 : (c.rank == '10' ? 10 : 0))))",
+    "gameTotal(t: team) -> int": "zone('taken', t).map(c, gameValue(c)).sum()",
+    "lowerTrumpTaken(c: card) -> bool": "teams().exists(u, zone('taken', u).exists(d, d.suit == deal.trump && strength(d) < strength(c)))"
+  },
+  "setup": { "firstDealer": "highCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "PIT-1.1", "params": {"packets": [{"to": "hand", "each": 3}, {"to": "hand", "each": 3}]} },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bids",
+            "rule": "PIT-2.1",
+            "calls": [
+              { "id": "pass", "allowed": "!(seat == dealer && deal.highBid == 0)" },
+              {
+                "id": "bid",
+                "param": "int",
+                "allowed": "param >= 2 && param <= 5 && (param > deal.highBid || (seat == dealer && deal.highBid > 0 && param == deal.highBid))",
+                "sets": [{"set": "deal.highBid", "to": "param"}, {"set": "deal.pitcher", "to": "seat"}]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.trump",
+        "order": "natural",
+        "follow": { "mustFollow": false, "rule": "PIT-3.2" },
+        "firstLeader": "deal.pitcher",
+        "firstLeaderRule": "PIT-3.1",
+        "playAllowed": { "expr": "c.suit == trick.ledSuit || c.suit == deal.trump || !zone('hand', seat).exists(h, h.suit == trick.ledSuit)", "otherwise": "any", "rule": "PIT-3.2" },
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PIT-3.3",
+        "nextLeader": "winner",
+        "onCardPlayed": [{"if": "deal.trump == null", "then": [{"set": "deal.trump", "to": "c.suit"}], "rule": "PIT-3.1"}],
+        "onTrickEnd": [
+          {
+            "forEach": "seat",
+            "do": [
+              {
+                "if": "playedBy(s)[0].suit == deal.trump && strength(playedBy(s)[0]) > deal.highStrength",
+                "then": [{"set": "deal.highStrength", "to": "strength(playedBy(s)[0])"}, {"set": "deal.highTeam", "to": "team(s)"}]
+              }
+            ]
+          },
+          { "move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"} }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "bt", "be": "team(deal.pitcher)" },
+          { "add": "deal.made[deal.highTeam]", "value": "1", "rule": "PIT-4.1" },
+          {
+            "forEach": "team",
+            "do": [
+              { "if": "zone('taken', t).exists(c, c.suit == deal.trump && !lowerTrumpTaken(c))", "then": [{"add": "deal.made[t]", "value": "1"}], "rule": "PIT-4.2" },
+              { "if": "zone('taken', t).exists(c, c.suit == deal.trump && c.rank == 'J')", "then": [{"add": "deal.made[t]", "value": "1"}], "rule": "PIT-4.3" },
+              { "if": "gameTotal(t) > gameTotal(opponents(t))", "then": [{"add": "deal.made[t]", "value": "1"}], "rule": "PIT-4.4" }
+            ]
+          },
+          { "add": "match.score[opponents(bt)]", "value": "deal.made[opponents(bt)]", "rule": "PIT-4.5" },
+          {
+            "if": "deal.highBid == 5",
+            "then": [
+              {
+                "if": "deal.made[bt] == 4 && tricksWon(bt) == 6",
+                "then": [{"add": "match.score[bt]", "value": "5"}, {"set": "match.won[bt]", "to": "match.score[bt] >= options.target ? 1 : 0"}],
+                "else": [{"add": "match.score[bt]", "value": "-5"}],
+                "rule": "PIT-4.6"
+              }
+            ],
+            "else": [
+              {
+                "if": "deal.made[bt] >= deal.highBid",
+                "then": [{"add": "match.score[bt]", "value": "deal.made[bt]"}, {"set": "match.won[bt]", "to": "match.score[bt] >= options.target ? 1 : 0"}],
+                "else": [{"add": "match.score[bt]", "value": "0 - deal.highBid"}],
+                "rule": "PIT-4.5"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "teams().exists(t, match.won[t] == 1)", "rank": "descending(match.won)", "ties": "impossible", "rule": "PIT-5.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"], "showTrump": true },
+  "ai": { "profile": "trick.allfours", "params": {} },
+  "teaching": { "lessons": ["pit.l1-trump", "pit.l2-points"] }
+}

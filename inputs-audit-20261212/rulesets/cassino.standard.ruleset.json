@@ -1,0 +1,249 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "cassino.standard",
+  "game": "cassino",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.cassino.name", "default": "Cassino" },
+  "summary": {
+    "key": "game.cassino.summary",
+    "default": "A fishing game for two. You play a card to capture table cards of the same rank or cards that add up to it, or to build a combination to capture later. Points go for most cards, most spades, aces and two special cards."
+  },
+  "classification": { "pagat": "fishing/casino", "objective": "capture", "tags": ["fishing", "capture", "sweeps", "casino"] },
+  "sources": [{"id": "pagat", "title": "Pagat: Casino", "url": "https://www.pagat.com/fishing/casino.html", "role": "primary", "accessed": "2026-12-12"}, {"id": "wikipedia", "title": "Wikipedia: Cassino (card game)", "url": "https://en.wikipedia.org/wiki/Cassino_(card_game)", "role": "secondary", "accessed": "2026-12-12"}],
+  "players": { "counts": [2], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    { "id": "target", "type": "int", "min": 11, "max": 50, "default": 21, "label": {"key": "opt.cassino.target", "default": "Points for game"}, "rules": ["CAS-7.1"] },
+    { "id": "sweeps", "type": "bool", "default": false, "label": {"key": "opt.cassino.sweeps", "default": "Score a point for each sweep"}, "rules": ["CAS-6.2"] }
+  ],
+  "rules": [
+    {
+      "id": "CAS-1.1",
+      "text": {
+        "key": "rule.cas.1.1",
+        "default": "Two players use 52 cards. Each receives four cards and four are laid face up on the table. When both hands are played out the dealer gives four more cards to each, but none to the table, until the pack is used up."
+      }
+    },
+    { "id": "CAS-2.1", "text": {"key": "rule.cas.2.1", "default": "On your turn you play one card from your hand face up, to capture, to build or to trail."} },
+    { "id": "CAS-3.1", "text": {"key": "rule.cas.3.1", "default": "A king, queen or jack captures one card of the same rank from the table."} },
+    {
+      "id": "CAS-3.2",
+      "text": {
+        "key": "rule.cas.3.2",
+        "default": "A card from ace to ten captures table cards of the same rank and sets of table cards that add up to its value, the ace counting one. Several such cards and sets may be taken at once, but each table card can be part of only one of them."
+      }
+    },
+    {
+      "id": "CAS-3.3",
+      "text": {
+        "key": "rule.cas.3.3",
+        "default": "A build can be captured only as a whole, by a card of its announced value. Loose cards and sets of the same value may be taken with it."
+      }
+    },
+    {
+      "id": "CAS-4.1",
+      "text": {
+        "key": "rule.cas.4.1",
+        "default": "To build, you put a card from ace to ten from your hand together with table cards and announce a value. The cards must form one or more sets that each add up to that value, and you must hold a card of that value to capture the build later."
+      }
+    },
+    {
+      "id": "CAS-4.2",
+      "text": {
+        "key": "rule.cas.4.2",
+        "default": "You may raise the value of a single build by adding a card from your hand, if you hold a card of the new value. Loose table cards may be added only as sets equal to the new value."
+      }
+    },
+    {
+      "id": "CAS-4.3",
+      "text": {
+        "key": "rule.cas.4.3",
+        "default": "You may add to any build without changing its value by playing a card from your hand, alone or with loose table cards, as further sets of that value. A build that holds more than one set can no longer change value."
+      }
+    },
+    {
+      "id": "CAS-4.4",
+      "text": { "key": "rule.cas.4.4", "default": "While a build that you made or last added to is on the table, you must keep a card that can capture it and you may not trail." }
+    },
+    { "id": "CAS-5.1", "text": {"key": "rule.cas.5.1", "default": "To trail, you place one card face up on the table as a loose card."} },
+    {
+      "id": "CAS-6.1",
+      "text": {
+        "key": "rule.cas.6.1",
+        "default": "When the last cards have been played, the cards left on the table go to the player who made the last capture. Each player then scores: 3 for most cards, 1 for most spades, 1 for each ace, 2 for the ten of diamonds and 1 for the two of spades. A tie for most cards or most spades scores for nobody."
+      }
+    },
+    { "id": "CAS-6.2", "text": {"key": "rule.cas.6.2", "default": "If sweeps are scored, a player who captures every card on the table in one play scores one point."} },
+    {
+      "id": "CAS-7.1",
+      "text": {
+        "key": "rule.cas.7.1",
+        "default": "The game ends when a player reaches the points for game at the end of a deal. The higher score wins, and if the scores are level another deal is played."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "byRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "table", "scope": "shared", "visibility": "public" },
+    { "id": "builds", "scope": "shared", "visibility": "public" },
+    { "id": "taken", "scope": "seat", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "lastCapture": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "sweeps": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "val(c: card) -> int": "c.rank == 'A' ? 1 : (rankIndex('natural', c.rank) <= 8 ? rankIndex('natural', c.rank) + 2 : 0)",
+    "covered(s: seat, played: card, gone: list<group>) -> bool": "!groups(zone('builds')).exists(g, g.owner == s && !gone.exists(t, t == g) && !zone('hand', s).exists(h, h != played && val(h) == g.value))",
+    "spades(s: seat) -> int": "zone('taken', s).filter(c, c.suit == 'S').size()"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "alternate" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "CAS-1.1", "params": {"source": "stock", "packets": [{"to": "hand", "each": 4}, {"to": "table", "count": 4}]} },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "CAS-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "turn",
+            "actions": [
+              {
+                "id": "capture",
+                "rule": "CAS-3.2",
+                "pick": [{"as": "card", "from": "hand", "count": 1}, {"as": "loose", "from": "table", "min": 0}],
+                "choose": [{"as": "builds", "type": "group", "of": "groups(zone('builds'))", "min": 0, "max": 8, "where": "x.value == val(picked.card)"}],
+                "require": "(val(picked.card) == 0 ? (picked.loose.size() == 1 && picked.loose[0].rank == picked.card.rank && chosen.builds.size() == 0) : (picked.loose.size() + chosen.builds.size() > 0 && cassino.partitions(picked.loose, val(picked.card)))) && covered(seat, picked.card, chosen.builds)",
+                "effects": [
+                  { "move": {"from": "hand", "to": "taken", "cards": "picked.card"} },
+                  { "move": {"from": "table", "to": "taken", "cards": "picked.loose"} },
+                  { "move": {"from": {"zone": "builds", "group": "chosen.builds"}, "to": "taken", "cards": "all"} },
+                  { "set": "deal.lastCapture", "to": "seat" },
+                  {
+                    "if": "options.sweeps && zone('table').size() == 0 && groups(zone('builds')).size() == 0",
+                    "then": [{"add": "deal.sweeps[seat]", "value": "1"}],
+                    "rule": "CAS-6.2"
+                  }
+                ]
+              },
+              {
+                "id": "build",
+                "rule": "CAS-4.1",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "val(c) > 0"}, {"as": "loose", "from": "table", "min": 1}],
+                "choose": [{"as": "value", "type": "int", "min": 2, "max": 10, "where": "zone('hand', seat).exists(h, h != picked.card && val(h) == x)"}],
+                "require": "cassino.partitions(concat([picked.card], picked.loose), chosen.value) && covered(seat, picked.card, [])",
+                "effects": [
+                  { "let": "cards", "be": "concat([picked.card], picked.loose)" },
+                  { "move": {"from": "hand", "to": "table", "cards": "picked.card"} },
+                  {
+                    "move": {
+                      "from": "table",
+                      "to": { "zone": "builds", "group": "new", "set": {"value": "chosen.value", "owner": "seat", "multi": "cards.map(c, val(c)).sum() > chosen.value"} },
+                      "cards": "cards"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "raise",
+                "rule": "CAS-4.2",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "val(c) > 0"}, {"as": "loose", "from": "table", "min": 0}],
+                "choose": [
+                  {
+                    "as": "build",
+                    "type": "group",
+                    "of": "groups(zone('builds'))",
+                    "where": "!x.multi && x.value + val(picked.card) <= 10 && zone('hand', seat).exists(h, h != picked.card && val(h) == x.value + val(picked.card))"
+                  }
+                ],
+                "require": "cassino.partitions(picked.loose, chosen.build.value + val(picked.card)) && covered(seat, picked.card, [chosen.build])",
+                "effects": [
+                  { "let": "cards", "be": "concat([picked.card], picked.loose)" },
+                  { "move": {"from": "hand", "to": "table", "cards": "picked.card"} },
+                  {
+                    "move": {
+                      "from": "table",
+                      "to": {
+                        "zone": "builds",
+                        "group": "chosen.build",
+                        "set": { "value": "chosen.build.value + val(picked.card)", "owner": "seat", "multi": "picked.loose.size() > 0" }
+                      },
+                      "cards": "cards"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "addTo",
+                "rule": "CAS-4.3",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "val(c) > 0"}, {"as": "loose", "from": "table", "min": 0}],
+                "choose": [{"as": "build", "type": "group", "of": "groups(zone('builds'))", "where": "zone('hand', seat).exists(h, h != picked.card && val(h) == x.value)"}],
+                "require": "cassino.partitions(concat([picked.card], picked.loose), chosen.build.value) && covered(seat, picked.card, [chosen.build])",
+                "effects": [
+                  { "let": "cards", "be": "concat([picked.card], picked.loose)" },
+                  { "move": {"from": "hand", "to": "table", "cards": "picked.card"} },
+                  { "move": {"from": "table", "to": {"zone": "builds", "group": "chosen.build", "set": {"owner": "seat", "multi": "true"}}, "cards": "cards"} }
+                ]
+              },
+              {
+                "id": "trail",
+                "rule": "CAS-5.1",
+                "allowed": "!groups(zone('builds')).exists(g, g.owner == seat)",
+                "pick": [{"as": "card", "from": "hand", "count": 1}],
+                "effects": [{"move": {"from": "hand", "to": "table", "cards": "picked.card"}}]
+              }
+            ]
+          }
+        ],
+        "afterAction": [
+          {
+            "if": "seats().filter(s, zone('hand', s).size() > 0).size() == 0 && zone('stock').size() > 0",
+            "then": [{"forEach": "seat", "do": [{"move": {"from": "stock", "to": {"zone": "hand", "seat": "s"}, "cards": "top(4)"}}]}],
+            "rule": "CAS-1.1"
+          }
+        ],
+        "endWhen": "seats().filter(s, zone('hand', s).size() > 0).size() == 0 && zone('stock').size() == 0",
+        "onEnd": [
+          {
+            "if": "deal.lastCapture != null",
+            "then": [
+              { "move": {"from": "table", "to": {"zone": "taken", "seat": "deal.lastCapture"}, "cards": "all"} },
+              { "move": {"from": "builds", "to": {"zone": "taken", "seat": "deal.lastCapture"}, "cards": "all"} }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "CAS-6.1",
+      "params": {
+        "effects": [
+          {
+            "forEach": "seat",
+            "do": [
+              { "if": "!seats().exists(p, p != s && zone('taken', p).size() >= zone('taken', s).size())", "then": [{"add": "match.score[s]", "value": "3"}] },
+              { "if": "!seats().exists(p, p != s && spades(p) >= spades(s))", "then": [{"add": "match.score[s]", "value": "1"}] },
+              {
+                "add": "match.score[s]",
+                "value": "zone('taken', s).filter(c, c.rank == 'A').size() + (zone('taken', s).exists(c, c == '10D') ? 2 : 0) + (zone('taken', s).exists(c, c == '2S') ? 1 : 0) + deal.sweeps[s]"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "descending(match.score)", "ties": "playOff", "rule": "CAS-7.1" },
+  "display": { "layout": "circle", "scoreSheet": ["score"] },
+  "ai": { "profile": "fish.cassino", "params": {} },
+  "teaching": { "lessons": ["cassino.l1-capture", "cassino.l2-scoring"] }
+}

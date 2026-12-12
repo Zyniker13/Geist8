@@ -1,0 +1,116 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "old-maid.standard",
+  "game": "old-maid",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.old-maid.name", "default": "Old Maid" },
+  "summary": {
+    "key": "game.old-maid.summary",
+    "default": "One queen is removed and the rest dealt out. Players discard pairs, then take turns drawing an unseen card from a neighbour and discarding any pair it makes. Whoever is left holding the odd queen loses."
+  },
+  "classification": { "pagat": "passing/oldmaid", "objective": "avoid-the-maid", "tags": ["passing", "shedding", "pairs", "elimination"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Old Maid", "url": "https://www.pagat.com/passing/oldmaid.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: Old Maid", "url": "https://bicyclecards.com/how-to-play/old-maid", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4, 5, 6, 7, 8], "default": 4, "teams": "none" },
+  "deck": { "base": "french-52", "remove": ["QH"] },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    {
+      "id": "OM-1.1",
+      "text": {
+        "key": "rule.om.1.1",
+        "default": "One queen is removed from a 52-card pack and the other 51 cards are dealt out one at a time as far as they go. Some players may have a card more than others."
+      }
+    },
+    { "id": "OM-2.1", "text": {"key": "rule.om.2.1", "default": "Everyone discards, face up, every pair of cards of the same rank that they hold."} },
+    {
+      "id": "OM-2.2",
+      "text": {
+        "key": "rule.om.2.2",
+        "default": "Starting with the player to the dealer's left, each player in turn draws one unseen card from the hand of the nearest player on their right who still has cards."
+      }
+    },
+    { "id": "OM-2.3", "text": {"key": "rule.om.2.3", "default": "If the drawn card makes a pair, the player discards the pair face up."} },
+    {
+      "id": "OM-3.1",
+      "text": {
+        "key": "rule.om.3.1",
+        "default": "A player who runs out of cards is safe and takes no further part. When a player goes out by pairing the card just drawn, the next player in turn does not draw: that player's hand is offered to the player after, who draws from it. Play goes on until only the odd queen is left, and the player holding it loses."
+      }
+    }
+  ],
+  "zones": [{"id": "hand", "scope": "seat", "visibility": "owner", "sort": "byRank"}, {"id": "pairs", "scope": "shared", "visibility": "public"}],
+  "vars": { "result": {"scope": "seatMatch", "type": "int", "initial": "0"} },
+  "defs": { "hasPair(s: seat) -> bool": "zone('hand', s).exists(a, zone('hand', s).exists(b, a != b && a.rank == b.rank))" },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    { "id": "deal", "mechanic": "deal", "rule": "OM-1.1", "params": {"packets": [{"to": "hand", "all": true}]} },
+    {
+      "id": "pairs",
+      "mechanic": "turn-play",
+      "rule": "OM-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "steps": [
+          {
+            "id": "discard",
+            "actions": [
+              {
+                "id": "pair",
+                "pick": [{"as": "cards", "from": "hand", "count": 2, "valid": "cards[0].rank == cards[1].rank"}],
+                "effects": [{"move": {"from": "hand", "to": "pairs", "cards": "picked.cards"}}],
+                "then": { "if": "hasPair(seat)", "then": "repeatStep", "else": "endTurn" }
+              }
+            ]
+          }
+        ],
+        "endWhen": "!seats().exists(s, hasPair(s))"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "OM-2.2",
+      "params": {
+        "firstPlayer": "nextActive(left(dealer, 1))",
+        "activeSeats": "seats().filter(s, zone('hand', s).size() > 0)",
+        "nextPlayer": "zone('hand', seat).size() == 0 ? nextActive(left(nextActive(left(seat, 1)), 1)) : nextActive(left(seat, 1))",
+        "steps": [
+          {
+            "id": "draw",
+            "actions": [
+              {
+                "id": "draw",
+                "pick": [{"as": "card", "from": {"zone": "hand", "seat": "prevActive(seat)"}, "count": 1, "blind": true}],
+                "effects": [{"move": {"from": {"zone": "hand", "seat": "prevActive(seat)"}, "to": "hand", "cards": "picked.card"}}]
+              }
+            ]
+          },
+          {
+            "id": "pair",
+            "actions": [
+              {
+                "id": "pair",
+                "rule": "OM-2.3",
+                "pick": [{"as": "cards", "from": "hand", "count": 2, "valid": "cards[0].rank == cards[1].rank"}],
+                "effects": [{"move": {"from": "hand", "to": "pairs", "cards": "picked.cards"}}],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().filter(s, zone('hand', s).size() > 0).size() <= 1",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "zone('hand', s).size() > 0 ? 0 : 1"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "shared", "rule": "OM-3.1" },
+  "display": { "layout": "circle", "scoreSheet": [] },
+  "ai": { "profile": "passing.old-maid", "params": {} },
+  "teaching": { "lessons": ["om.l1-showing", "om.l2-pairs"] }
+}

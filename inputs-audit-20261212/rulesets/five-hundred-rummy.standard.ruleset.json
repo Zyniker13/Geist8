@@ -1,0 +1,225 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "five-hundred-rummy.standard",
+  "game": "five-hundred-rummy",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.five-hundred-rummy.name", "default": "500 Rummy" },
+  "summary": {
+    "key": "game.five-hundred-rummy.summary",
+    "default": "A rummy game in which melds score for the player who lays them and you may reach back into the discard pile for a card you can meld at once. Cards left in hand count against you, and the game is played to 500."
+  },
+  "classification": { "pagat": "outplay/melding/500-rummy", "objective": "meld", "tags": ["melding", "draw-discard", "discard-pickup"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: 500 Rum", "url": "https://www.pagat.com/rummy/500rum.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "bicycle", "title": "Bicycle: 500 Rum", "url": "https://bicyclecards.com/rules/500-rum", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52" },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [{"id": "target", "type": "int", "min": 100, "max": 1000, "default": 500, "label": {"key": "opt.rummy-500.target", "default": "Points for game"}, "rules": ["R5-6.1"]}],
+  "rules": [
+    {
+      "id": "R5-1.1",
+      "text": {
+        "key": "rule.r5.1.1",
+        "default": "Two to four players use 52 cards; this ruleset plays without jokers. Each player receives seven cards, or thirteen when two play. The rest form a face-down stock and its top card is turned up to start the discard pile, which is spread so that every card can be seen."
+      }
+    },
+    {
+      "id": "R5-2.1",
+      "text": { "key": "rule.r5.2.1", "default": "Starting at the dealer's left, you begin your turn by drawing the top card of the stock or the top card of the discard pile." }
+    },
+    {
+      "id": "R5-2.2",
+      "text": {
+        "key": "rule.r5.2.2",
+        "default": "Instead you may take a card from further down the discard pile. You must use that card at once in a meld or a lay-off, and you also take every card that lies on top of it."
+      }
+    },
+    {
+      "id": "R5-3.1",
+      "text": {
+        "key": "rule.r5.3.1",
+        "default": "A meld is three or four cards of the same rank, or three or more cards of one suit in sequence. An ace may be high or low in a sequence but not both."
+      }
+    },
+    {
+      "id": "R5-3.2",
+      "text": {
+        "key": "rule.r5.3.2",
+        "default": "In your turn you may lay down any number of melds and add cards to any melds on the table. Every card scores for the player who put it on the table."
+      }
+    },
+    {
+      "id": "R5-4.1",
+      "text": {
+        "key": "rule.r5.4.1",
+        "default": "You end your turn by discarding one card, unless you have melded your whole hand. If you took only the top discard this turn you may not discard that same card."
+      }
+    },
+    {
+      "id": "R5-5.1",
+      "text": {
+        "key": "rule.r5.5.1",
+        "default": "The deal ends when a player has no cards left. It also ends when the stock is empty and the player to move does not want to draw from the discard pile."
+      }
+    },
+    {
+      "id": "R5-5.2",
+      "text": {
+        "key": "rule.r5.5.2",
+        "default": "Each player scores the value of the cards they put on the table less the value of the cards left in their hand. Cards from two to ten count face value, king, queen and jack ten, and an ace fifteen, or one when it is melded as the low end of a sequence."
+      }
+    },
+    {
+      "id": "R5-6.1",
+      "text": {
+        "key": "rule.r5.6.1",
+        "default": "The game ends when a player has reached the points for game at the end of a deal. The highest score wins, and if there is a tie further deals are played."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "discard", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "table", "scope": "shared", "visibility": "public" }
+  ],
+  "vars": {
+    "score": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "took": { "scope": "deal", "type": "card?", "initial": "null" },
+    "laid": { "scope": "seatDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "low(c: card) -> int": "c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 2",
+    "high(c: card) -> int": "rankIndex('natural', c.rank) + 2",
+    "pip(c: card) -> int": "c.rank == 'A' ? 15 : (rankIndex('natural', c.rank) >= 9 ? 10 : rankIndex('natural', c.rank) + 2)",
+    "isSet(cards: list<card>) -> bool": "cards.size() >= 3 && cards.size() <= 4 && !cards.exists(c, c.rank != cards[0].rank)",
+    "isLowRun(cards: list<card>) -> bool": "cards.size() >= 3 && !cards.exists(c, c.suit != cards[0].suit) && cards.map(c, low(c)).max() - cards.map(c, low(c)).min() == cards.size() - 1",
+    "isHighRun(cards: list<card>) -> bool": "cards.size() >= 3 && !cards.exists(c, c.suit != cards[0].suit) && cards.map(c, high(c)).max() - cards.map(c, high(c)).min() == cards.size() - 1",
+    "isMeld(cards: list<card>) -> bool": "isSet(cards) || isLowRun(cards) || isHighRun(cards)",
+    "worth(c: card, meld: list<card>) -> int": "c.rank == 'A' && isLowRun(meld) ? 1 : pip(c)",
+    "above(c: card) -> list<card>": "since(zone('discard'), c)"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "R5-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [],
+        "then": [
+          { "forEach": "seat", "do": [{"move": {"from": "stock", "to": "hand", "toSeat": "s", "cards": "top(seats().size() == 2 ? 13 : 7)"}}] },
+          { "move": {"from": "stock", "to": "discard", "cards": "top(1)"} }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "R5-2.1",
+      "params": {
+        "firstPlayer": "left(dealer, 1)",
+        "onTurnStart": [{"set": "deal.took", "to": "null"}],
+        "steps": [
+          {
+            "id": "draw",
+            "actions": [
+              { "id": "drawStock", "allowed": "zone('stock').size() > 0", "effects": [{"move": {"from": "stock", "to": "hand", "cards": "top(1)"}}] },
+              {
+                "id": "takeDiscard",
+                "allowed": "zone('discard').size() > 0",
+                "effects": [{"set": "deal.took", "to": "last(zone('discard'))"}, {"move": {"from": "discard", "to": "hand", "cards": "top(1)"}}]
+              },
+              {
+                "id": "takeDeepAndMeld",
+                "rule": "R5-2.2",
+                "pick": [
+                  { "as": "target", "from": "discard", "count": 1, "where": "c != last(zone('discard'))" },
+                  {
+                    "as": "with",
+                    "from": ["hand", "discard"],
+                    "min": 2,
+                    "where": "c != picked.target && (zoneOf(c) == 'hand' || above(picked.target).exists(d, d == c))",
+                    "valid": "isMeld(concat([picked.target], cards))"
+                  }
+                ],
+                "effects": [
+                  { "let": "meld", "be": "concat([picked.target], picked.with)" },
+                  { "add": "deal.laid[seat]", "value": "meld.map(c, worth(c, meld)).sum()" },
+                  { "move": {"from": "discard", "to": "hand", "cards": "above(picked.target)"} },
+                  { "move": {"from": "hand", "to": {"zone": "table", "group": "new"}, "cards": "meld"} }
+                ]
+              },
+              {
+                "id": "takeDeepAndLayOff",
+                "rule": "R5-2.2",
+                "pick": [{"as": "target", "from": "discard", "count": 1, "where": "c != last(zone('discard'))"}],
+                "choose": [{"as": "meld", "type": "group", "of": "groups(zone('table'))", "where": "isMeld(concat(x.cards, [picked.target]))"}],
+                "effects": [
+                  { "add": "deal.laid[seat]", "value": "worth(picked.target, concat(chosen.meld.cards, [picked.target]))" },
+                  { "move": {"from": "discard", "to": "hand", "cards": "above(picked.target)"} },
+                  { "move": {"from": "hand", "to": {"zone": "table", "group": "chosen.meld"}, "cards": "picked.target"} }
+                ]
+              },
+              { "id": "endDeal", "rule": "R5-5.1", "allowed": "zone('stock').size() == 0", "then": "endPhase" }
+            ]
+          },
+          {
+            "id": "meld",
+            "actions": [
+              {
+                "id": "meld",
+                "rule": "R5-3.2",
+                "pick": [{"as": "cards", "from": "hand", "min": 3, "valid": "isMeld(cards)"}],
+                "effects": [
+                  { "add": "deal.laid[seat]", "value": "picked.cards.map(c, worth(c, picked.cards)).sum()" },
+                  { "move": {"from": "hand", "to": {"zone": "table", "group": "new"}, "cards": "picked.cards"} }
+                ],
+                "then": { "if": "zone('hand', seat).size() == 0", "then": "endPhase", "else": "repeatStep" }
+              },
+              {
+                "id": "layOff",
+                "rule": "R5-3.2",
+                "pick": [{"as": "card", "from": "hand", "count": 1}],
+                "choose": [{"as": "meld", "type": "group", "of": "groups(zone('table'))", "where": "isMeld(concat(x.cards, [picked.card]))"}],
+                "effects": [
+                  { "add": "deal.laid[seat]", "value": "worth(picked.card, concat(chosen.meld.cards, [picked.card]))" },
+                  { "move": {"from": "hand", "to": {"zone": "table", "group": "chosen.meld"}, "cards": "picked.card"} }
+                ],
+                "then": { "if": "zone('hand', seat).size() == 0", "then": "endPhase", "else": "repeatStep" }
+              },
+              { "id": "done" }
+            ]
+          },
+          {
+            "id": "discard",
+            "actions": [
+              {
+                "id": "discard",
+                "rule": "R5-4.1",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "c != deal.took"}],
+                "effects": [{"move": {"from": "hand", "to": "discard", "cards": "picked.card"}}],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, zone('hand', s).size() == 0)"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": { "effects": [{"forEach": "seat", "do": [{"add": "match.score[s]", "value": "deal.laid[s] - zone('hand', s).map(c, pip(c)).sum()", "rule": "R5-5.2"}]}] }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "descending(match.score)", "ties": "playOff", "rule": "R5-6.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"] },
+  "ai": { "profile": "meld.500", "params": {} },
+  "teaching": { "lessons": ["r5.l1-melds", "r5.l2-discard-pickup", "r5.l3-scoring"] }
+}

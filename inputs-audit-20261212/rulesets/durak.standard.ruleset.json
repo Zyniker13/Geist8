@@ -1,0 +1,307 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "durak.standard",
+  "game": "durak",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.durak.name", "default": "Durak" },
+  "summary": {
+    "key": "game.durak.summary",
+    "default": "The Russian beating game with 36 cards. The attacker plays a card and the defender must beat it with a higher card of the suit or a trump, or pick everything up. There is no winner, only a loser: the last player left holding cards."
+  },
+  "classification": { "pagat": "beating/podkidnoy_durak", "objective": "shed-cards", "tags": ["beating", "shedding", "throw-in"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Podkidnoy Durak", "url": "https://www.pagat.com/beating/podkidnoy_durak.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "wikipedia", "title": "Wikipedia: Durak", "url": "https://en.wikipedia.org/wiki/Durak", "role": "secondary", "accessed": "2026-12-12" }
+  ],
+  "players": { "counts": [2, 3, 4, 5, 6], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52", "remove": ["2C", "2D", "2H", "2S", "3C", "3D", "3H", "3S", "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S"] },
+  "orders": { "natural": ["6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [],
+  "rules": [
+    { "id": "DUK-1.1", "text": {"key": "rule.duk.1.1", "default": "Two to six players use 36 cards, ace (high) down to six in each suit. Each player receives six cards."} },
+    {
+      "id": "DUK-1.2",
+      "text": {
+        "key": "rule.duk.1.2",
+        "default": "The last card of the stock is turned face up and its suit is trump; it stays at the bottom of the stock and is the last card drawn. When six play there is no stock and the dealer's last card is shown to fix the trump suit."
+      }
+    },
+    {
+      "id": "DUK-1.3",
+      "text": {
+        "key": "rule.duk.1.3",
+        "default": "The player holding the lowest trump makes the first attack; if nobody holds a trump the player to the dealer's left does. The defender is always the player to the attacker's left."
+      }
+    },
+    { "id": "DUK-2.1", "text": {"key": "rule.duk.2.1", "default": "The attacker opens a bout by playing face up any one card, or two or more cards of the same rank together."} },
+    {
+      "id": "DUK-2.2",
+      "text": { "key": "rule.duk.2.2", "default": "The defender beats an attack card by playing a higher card of the same suit or, if the attack card is not a trump, any trump." }
+    },
+    {
+      "id": "DUK-2.3",
+      "text": {
+        "key": "rule.duk.2.3",
+        "default": "When every attack card so far has been beaten, the attacker, and after the attacker the player on the other side of the defender, may throw in another card, which must match the rank of a card already played in the bout. With four players the player opposite the defender may throw in as well. With five or six only the defender's two neighbours attack. The first attacker has priority, then the player to the defender's left, then the player opposite."
+      }
+    },
+    {
+      "id": "DUK-2.4",
+      "text": { "key": "rule.duk.2.4", "default": "A bout may have at most six attack cards, and never more than the number of cards the defender held when it began." }
+    },
+    {
+      "id": "DUK-3.1",
+      "text": {
+        "key": "rule.duk.3.1",
+        "default": "If the attackers have no more cards to add, or do not wish to, the defence has succeeded: the cards of the bout are put aside out of play and the defender makes the next attack."
+      }
+    },
+    {
+      "id": "DUK-3.2",
+      "text": {
+        "key": "rule.duk.3.2",
+        "default": "A defender who cannot or will not beat a card picks up. The attackers may first add further cards that the defender could have been given, within the limit."
+      }
+    },
+    {
+      "id": "DUK-3.3",
+      "text": {
+        "key": "rule.duk.3.3",
+        "default": "A defender who picks up takes every card of the bout into hand and misses the turn to attack: the next attack is made by the player to the defender's left."
+      }
+    },
+    {
+      "id": "DUK-4.1",
+      "text": {
+        "key": "rule.duk.4.1",
+        "default": "After each bout, players with fewer than six cards draw from the stock to make six: the first attacker first, then the other players in turn, and the defender last."
+      }
+    },
+    {
+      "id": "DUK-5.1",
+      "text": {
+        "key": "rule.duk.5.1",
+        "default": "Once the stock is empty, players who run out of cards drop out. The last player left holding cards is the fool and loses. If the last attack is beaten with the last card, nobody loses."
+      }
+    }
+  ],
+  "zones": [
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst" },
+    { "id": "stock", "scope": "shared", "visibility": "none", "ordered": true },
+    { "id": "attack", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "defence", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "out", "scope": "shared", "visibility": "none" }
+  ],
+  "vars": {
+    "result": { "scope": "seatMatch", "type": "int", "initial": "0" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "attacker": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "defender": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "first": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "taking": { "scope": "deal", "type": "bool", "initial": "false" },
+    "passes": { "scope": "deal", "type": "int", "initial": "0" },
+    "limit": { "scope": "deal", "type": "int", "initial": "6" },
+    "turnTo": { "scope": "deal", "type": "seat?", "initial": "null" }
+  },
+  "defs": {
+    "strength(c: card) -> int": "rankIndex('natural', c.rank)",
+    "beats(c: card, a: card) -> bool": "(c.suit == a.suit && strength(c) > strength(a)) || (c.suit == deal.trump && a.suit != deal.trump)",
+    "onTable() -> list<card>": "concat(zone('attack'), zone('defence'))",
+    "lowestTrumpHolders() -> list<seat>": "seats().filter(s, zone('hand', s).exists(c, c.suit == deal.trump && !seats().exists(p, zone('hand', p).exists(d, d.suit == deal.trump && strength(d) < strength(c)))))",
+    "firstAttacker() -> seat": "lowestTrumpHolders().size() > 0 ? lowestTrumpHolders()[0] : left(dealer, 1)",
+    "second() -> seat": "nextActive(left(deal.defender, 1))",
+    "throwers() -> list<seat>": "concat(concat(seats().filter(s, s == deal.attacker && zone('hand', s).size() > 0), seats().filter(s, s == second() && s != deal.attacker && s != deal.defender && zone('hand', s).size() > 0)), seats().filter(s, seats().size() <= 4 && s != deal.attacker && s != second() && s != deal.defender && zone('hand', s).size() > 0))",
+    "boutOver() -> bool": "deal.taking ? (zone('attack').size() >= deal.limit || throwers().size() == 0 || deal.passes >= throwers().size()) : (!(zone('attack').size() > zone('defence').size()) && zone('attack').size() > 0 && (zone('hand', deal.defender).size() == 0 || zone('attack').size() >= deal.limit || throwers().size() == 0 || deal.passes >= throwers().size()))"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "DUK-1.1",
+      "params": {
+        "source": "stock",
+        "packets": [{"to": "hand", "each": 6}],
+        "then": [
+          {
+            "if": "zone('stock').size() > 0",
+            "then": [{"set": "deal.trump", "to": "zone('stock')[0].suit"}, {"emit": "trumpCard", "data": {"card": "zone('stock')[0]"}}],
+            "else": [{"set": "deal.trump", "to": "zone('hand', dealer)[5].suit"}, {"emit": "trumpCard", "data": {"card": "zone('hand', dealer)[5]"}}],
+            "rule": "DUK-1.2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "DUK-2.1",
+      "before": [
+        { "set": "deal.attacker", "to": "firstAttacker()" },
+        { "set": "deal.defender", "to": "left(firstAttacker(), 1)" },
+        { "set": "deal.first", "to": "firstAttacker()" },
+        { "set": "deal.turnTo", "to": "firstAttacker()" }
+      ],
+      "params": {
+        "firstPlayer": "firstAttacker()",
+        "activeSeats": "seats().filter(s, zone('hand', s).size() > 0)",
+        "nextPlayer": "deal.turnTo",
+        "steps": [
+          {
+            "id": "act",
+            "actions": [
+              {
+                "id": "attack",
+                "allowed": "seat == deal.attacker && zone('attack').size() == 0",
+                "pick": [{"as": "cards", "from": "hand", "min": 1, "valid": "!cards.exists(c, c.rank != cards[0].rank) && cards.size() <= deal.limit"}],
+                "effects": [{"move": {"from": "hand", "to": "attack", "cards": "picked.cards"}}, {"set": "deal.passes", "to": "0"}]
+              },
+              {
+                "id": "beat",
+                "rule": "DUK-2.2",
+                "allowed": "seat == deal.defender && !deal.taking && zone('attack').size() > zone('defence').size()",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "beats(c, zone('attack')[zone('defence').size()])"}],
+                "effects": [{"move": {"from": "hand", "to": "defence", "cards": "picked.card"}}, {"set": "deal.passes", "to": "0"}]
+              },
+              {
+                "id": "pickUp",
+                "rule": "DUK-3.2",
+                "allowed": "seat == deal.defender && !deal.taking && zone('attack').size() > zone('defence').size()",
+                "effects": [{"set": "deal.taking", "to": "true"}, {"set": "deal.passes", "to": "0"}]
+              },
+              {
+                "id": "throwIn",
+                "rule": "DUK-2.3",
+                "allowed": "seat != deal.defender && zone('attack').size() > 0 && (deal.taking || !(zone('attack').size() > zone('defence').size())) && zone('attack').size() < deal.limit",
+                "pick": [{"as": "card", "from": "hand", "count": 1, "where": "onTable().exists(t, t.rank == c.rank)"}],
+                "effects": [{"move": {"from": "hand", "to": "attack", "cards": "picked.card"}}, {"set": "deal.passes", "to": "0"}]
+              },
+              {
+                "id": "pass",
+                "allowed": "seat != deal.defender && zone('attack').size() > 0 && (deal.taking || !(zone('attack').size() > zone('defence').size()))",
+                "effects": [{"add": "deal.passes", "value": "1"}]
+              }
+            ]
+          }
+        ],
+        "afterAction": [
+          {
+            "if": "boutOver()",
+            "then": [
+              {
+                "if": "deal.taking",
+                "then": [
+                  { "move": {"from": "attack", "to": {"zone": "hand", "seat": "deal.defender"}, "cards": "all"} },
+                  { "move": {"from": "defence", "to": {"zone": "hand", "seat": "deal.defender"}, "cards": "all"} }
+                ],
+                "else": [{"move": {"from": "attack", "to": "out", "cards": "all"}}, {"move": {"from": "defence", "to": "out", "cards": "all"}}],
+                "rule": "DUK-3.3"
+              },
+              {
+                "if": "left(deal.first, 0) != deal.defender",
+                "then": [
+                  {
+                    "move": {
+                      "from": "stock",
+                      "to": { "zone": "hand", "seat": "left(deal.first, 0)" },
+                      "cards": "top(zone('hand', left(deal.first, 0)).size() >= 6 ? 0 : 6 - zone('hand', left(deal.first, 0)).size())"
+                    }
+                  }
+                ]
+              },
+              {
+                "if": "left(deal.first, 1) != deal.defender",
+                "then": [
+                  {
+                    "move": {
+                      "from": "stock",
+                      "to": { "zone": "hand", "seat": "left(deal.first, 1)" },
+                      "cards": "top(zone('hand', left(deal.first, 1)).size() >= 6 ? 0 : 6 - zone('hand', left(deal.first, 1)).size())"
+                    }
+                  }
+                ]
+              },
+              {
+                "if": "left(deal.first, 2) != deal.defender",
+                "then": [
+                  {
+                    "move": {
+                      "from": "stock",
+                      "to": { "zone": "hand", "seat": "left(deal.first, 2)" },
+                      "cards": "top(zone('hand', left(deal.first, 2)).size() >= 6 ? 0 : 6 - zone('hand', left(deal.first, 2)).size())"
+                    }
+                  }
+                ]
+              },
+              {
+                "if": "left(deal.first, 3) != deal.defender",
+                "then": [
+                  {
+                    "move": {
+                      "from": "stock",
+                      "to": { "zone": "hand", "seat": "left(deal.first, 3)" },
+                      "cards": "top(zone('hand', left(deal.first, 3)).size() >= 6 ? 0 : 6 - zone('hand', left(deal.first, 3)).size())"
+                    }
+                  }
+                ]
+              },
+              {
+                "if": "left(deal.first, 4) != deal.defender",
+                "then": [
+                  {
+                    "move": {
+                      "from": "stock",
+                      "to": { "zone": "hand", "seat": "left(deal.first, 4)" },
+                      "cards": "top(zone('hand', left(deal.first, 4)).size() >= 6 ? 0 : 6 - zone('hand', left(deal.first, 4)).size())"
+                    }
+                  }
+                ]
+              },
+              {
+                "if": "left(deal.first, 5) != deal.defender",
+                "then": [
+                  {
+                    "move": {
+                      "from": "stock",
+                      "to": { "zone": "hand", "seat": "left(deal.first, 5)" },
+                      "cards": "top(zone('hand', left(deal.first, 5)).size() >= 6 ? 0 : 6 - zone('hand', left(deal.first, 5)).size())"
+                    }
+                  }
+                ]
+              },
+              {
+                "move": {
+                  "from": "stock",
+                  "to": { "zone": "hand", "seat": "deal.defender" },
+                  "rule": "DUK-4.1",
+                  "cards": "top(zone('hand', deal.defender).size() >= 6 ? 0 : 6 - zone('hand', deal.defender).size())"
+                }
+              },
+              { "set": "deal.attacker", "to": "deal.taking ? nextActive(left(deal.defender, 1)) : nextActive(deal.defender)" },
+              { "set": "deal.defender", "to": "nextActive(left(deal.attacker, 1))" },
+              { "set": "deal.first", "to": "deal.attacker" },
+              { "set": "deal.taking", "to": "false" },
+              { "set": "deal.passes", "to": "0" },
+              { "set": "deal.limit", "to": "zone('hand', deal.defender).size() < 6 ? zone('hand', deal.defender).size() : 6" },
+              { "set": "deal.turnTo", "to": "deal.attacker" }
+            ],
+            "else": [
+              {
+                "set": "deal.turnTo",
+                "to": "!deal.taking && zone('attack').size() > zone('defence').size() ? deal.defender : throwers()[deal.passes]"
+              }
+            ]
+          }
+        ],
+        "endWhen": "zone('stock').size() == 0 && zone('attack').size() == 0 && seats().filter(s, zone('hand', s).size() > 0).size() <= 1",
+        "onEnd": [{"forEach": "seat", "do": [{"set": "match.result[s]", "to": "zone('hand', s).size() > 0 ? 0 : 1"}]}]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "true", "rank": "descending(match.result)", "ties": "shared", "rule": "DUK-5.1" },
+  "display": { "layout": "circle", "scoreSheet": [], "showTrump": true },
+  "ai": { "profile": "beating.durak", "params": {} },
+  "teaching": { "lessons": ["duk.l1-beating", "duk.l2-throw-in"] }
+}

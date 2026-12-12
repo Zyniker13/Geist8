@@ -1,0 +1,267 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "russian-bank.standard",
+  "game": "russian-bank",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.russian-bank.name", "default": "Russian Bank" },
+  "summary": {
+    "key": "game.russian-bank.summary",
+    "default": "A competitive patience for two, also called Crapette. Both players build on shared foundations and houses from their own reserve and hand, and may load cards onto the opponent's piles. The first to get rid of every card wins."
+  },
+  "classification": { "pagat": "patience/crapette", "objective": "build-foundations", "tags": ["competitive-patience", "two-player", "foundations", "stop-call"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Russian Bank (Crapette)", "url": "https://www.pagat.com/patience/crapette.html", "role": "primary", "accessed": "2026-12-12" },
+    { "id": "denexa", "title": "Denexa Games: Russian Bank (Crapette)", "url": "https://www.denexa.com/?p=8354", "role": "secondary", "accessed": "2026-12-12" },
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Russian bank (card game)",
+      "url": "https://en.wikipedia.org/wiki/Russian_bank_(card_game)",
+      "role": "context",
+      "accessed": "2026-12-12"
+    }
+  ],
+  "players": { "counts": [2], "default": 2, "teams": "none" },
+  "deck": { "base": "french-52", "copies": 2 },
+  "orders": { "natural": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"] },
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 50,
+      "max": 1000,
+      "default": 300,
+      "label": { "key": "opt.russian-bank.target", "default": "Points for game" },
+      "rules": ["RB-7.1"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "RB-1.1",
+      "text": {
+        "key": "rule.rb.1.1",
+        "default": "Two players each have a pack of 52 cards. Each lays out a reserve of 13 cards with only the top card face up, and four face-up cards that start four houses, so that there are eight houses. The other 35 cards are the player's hand, held face down. Between the houses there is room for eight foundations."
+      }
+    },
+    { "id": "RB-1.2", "text": {"key": "rule.rb.1.2", "default": "The player whose top reserve card is lower plays first, the ace being lowest."} },
+    { "id": "RB-2.1", "text": {"key": "rule.rb.2.1", "default": "Each foundation starts with an ace and is built up in suit to the king."} },
+    {
+      "id": "RB-2.2",
+      "text": {
+        "key": "rule.rb.2.2",
+        "default": "On the houses, cards are built down in alternating colours, one card at a time. Any available card may be moved to an empty house."
+      }
+    },
+    {
+      "id": "RB-2.3",
+      "text": {
+        "key": "rule.rb.2.3",
+        "default": "The available cards are the top card of your reserve, the last card of each house and the card you have just turned from your hand. When the top reserve card is played the next one is turned up."
+      }
+    },
+    { "id": "RB-3.1", "text": {"key": "rule.rb.3.1", "default": "If the top card of your reserve fits a foundation you must move it there before anything else."} },
+    { "id": "RB-3.2", "text": {"key": "rule.rb.3.2", "default": "Any other available card that fits a foundation must be moved there before you make a different move."} },
+    { "id": "RB-3.3", "text": {"key": "rule.rb.3.3", "default": "While you have a reserve, every empty house must be filled before you turn a card from your hand."} },
+    {
+      "id": "RB-4.1",
+      "text": {
+        "key": "rule.rb.4.1",
+        "default": "When no move is compulsory you may turn the top card of your hand. If you play it you carry on; if you cannot or do not want to play it, you put it on your waste pile and your turn ends."
+      }
+    },
+    {
+      "id": "RB-4.2",
+      "text": {
+        "key": "rule.rb.4.2",
+        "default": "You may not play from your waste pile. When your hand is empty and you need a card, you turn your waste pile over, without shuffling, to make a new hand."
+      }
+    },
+    {
+      "id": "RB-5.1",
+      "text": {
+        "key": "rule.rb.5.1",
+        "default": "You may load an available card onto the top of your opponent's reserve or waste pile if it is of the same suit and one rank higher or lower."
+      }
+    },
+    {
+      "id": "RB-6.1",
+      "text": {
+        "key": "rule.rb.6.1",
+        "default": "The first player with no cards left in hand, waste pile and reserve wins and scores 30, plus 1 for each card in the opponent's hand and waste pile and 2 for each card in the opponent's reserve."
+      }
+    },
+    {
+      "id": "RB-6.2",
+      "text": {
+        "key": "rule.rb.6.2",
+        "default": "If neither player can continue, the cards are counted in the same way and the player with the lower count scores the difference. The game counts as blocked once both players have gone through every card of their hand and waste pile, turn after turn, without a card being played."
+      }
+    },
+    { "id": "RB-7.1", "text": {"key": "rule.rb.7.1", "default": "Games are played until a player reaches the points for game."} }
+  ],
+  "zones": [
+    { "id": "reserve", "scope": "seat", "visibility": "top", "ordered": true },
+    { "id": "hand", "scope": "seat", "visibility": "none", "ordered": true },
+    { "id": "turned", "scope": "seat", "visibility": "public", "capacity": 1 },
+    { "id": "waste", "scope": "seat", "visibility": "public", "ordered": true },
+    { "id": "h1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h5", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h6", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h7", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "h8", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f1", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f2", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f3", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f4", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f5", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f6", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f7", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "f8", "scope": "shared", "visibility": "public", "ordered": true }
+  ],
+  "vars": { "score": {"scope": "seatMatch", "type": "int", "initial": "0"}, "stuck": {"scope": "deal", "type": "int", "initial": "0"} },
+  "defs": {
+    "rv(c: card) -> int": "c.rank == 'A' ? 1 : rankIndex('natural', c.rank) + 2",
+    "red(c: card) -> bool": "c.suit == 'H' || c.suit == 'D'",
+    "fitsF(c: card, pile: list<card>) -> bool": "pile.size() == 0 ? c.rank == 'A' : (c.suit == last(pile).suit && rv(c) == rv(last(pile)) + 1)",
+    "fitsH(c: card, pile: list<card>) -> bool": "pile.size() == 0 || (red(c) != red(last(pile)) && rv(c) + 1 == rv(last(pile)))",
+    "fitsLoad(c: card, pile: list<card>) -> bool": "pile.size() > 0 && c.suit == last(pile).suit && (rv(c) == rv(last(pile)) + 1 || rv(c) + 1 == rv(last(pile)))",
+    "canFound(c: card) -> bool": "['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'].exists(z, fitsF(c, zone(z)))",
+    "topFits(z: zone, s: seat) -> bool": "zone(z, s).size() > 0 && canFound(last(zone(z, s)))",
+    "mustFound(s: seat) -> bool": "['reserve', 'turned', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8'].exists(z, topFits(z, s))",
+    "spaceToFill(s: seat) -> bool": "zone('reserve', s).size() > 0 && ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8'].exists(z, zone(z).size() == 0)",
+    "points(s: seat) -> int": "zone('hand', s).size() + zone('waste', s).size() + zone('turned', s).size() + 2 * zone('reserve', s).size()",
+    "cardsLeft(s: seat) -> int": "zone('hand', s).size() + zone('waste', s).size() + zone('turned', s).size() + zone('reserve', s).size()",
+    "idle(s: seat) -> int": "zone('hand', s).size() + zone('waste', s).size() + zone('turned', s).size()"
+  },
+  "setup": { "firstDealer": "randomCut", "dealerRotation": "alternate" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "RB-1.1",
+      "params": {
+        "packets": [
+          { "to": "reserve", "each": 13 },
+          { "to": "hand", "each": 35 },
+          { "to": "h1", "count": 1 },
+          { "to": "h2", "count": 1 },
+          { "to": "h3", "count": 1 },
+          { "to": "h4", "count": 1 },
+          { "to": "h5", "count": 1 },
+          { "to": "h6", "count": 1 },
+          { "to": "h7", "count": 1 },
+          { "to": "h8", "count": 1 }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "turn-play",
+      "rule": "RB-2.3",
+      "params": {
+        "firstPlayer": "rv(last(zone('reserve', left(dealer, 1)))) <= rv(last(zone('reserve', dealer))) ? left(dealer, 1) : dealer",
+        "steps": [
+          {
+            "id": "move",
+            "actions": [
+              {
+                "id": "toFoundation",
+                "rule": "RB-2.1",
+                "choose": [
+                  {
+                    "as": "from",
+                    "type": "zone",
+                    "of": ["reserve", "turned", "h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"],
+                    "where": "topFits(x, seat) && (x == 'reserve' || !topFits('reserve', seat))"
+                  },
+                  { "as": "to", "type": "zone", "of": ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"], "where": "fitsF(last(zone(chosen.from, seat)), zone(x))" }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "top(1)"}}, {"set": "deal.stuck", "to": "0"}],
+                "then": "repeatStep"
+              },
+              {
+                "id": "toHouse",
+                "rule": "RB-2.2",
+                "allowed": "!mustFound(seat)",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["reserve", "turned", "h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"], "where": "zone(x, seat).size() > 0" },
+                  {
+                    "as": "to",
+                    "type": "zone",
+                    "of": ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"],
+                    "where": "x != chosen.from && fitsH(last(zone(chosen.from, seat)), zone(x))"
+                  }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to"}, "cards": "top(1)"}}, {"set": "deal.stuck", "to": "0"}],
+                "then": "repeatStep"
+              },
+              {
+                "id": "load",
+                "rule": "RB-5.1",
+                "allowed": "!mustFound(seat)",
+                "choose": [
+                  { "as": "from", "type": "zone", "of": ["reserve", "turned", "h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"], "where": "zone(x, seat).size() > 0" },
+                  { "as": "to", "type": "zone", "of": ["reserve", "waste"], "where": "fitsLoad(last(zone(chosen.from, seat)), zone(x, left(seat, 1)))" }
+                ],
+                "effects": [{"move": {"from": {"ref": "chosen.from"}, "to": {"ref": "chosen.to", "seat": "left(seat, 1)"}, "cards": "top(1)"}}, {"set": "deal.stuck", "to": "0"}],
+                "then": "repeatStep"
+              },
+              {
+                "id": "turn",
+                "rule": "RB-4.1",
+                "allowed": "!mustFound(seat) && !spaceToFill(seat) && zone('turned', seat).size() == 0 && zone('hand', seat).size() + zone('waste', seat).size() > 0",
+                "effects": [
+                  { "if": "zone('hand', seat).size() == 0", "then": [{"move": {"from": "waste", "to": "hand", "cards": "reversed(all)"}}], "rule": "RB-4.2" },
+                  { "move": {"from": "hand", "to": "turned", "cards": "top(1)"} }
+                ],
+                "then": "repeatStep"
+              },
+              {
+                "id": "toWaste",
+                "rule": "RB-4.1",
+                "allowed": "!mustFound(seat) && zone('turned', seat).size() == 1",
+                "effects": [{"move": {"from": "turned", "to": "waste", "cards": "all"}}, {"add": "deal.stuck", "value": "1"}],
+                "then": "endTurn"
+              },
+              {
+                "id": "noPlay",
+                "rule": "RB-6.2",
+                "allowed": "!mustFound(seat) && zone('turned', seat).size() == 0 && zone('hand', seat).size() + zone('waste', seat).size() == 0",
+                "effects": [{"add": "deal.stuck", "value": "1"}],
+                "then": "endTurn"
+              }
+            ]
+          }
+        ],
+        "endWhen": "seats().exists(s, cardsLeft(s) == 0) || deal.stuck >= 2 * (idle(dealer) > idle(left(dealer, 1)) ? idle(dealer) : idle(left(dealer, 1))) + 2"
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          {
+            "forEach": "seat",
+            "do": [
+              { "let": "o", "be": "left(s, 1)" },
+              {
+                "if": "cardsLeft(s) == 0",
+                "then": [{"add": "match.score[s]", "value": "30 + points(o)", "rule": "RB-6.1"}],
+                "else": [{"if": "cardsLeft(o) > 0 && points(s) < points(o)", "then": [{"add": "match.score[s]", "value": "points(o) - points(s)", "rule": "RB-6.2"}]}]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "seats().exists(s, match.score[s] >= options.target)", "rank": "descending(match.score)", "ties": "impossible", "rule": "RB-7.1" },
+  "display": { "layout": "solitaire", "board": "russian-bank", "scoreSheet": ["score"] },
+  "ai": { "profile": "solitaire.russian-bank", "params": {} },
+  "teaching": { "lessons": ["rb.l1-draw-and-build", "rb.l2-stop-call"] }
+}

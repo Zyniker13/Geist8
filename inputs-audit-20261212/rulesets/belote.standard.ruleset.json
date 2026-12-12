@@ -1,0 +1,300 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "belote.standard",
+  "game": "belote",
+  "kind": "base",
+  "version": "2.0.1",
+  "engine": ">=1.0",
+  "name": { "key": "game.belote.name", "default": "Belote" },
+  "summary": {
+    "key": "game.belote.summary",
+    "default": "A French partnership point-trick game with 32 cards. A card is turned and a player takes it to fix trump or names another suit. The jack and nine of trumps are the top cards, and the taker's side must score more than the other side."
+  },
+  "classification": { "pagat": "jass/belote", "objective": "point-trick", "tags": ["trick-taking", "point-trick", "partnership", "piquet"] },
+  "sources": [
+    { "id": "pagat", "title": "Pagat: Belote", "url": "https://www.pagat.com/jass/belote.html", "role": "primary", "accessed": "2026-12-12" },
+    {
+      "id": "ffb",
+      "title": "FFB: Règlements de la belote avec ou sans annonce",
+      "url": "https://www.ffbelote.org/reglements-de-la-belote-avec-ou-sans-annonce/",
+      "role": "official",
+      "accessed": "2026-12-12"
+    },
+    {
+      "id": "ffb-rules",
+      "title": "FFB: Règles officielles de belote, version of 27 January 2016",
+      "url": "https://www.ffbelote.org/documents/regles-officielles-de-la-Belote-27-01-2016.pdf",
+      "role": "official",
+      "accessed": "2026-12-12"
+    }
+  ],
+  "players": { "counts": [4], "default": 4, "teams": "partnershipOpposite" },
+  "deck": { "base": "french-52", "remove": ["2C", "2D", "2H", "2S", "3C", "3D", "3H", "3S", "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S", "6C", "6D", "6H", "6S"] },
+  "orders": { "natural": ["7", "8", "9", "10", "J", "Q", "K", "A"], "plain": ["7", "8", "9", "J", "Q", "K", "10", "A"], "trump": ["7", "8", "Q", "K", "10", "A", "9", "J"] },
+  "options": [
+    { "id": "target", "type": "int", "min": 500, "max": 2000, "default": 1000, "label": {"key": "opt.belote.target", "default": "Points for game"}, "rules": ["BEL-6.1"] },
+    { "id": "declarations", "type": "bool", "default": true, "label": {"key": "opt.belote.declarations", "default": "Score declarations"}, "rules": ["BEL-4.1"] }
+  ],
+  "rules": [
+    {
+      "id": "BEL-1.1",
+      "text": {
+        "key": "rule.bel.1.1",
+        "default": "Four players in two fixed partnerships use 32 cards, ace down to seven in each suit. In France the game runs anticlockwise; here the turn passes to the left, which is the mirror image and plays the same."
+      }
+    },
+    { "id": "BEL-1.2", "text": {"key": "rule.bel.1.2", "default": "Each player receives five cards, three and then two, and the next card is turned face up."} },
+    {
+      "id": "BEL-1.3",
+      "text": {
+        "key": "rule.bel.1.3",
+        "default": "When a player has taken, that player receives the turned card and two more cards and every other player receives three, so that everyone holds eight."
+      }
+    },
+    {
+      "id": "BEL-2.1",
+      "text": {
+        "key": "rule.bel.2.1",
+        "default": "In the first round each player in turn, starting next to the dealer, either takes, which makes the suit of the turned card trump, or passes."
+      }
+    },
+    {
+      "id": "BEL-2.2",
+      "text": { "key": "rule.bel.2.2", "default": "If all four pass, there is a second round in which each player in turn may name any other suit as trump or pass." }
+    },
+    { "id": "BEL-2.3", "text": {"key": "rule.bel.2.3", "default": "If all four pass again, the cards are thrown in and the next player deals."} },
+    {
+      "id": "BEL-3.1",
+      "text": {
+        "key": "rule.bel.3.1",
+        "default": "In the trump suit the cards rank jack, nine, ace, ten, king, queen, eight, seven. In the other suits they rank ace, ten, king, queen, jack, nine, eight, seven."
+      }
+    },
+    { "id": "BEL-3.2", "text": {"key": "rule.bel.3.2", "default": "The player next to the dealer leads to the first trick. You must follow suit if you can."} },
+    { "id": "BEL-3.3", "text": {"key": "rule.bel.3.3", "default": "When trump is led you must play a higher trump than any already in the trick if you can."} },
+    {
+      "id": "BEL-3.4",
+      "text": {
+        "key": "rule.bel.3.4",
+        "default": "When you cannot follow suit and an opponent is winning the trick, you must play a trump, and a higher one than any trump already played if you can. If your partner is winning you may play any card."
+      }
+    },
+    {
+      "id": "BEL-3.5",
+      "text": {
+        "key": "rule.bel.3.5",
+        "default": "The highest trump wins the trick, or the highest card of the suit led if no trump was played. The winner leads to the next trick."
+      }
+    },
+    {
+      "id": "BEL-4.1",
+      "text": {
+        "key": "rule.bel.4.1",
+        "default": "Declarations are four of a kind (jacks 200, nines 150, aces, tens, kings or queens 100) and sequences in one suit of three (20), four (50) or five or more (100) cards in the order ace, king, queen, jack, ten, nine, eight, seven. A card counts in one declaration only. Only the side holding the best declaration scores, and it scores all of its declarations. A four of a kind beats any sequence, a longer sequence beats a shorter one, then the higher top card decides, then the sequence in trumps. If the best declarations of the two sides are still equal, no declarations count."
+      }
+    },
+    {
+      "id": "BEL-4.2",
+      "text": { "key": "rule.bel.4.2", "default": "The king and queen of trumps in one hand are belote and rebelote, worth 20 points to that side in every case." }
+    },
+    {
+      "id": "BEL-5.1",
+      "text": {
+        "key": "rule.bel.5.1",
+        "default": "Card points: trump jack 20, trump nine 14, each ace 11, ten 10, king 4, queen 3, plain jack 2. The last trick is worth 10, so there are 162 points in play."
+      }
+    },
+    {
+      "id": "BEL-5.2",
+      "text": {
+        "key": "rule.bel.5.2",
+        "default": "If the taker's side has more points than the other side, counting declarations and belote, each side scores what it made."
+      }
+    },
+    {
+      "id": "BEL-5.3",
+      "text": {
+        "key": "rule.bel.5.3",
+        "default": "If the taker's side has fewer points it is inside: the other side scores 162 plus the declarations of both sides and its own belote, and the taker's side keeps only its belote."
+      }
+    },
+    {
+      "id": "BEL-5.4",
+      "text": {
+        "key": "rule.bel.5.4",
+        "default": "A side that wins all eight tricks scores 252 for cards in place of 162, plus the declarations of both sides. The other side keeps only its belote."
+      }
+    },
+    {
+      "id": "BEL-5.5",
+      "text": {
+        "key": "rule.bel.5.5",
+        "default": "If the two sides are level, the other side scores its points at once and the taker's side scores nothing for the deal. Its points are set aside and go to the side that wins the next deal, on top of what that side scores. If the next deal is level too, its taker's points are set aside with them."
+      }
+    },
+    {
+      "id": "BEL-6.1",
+      "text": { "key": "rule.bel.6.1", "default": "The first side to reach the points for game wins. If both sides reach it on the same deal, the side with the higher score wins. If they are level, further deals are played until one side is ahead." }
+    }
+  ],
+  "zones": [
+    { "id": "stock", "scope": "shared", "visibility": "none" },
+    { "id": "upcard", "scope": "shared", "visibility": "public" },
+    { "id": "hand", "scope": "seat", "visibility": "owner", "sort": "bySuitThenRank" },
+    { "id": "trick", "scope": "shared", "visibility": "public", "ordered": true },
+    { "id": "taken", "scope": "team", "visibility": "public", "faceDown": true }
+  ],
+  "vars": {
+    "score": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "result": { "scope": "teamMatch", "type": "int", "initial": "0" },
+    "held": { "scope": "match", "type": "int", "initial": "0" },
+    "trump": { "scope": "deal", "type": "suit?", "initial": "null" },
+    "taker": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "lastWinner": { "scope": "deal", "type": "seat?", "initial": "null" },
+    "kq": { "scope": "seatDeal", "type": "int", "initial": "0" },
+    "cards": { "scope": "teamDeal", "type": "int", "initial": "0" },
+    "decl": { "scope": "teamDeal", "type": "int", "initial": "0" },
+    "bel": { "scope": "teamDeal", "type": "int", "initial": "0" }
+  },
+  "defs": {
+    "strength(c: card) -> int": "c.suit == deal.trump ? 100 + rankIndex('trump', c.rank) : rankIndex('plain', c.rank)",
+    "value(c: card) -> int": "c.rank == 'A' ? 11 : (c.rank == '10' ? 10 : (c.rank == 'K' ? 4 : (c.rank == 'Q' ? 3 : (c.rank == 'J' ? (c.suit == deal.trump ? 20 : 2) : (c.rank == '9' && c.suit == deal.trump ? 14 : 0)))))",
+    "topTrump() -> int": "trick.winningCard.suit == deal.trump ? strength(trick.winningCard) : -1",
+    "canGoOver(s: seat) -> bool": "zone('hand', s).exists(h, h.suit == deal.trump && strength(h) > topTrump())",
+    "total(t: team) -> int": "deal.cards[t] + deal.decl[t] + deal.bel[t]",
+    "hasSuit(s: seat, u: suit) -> bool": "zone('hand', s).exists(h, h.suit == u)"
+  },
+  "setup": { "firstDealer": "lowCut", "dealerRotation": "left" },
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "BEL-1.2",
+      "params": {
+        "packets": [{"to": "hand", "each": 3}, {"to": "hand", "each": 2}, {"to": "stock", "count": 12}],
+        "then": [{"move": {"from": "stock", "to": "upcard", "cards": "top(1)"}}]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          { "id": "take", "rule": "BEL-2.1", "calls": [{"id": "pass"}, {"id": "take", "sets": [{"set": "deal.trump", "to": "zone('upcard')[0].suit"}]}] },
+          {
+            "id": "name",
+            "rule": "BEL-2.2",
+            "calls": [{"id": "pass"}, {"id": "name", "param": "suit", "allowed": "param != zone('upcard')[0].suit", "sets": [{"set": "deal.trump", "to": "param"}]}]
+          }
+        ],
+        "onCall": [{"if": "call.id != 'pass'", "then": [{"set": "deal.taker", "to": "seat"}]}],
+        "endWhen": "deal.trump != null",
+        "allPass": { "action": "redealNextDealer", "rule": "BEL-2.3" }
+      }
+    },
+    {
+      "id": "complete",
+      "mechanic": "deal",
+      "rule": "BEL-1.3",
+      "params": {
+        "source": "stock",
+        "packets": [],
+        "then": [
+          { "move": {"from": "upcard", "to": "hand", "toSeat": "deal.taker", "cards": "all"} },
+          { "forEach": "seat", "do": [{"move": {"from": "stock", "to": "hand", "toSeat": "s", "cards": "top(s == deal.taker ? 2 : 3)"}}] }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "trump": "deal.trump",
+        "strength": "strength",
+        "follow": { "mustFollow": true, "rule": "BEL-3.2" },
+        "firstLeader": "left(dealer, 1)",
+        "firstLeaderRule": "BEL-3.2",
+        "playAllowed": {
+          "expr": "hasSuit(seat, trick.ledSuit) ? (trick.ledSuit != deal.trump || strength(c) > topTrump() || !canGoOver(seat)) : (team(trick.winningSeat) == team(seat) || !hasSuit(seat, deal.trump) || (c.suit == deal.trump && (strength(c) > topTrump() || !canGoOver(seat))))",
+          "otherwise": "any",
+          "rule": "BEL-3.4"
+        },
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "BEL-3.5",
+        "nextLeader": "winner",
+        "onTrickEnd": [
+          {
+            "forEach": "seat",
+            "do": [{"if": "playedBy(s)[0].suit == deal.trump && (playedBy(s)[0].rank == 'K' || playedBy(s)[0].rank == 'Q')", "then": [{"add": "deal.kq[s]", "value": "1"}]}]
+          },
+          { "set": "deal.lastWinner", "to": "trick.winner" },
+          { "move": {"from": "trick", "to": "taken", "toTeam": "team(trick.winner)", "cards": "all"} }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "params": {
+        "effects": [
+          { "let": "tt", "be": "team(deal.taker)" },
+          { "let": "ot", "be": "opponents(team(deal.taker))" },
+          {
+            "forEach": "team",
+            "do": [
+              { "set": "deal.cards[t]", "to": "zone('taken', t).map(c, value(c)).sum() + (team(deal.lastWinner) == t ? 10 : 0)", "rule": "BEL-5.1" },
+              { "set": "deal.decl[t]", "to": "options.declarations ? belote.declarations(dealtHands(), deal.trump, t) : 0", "rule": "BEL-4.1" },
+              { "set": "deal.bel[t]", "to": "seats().exists(s, team(s) == t && deal.kq[s] == 2) ? 20 : 0", "rule": "BEL-4.2" }
+            ]
+          },
+          {
+            "if": "tricksWon(tt) == 8",
+            "then": [
+              { "add": "match.score[tt]", "value": "252 + deal.decl[tt] + deal.decl[ot] + deal.bel[tt] + match.held", "rule": "BEL-5.4" },
+              { "add": "match.score[ot]", "value": "deal.bel[ot]" },
+              { "set": "match.held", "to": "0" }
+            ],
+            "else": [
+              {
+                "if": "tricksWon(ot) == 8",
+                "then": [
+                  { "add": "match.score[ot]", "value": "252 + deal.decl[tt] + deal.decl[ot] + deal.bel[ot] + match.held", "rule": "BEL-5.4" },
+                  { "add": "match.score[tt]", "value": "deal.bel[tt]" },
+                  { "set": "match.held", "to": "0" }
+                ],
+                "else": [
+                  {
+                    "if": "total(tt) > total(ot)",
+                    "then": [
+                      { "add": "match.score[tt]", "value": "total(tt) + match.held", "rule": "BEL-5.2" },
+                      { "add": "match.score[ot]", "value": "total(ot)" },
+                      { "set": "match.held", "to": "0" }
+                    ],
+                    "else": [
+                      {
+                        "if": "total(tt) == total(ot)",
+                        "then": [{"add": "match.score[ot]", "value": "total(ot)", "rule": "BEL-5.5"}, {"set": "match.held", "to": "match.held + total(tt)", "rule": "BEL-5.5"}],
+                        "else": [
+                          { "add": "match.score[ot]", "value": "162 + deal.decl[tt] + deal.decl[ot] + deal.bel[ot] + match.held", "rule": "BEL-5.3" },
+                          { "add": "match.score[tt]", "value": "deal.bel[tt]" },
+                          { "set": "match.held", "to": "0" }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          { "forEach": "team", "do": [{"if": "match.score[t] >= options.target && match.score[t] > match.score[opponents(t)]", "then": [{"set": "match.result[t]", "to": "1"}]}] }
+        ]
+      }
+    }
+  ],
+  "end": { "check": "afterDeal", "when": "teams().exists(t, match.result[t] == 1)", "rank": "descending(match.result)", "ties": "shared", "rule": "BEL-6.1" },
+  "display": { "layout": "table", "scoreSheet": ["score"], "showTrump": true },
+  "ai": { "profile": "trick.partnership", "params": {} },
+  "teaching": { "lessons": ["bel.l1-trump", "bel.l2-points", "bel.l3-belote"] }
+}
