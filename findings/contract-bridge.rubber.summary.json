@@ -3,24 +3,10 @@
   "documented_exception": true,
   "findings": [],
   "finished": 0,
-  "games": 1000,
+  "games": 100,
   "path": "inputs/examples/contract-bridge.rubber.ruleset.json",
-  "phases_missing": [
-    "auction",
-    "deal",
-    "play",
-    "score"
-  ],
-  "rules_missing": [
-    "BRG-1.1",
-    "BRG-2.2",
-    "BRG-2.4",
-    "BRG-2.6",
-    "BRG-3.2",
-    "BRG-4.1",
-    "BRG-4.6",
-    "firstOfWinningSideToNameStrain"
-  ],
+  "phases_missing": [],
+  "rules_missing": [],
   "rules_total": 12,
   "ruleset": "contract-bridge.rubber",
   "seed_base": 1

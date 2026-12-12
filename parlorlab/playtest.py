@@ -245,10 +245,17 @@ def _numeric(v: Any) -> bool:
 class _Runner:
     """Drives one game, checking as it goes."""
 
-    def __init__(self, doc: Mapping[str, Any], rng_seed: int, max_moves: int):
+    def __init__(
+        self,
+        doc: Mapping[str, Any],
+        rng_seed: int,
+        max_moves: int,
+        heuristic: bool = False,
+    ):
         self.doc = doc
         self.max_moves = max_moves
         self.rng_seed = rng_seed
+        self.heuristic = heuristic
         self.score_names = _score_like_vars(doc)
         self.pass_ok = _pass_ok(doc)
         self.rule_rec = RuleRecorder()
@@ -300,7 +307,12 @@ class _Runner:
                     ),
                 )
                 return GameRecord(self.rng_seed, i - 1, False, {})
-            mv = legal[rng.randrange(len(legal))]
+            if self.heuristic:
+                from .heuristic import heuristic_bid
+
+                mv = heuristic_bid(self.state, legal) or legal[rng.randrange(len(legal))]
+            else:
+                mv = legal[rng.randrange(len(legal))]
             before = _capture_scores(self.state, self.score_names)
             phase_before = self.state.phase_index
             deal_before = self.state.deal_index
@@ -491,6 +503,7 @@ def playtest_ruleset(
     games: int,
     seed: int,
     max_moves: int | None = None,
+    heuristic: bool = False,
 ) -> tuple[list[Finding], dict[str, Any]]:
     """Run `games` seeded games of the ruleset at `path`; return (findings, stats)."""
     doc = load_ruleset(path)
@@ -520,7 +533,7 @@ def playtest_ruleset(
     }
     for i in range(games):
         gseed = seed + i
-        runner = _Runner(doc, gseed, bound)
+        runner = _Runner(doc, gseed, bound, heuristic=heuristic)
         rec = runner.run()
         runner.rule_rec.uninstall()
         rule_rec_seen |= runner.rule_rec.seen
@@ -665,6 +678,7 @@ def run_all(
     games: int,
     seed: int,
     max_moves: int | None = None,
+    heuristic: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Playtest every ruleset in `directory` (plus inputs/examples)."""
     results: dict[str, dict[str, Any]] = {}
@@ -673,7 +687,7 @@ def run_all(
     paths = [Path(p) for p in sorted(glob(str(Path(directory) / "rulesets" / "*.ruleset.json")))]
     ex = [Path(p) for p in sorted(glob(str(Path(directory) / "examples" / "*.ruleset.json")))]
     for p in paths + ex:
-        findings, stats = playtest_ruleset(p, games, seed, max_moves)
+        findings, stats = playtest_ruleset(p, games, seed, max_moves, heuristic=heuristic)
         results[stats["ruleset"]] = stats
     return results
 
@@ -687,15 +701,24 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--games", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--max-moves", type=int, default=None)
+    ap.add_argument(
+        "--heuristic",
+        action="store_true",
+        help="bid with the seeded heuristic bidder (M22) instead of uniformly at random",
+    )
     ap.add_argument("--findings-dir", default="findings")
     ap.add_argument("--report", default=None, help="write the summary JSON here")
     args = ap.parse_args(argv)
     if not args.path:
         ap.error("a ruleset path is required")
     if args.all:
-        results = run_all(args.path, args.games, args.seed, args.max_moves)
+        results = run_all(
+            args.path, args.games, args.seed, args.max_moves, heuristic=args.heuristic
+        )
     else:
-        _f, stats = playtest_ruleset(args.path, args.games, args.seed, args.max_moves)
+        _f, stats = playtest_ruleset(
+            args.path, args.games, args.seed, args.max_moves, heuristic=args.heuristic
+        )
         results = {stats["ruleset"]: stats}
     out_dir = Path(args.findings_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

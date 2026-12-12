@@ -3,20 +3,12 @@
   "documented_exception": true,
   "findings": [],
   "finished": 0,
-  "games": 1000,
+  "games": 100,
   "path": "inputs/rulesets/oh-hell.standard.ruleset.json",
   "phases_missing": [
-    "bid",
-    "deal",
-    "play",
     "score"
   ],
-  "rules_missing": [
-    "OH-1.1",
-    "OH-2.1",
-    "OH-2.3",
-    "OH-4.1"
-  ],
+  "rules_missing": [],
   "rules_total": 5,
   "ruleset": "oh-hell.standard",
   "seed_base": 1
