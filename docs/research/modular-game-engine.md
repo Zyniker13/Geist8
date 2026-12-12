@@ -328,9 +328,8 @@ tests, the 0017/0049/0065 pattern).
 
 ## 8. Trials (reality check — scratch copies, never under inputs/)
 
-All trial files live in
-`~/.hermes/profiles/geist8/cache/scratch/modular-trials/` (external drive,
-per the scratch rule); `inputs/` was not touched. Commands run from the
+All trial files lived in a scratch directory outside the repository;
+`inputs/` was not touched. Commands run from the
 repository root with `uv run --frozen`.
 
 **Trial 1a — tweak an existing game as data only.** Copied
