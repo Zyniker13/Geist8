@@ -303,6 +303,13 @@ def _selected_cards(
     # expression that yields a card or a list of cards (e.g.
     # `shuffled(zone('discard').filter(c, c != top))`).
     if isinstance(spec, str):
+        # `all` names the source zone's whole card list (russian-bank writes
+        # `reversed(all)` and `cards: "all"`); resolve it against the move's
+        # from-zone before falling through to expression evaluation. The
+        # wrappers recurse into `_eval_cards_expr`, so `all` inside one is
+        # resolved there too.
+        if spec.strip() == "all":
+            return tuple(state.zones.cards_of(zone, owner))
         for wrapper in ("shuffled(", "reversed("):
             if spec.startswith(wrapper) and spec.endswith(")"):
                 inner = _eval_cards_expr(state, move, ctx, spec[len(wrapper) : -1], zone, owner)
@@ -330,9 +337,13 @@ def _eval_cards_expr(
     owner: Any,
 ) -> Any:
     """Evaluate a cards expression. `zone(...)`/`top` resolve against the
-    move's source zone when the expression names it implicitly."""
+    move's source zone when the expression names it implicitly. A bare `all`
+    inside a wrapper (`reversed(all)`) names the source zone's whole card
+    list, so it is resolved here before expression evaluation."""
     from .expr import evaluate_source
 
+    if src.strip() == "all":
+        return tuple(state.zones.cards_of(zone, owner))
     return evaluate_source(src, ctx)
 
 

@@ -96,6 +96,28 @@ def _seat_of(v: Any) -> Seat:
     return int(v)
 
 
+def _zone_of_card(state: GameState, card: str) -> Any:
+    """The zone id that holds `card`, preferring the player on turn's own zone.
+
+    A card id is not unique across a multi-deck game (spite-and-malice's two
+    decks hold two aces of diamonds), and the audited rulesets'
+    `available(c, seat)` reads `zoneOf(c) == 'hand'` for the card the seat on
+    turn is picking from its own hand — so the turn seat's seat-scoped zone
+    wins over a shared zone, and a shared zone wins over another seat's.
+    """
+    turn_seat = (state.mech.get("turn_play", {}) or {}).get("seat", 0)
+    for (zid, owner), zone in state.zones.entries.items():
+        if card in zone.cards and state.zones.scopes.get(zid) == "seat" and owner == turn_seat:
+            return zid
+    for (zid, _owner), zone in state.zones.entries.items():
+        if card in zone.cards and state.zones.scopes.get(zid) != "seat":
+            return zid
+    for (zid, _owner), zone in state.zones.entries.items():
+        if card in zone.cards:
+            return zid
+    return None
+
+
 def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameState, EvalContext]:
     """Build the expression environment for `state`. `let` bindings mutate the
     returned context's functions dict; the state comes back (possibly unchanged)."""
@@ -184,9 +206,22 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
         # layout(seat): the seat's face-down layout zone (golf GLF-4.1).
         "layout": lambda s: list(state.zones.cards_of("layout", int(s))),
         "zone": lambda zid, owner=None: list(
-            state.zones.cards_of(zid, int(owner) if owner is not None else None)
+            state.zones.cards_of(
+                str(zid),
+                # The owner may be a seat index, a bare `seat` name (the
+                # player on turn — russian-bank writes zone(chosen.from, seat)),
+                # or a seat expression; resolve anything non-int to the turn
+                # seat rather than crashing on int().
+                int(owner)
+                if isinstance(owner, int)
+                else (state.mech.get("turn_play", {}) or {}).get("seat", 0)
+                if owner is not None and not isinstance(owner, (int, str))
+                else int(owner)
+                if owner is not None
+                else None,
+            )
         ),
-        "pile": lambda s: list(state.zones.cards_of("pile", int(s))),
+        "pile": lambda s=None: list(state.zones.cards_of("pile", int(s))) if s is not None else [],
         "table": lambda: list(state.zones.cards_of("table", None)),
         "stock": lambda: list(state.zones.cards_of("stock", None)),
         "zoneCount": lambda zid, owner=None: len(
@@ -248,10 +283,7 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
             else []
         ),
         "concat": lambda a, b: (list(a) + list(b)) if isinstance(a, (list, tuple)) else [],
-        "zoneOf": lambda card: next(
-            (zid for (zid, owner), zone in state.zones.entries.items() if card in zone.cards),
-            None,
-        ),
+        "zoneOf": lambda card: _zone_of_card(state, card),
         "deck": lambda: list(deck_cards(state.ruleset.get("deck", {}))),
         "prevActive": lambda s: (int(s) - 1) % state.num_seats,
         "groups": lambda zid: [],  # grouped zones are not modelled
@@ -293,6 +325,10 @@ def _left(state: GameState) -> Any:
         step = n % state.num_seats
         if rotation == "right":
             step = -step
+        # `seat` may be a bare name (the player on turn — russian-bank writes
+        # left(seat, 1)); resolve a non-int to the turn seat.
+        if not isinstance(seat, int):
+            seat = (state.mech.get("turn_play", {}) or {}).get("seat", 0)
         return (int(seat) + step) % state.num_seats
 
     return fn

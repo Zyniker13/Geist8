@@ -191,10 +191,21 @@ def _cards_spec(
 def _pick_candidates(
     state: GameState, entry: Mapping[str, Any], turn: int, ctx: EvalContext
 ) -> list[str]:
-    """The cards a pick entry can draw from."""
+    """The cards a pick entry can draw from.
+
+    `from` is a zone id, a list of zone ids (spite-and-malice picks from the
+    hand, payoff and the four tableau piles at once), or a {zone, seat} /
+    {ref} spec.
+    """
     frm = entry.get("from")
-    zone_id, owner = _zone_owner(state, frm, turn)
-    cards = list(state.zones.cards_of(zone_id, owner))
+    if isinstance(frm, (list, tuple)):
+        cards: list[str] = []
+        for zid in frm:
+            zone_id, owner = _zone_owner(state, zid, turn)
+            cards.extend(state.zones.cards_of(zone_id, owner))
+    else:
+        zone_id, owner = _zone_owner(state, frm, turn)
+        cards = list(state.zones.cards_of(zone_id, owner))
     where = entry.get("where")
     if where:
         out = []
@@ -310,8 +321,14 @@ def _choose_candidates(
         kept = []
         for x in cands:
             inner = EvalContext(lookup=_chain(ctx.lookup, "x", x), functions=ctx.functions)
-            if _truthy(_eval(where, inner)):
-                kept.append(x)
+            try:
+                if _truthy(_eval(where, inner)):
+                    kept.append(x)
+            except Exception:
+                # A where that reads an unbound selection (e.g.
+                # `fitsC(picked.card, ...)` during choose enumeration, where no
+                # pick is bound yet) simply does not select this candidate.
+                continue
         cands = kept
     return cands
 
@@ -322,11 +339,23 @@ def _enumerate_chooses(
     turn: int,
     ctx: EvalContext,
 ) -> list[dict[str, Any]]:
+    """All legal selections for a step's choose list (capped deterministically).
+
+    Entries are evaluated IN ORDER, and each entry's `where`/`min`/`max` may
+    reference the names chosen by EARLIER entries (`chosen.from`): klondike's
+    toColumn picks `from`, then `n` with max `zone(chosen.from).size()`, then
+    `to` with a `where` over `chosen.from`. So each entry is evaluated against
+    the partial selection built so far, and the product is over the per-entry
+    options in order.
+    """
     per_entry: list[list[Any]] = []
+    chosen_so_far: dict[str, Any] = {}
     for entry in chooses:
-        cands = _choose_candidates(state, entry, turn, ctx)
-        lo = int(entry.get("min", 1))
-        hi = int(entry.get("max", 1))
+        # Bind the earlier choices so this entry's where/min/max can read them.
+        ctx_e = _bind_chosen(ctx, chosen_so_far)
+        cands = _choose_candidates(state, entry, turn, ctx_e)
+        lo = _choose_bound(entry.get("min"), 1, ctx_e)
+        hi = _choose_bound(entry.get("max"), 1, ctx_e)
         if lo == 1 and hi == 1:
             opts: list[Any] = list(cands)
         else:
@@ -337,7 +366,22 @@ def _enumerate_chooses(
         if not opts:
             return []
         per_entry.append(opts)
-    combos = list(itertools.product(*per_entry))
+        # For each candidate of THIS entry, later entries' `where`/min/max may
+        # read it (`chosen.from`). The product is over the per-entry option
+        # lists, so a later entry's candidates depend on which earlier candidate
+        # was taken: enumerate the product with backtracking instead of a flat
+        # cross-product, evaluating each entry's candidates against the partial
+        # selection taken so far.
+        name = str(entry.get("as", "value"))
+        chosen_so_far[name] = opts[0][0] if isinstance(opts[0], tuple) else opts[0]
+    # Flat product fast path: only valid when no entry's candidates depend on
+    # an earlier entry (the common case). Detect it by re-evaluating each
+    # entry's candidates against EVERY partial selection of the earlier ones;
+    # if any differ, fall back to the backtracking product.
+    if _chooses_are_independent(chooses, per_entry, state, turn, ctx):
+        combos = list(itertools.product(*per_entry))
+    else:
+        combos = _product_with_dependencies(chooses, state, turn, ctx)
     if len(combos) > _MAX_PICKS:
         combos = combos[:_MAX_PICKS]
     out = []
@@ -348,6 +392,114 @@ def _enumerate_chooses(
             sel[name] = list(val) if isinstance(val, tuple) else val
         out.append(sel)
     return out
+
+
+def _chooses_are_independent(
+    chooses: list[Mapping[str, Any]],
+    per_entry: list[list[Any]],
+    state: GameState,
+    turn: int,
+    ctx: EvalContext,
+) -> bool:
+    """True when no entry's candidate list depends on an earlier entry's value.
+
+    Re-evaluates each entry's candidates against the first partial selection
+    (the one recorded during enumeration) and against a second partial
+    selection (the last candidate of each earlier entry); if the candidate
+    lists differ, the entry is dependent.
+    """
+    chosen_a: dict[str, Any] = {}
+    chosen_b: dict[str, Any] = {}
+    for entry, opts in zip(chooses, per_entry, strict=True):
+        name = str(entry.get("as", "value"))
+        chosen_a[name] = opts[0][0] if isinstance(opts[0], tuple) else opts[0]
+        chosen_b[name] = opts[-1][0] if isinstance(opts[-1], tuple) else opts[-1]
+        ctx_a = _bind_chosen(ctx, chosen_a)
+        ctx_b = _bind_chosen(ctx, chosen_b)
+        if _choose_candidates(state, entry, turn, ctx_a) != _choose_candidates(
+            state, entry, turn, ctx_b
+        ):
+            return False
+        # Also compare min/max bounds.
+        if _choose_bound(entry.get("min"), 1, ctx_a) != _choose_bound(entry.get("min"), 1, ctx_b):
+            return False
+        if _choose_bound(entry.get("max"), 1, ctx_a) != _choose_bound(entry.get("max"), 1, ctx_b):
+            return False
+    return True
+
+
+def _product_with_dependencies(
+    chooses: list[Mapping[str, Any]],
+    state: GameState,
+    turn: int,
+    ctx: EvalContext,
+) -> list[tuple[Any, ...]]:
+    """Backtracking product: at each level, evaluate the entry's candidates
+    against the partial selection taken so far, and recurse."""
+    results: list[tuple[Any, ...]] = []
+
+    def recurse(level: int, chosen: dict[str, Any], acc: list[Any]) -> None:
+        if level == len(chooses):
+            results.append(tuple(acc))
+            return
+        entry = chooses[level]
+        ctx_e = _bind_chosen(ctx, chosen)
+        cands = _choose_candidates(state, entry, turn, ctx_e)
+        lo = _choose_bound(entry.get("min"), 1, ctx_e)
+        hi = _choose_bound(entry.get("max"), 1, ctx_e)
+        if lo == 1 and hi == 1:
+            options: list[Any] = list(cands)
+        else:
+            options = (
+                [tuple(combo) for combo in itertools.combinations(cands, lo)] if lo == hi else []
+            )
+            if hi > lo:
+                for k in range(lo + 1, hi + 1):
+                    options.extend(tuple(combo) for combo in itertools.combinations(cands, k))
+        name = str(entry.get("as", "value"))
+        for opt in options:
+            chosen[name] = opt
+            recurse(level + 1, chosen, acc + [opt])
+            del chosen[name]
+
+    recurse(0, {}, [])
+    return results
+
+
+def _bind_chosen(ctx: EvalContext, chosen: Mapping[str, Any]) -> EvalContext:
+    """A context that reads `chosen.<name>` (and bare `<name>` for the
+    chosen value) from `chosen`, delegating everything else. A choose entry's
+    `where` may also read `picked.<as>` (spite-and-malice's
+    fitsC(picked.card, ...)), so an empty `picked` is bound too — an unset
+    name reads as None rather than raising, which the `where` treats as
+    falsey (the action is simply unavailable for that pick)."""
+    base = ctx.lookup
+
+    def lookup(n: str) -> Any:
+        if n.startswith("chosen.") and n[len("chosen.") :] in chosen:
+            return chosen[n[len("chosen.") :]]
+        if n == "chosen":
+            return chosen
+        if n.startswith("picked."):
+            return None  # no pick bound during choose enumeration
+        if n == "picked":
+            return {}
+        return base(n)
+
+    return EvalContext(lookup=lookup, functions=ctx.functions, refresh=ctx.refresh)
+
+
+def _choose_bound(value: Any, default: int, ctx: EvalContext) -> int:
+    """A choose entry's min/max: a literal int, or an expression (which may
+    read `chosen.x` — klondike's toColumn max is zone(chosen.from).size())."""
+    if value is None:
+        return default
+    if isinstance(value, int):
+        return value
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return int(_eval(value, ctx))
 
 
 # ---------------------------------------------------------------- move gen
@@ -373,13 +525,20 @@ def _action_available(
     picks = action.get("pick") or []
     chooses = action.get("choose") or []
     if picks or chooses:
-        # At least one legal selection must exist.
-        if picks:
-            if not _enumerate_picks(state, picks, turn, ctx):
-                return False
+        # At least one legal selection must exist. A choose entry's `where`
+        # may read `picked.<as>` (spite-and-malice's fitsC(picked.card, ...)),
+        # so the picks are enumerated FIRST and the chooses are checked
+        # against each pick selection — an action is available when some
+        # (pick, choose) pair is legal.
+        pick_opts = _enumerate_picks(state, picks, turn, ctx) if picks else [{}]
+        if not pick_opts:
+            return False
         if chooses:
-            if not _enumerate_chooses(state, chooses, turn, ctx):
-                return False
+            for psel in pick_opts:
+                ctx_p = _make_sel_lookup_ctx(ctx, psel, {})
+                if _enumerate_chooses(state, chooses, turn, ctx_p):
+                    return True
+            return False
     return True
 
 
@@ -436,6 +595,27 @@ def _make_sel_lookup(ctx: EvalContext, picked: Mapping[str, Any], chosen: Mappin
         return base(n)
 
     return lookup
+
+
+def _make_sel_lookup_ctx(
+    ctx: EvalContext, picked: Mapping[str, Any], chosen: Mapping[str, Any]
+) -> EvalContext:
+    """A full EvalContext that reads `picked.<name>` / `chosen.<name>` (and
+    the bare `picked` / `chosen` dicts) from the given selections."""
+    base = ctx.lookup
+
+    def lookup(n: str) -> Any:
+        if n.startswith("picked.") and n[len("picked.") :] in picked:
+            return picked[n[len("picked.") :]]
+        if n.startswith("chosen.") and n[len("chosen.") :] in chosen:
+            return chosen[n[len("chosen.") :]]
+        if n == "picked":
+            return picked
+        if n == "chosen":
+            return chosen
+        return base(n)
+
+    return EvalContext(lookup=lookup, functions=ctx.functions, refresh=ctx.refresh)
 
 
 def _skip_step(state: GameState, phase: dict[str, Any]) -> list[dict[str, Any]]:

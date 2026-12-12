@@ -66,7 +66,17 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
         # Skip the deal phase itself; it already ran.
         state = _enter_first_action_phase(state)
         state = _on_phase_enter(state)
-        state = _check_end(state, after_deal=True)
+        # The audited catalogue's solitaire/stops games use end.when "true"
+        # with check afterDeal: the match ends AFTER the deal cycle's phases
+        # complete (the turn-play loop runs to its endWhen, onEnd writes the
+        # result, then the cycle ends). Checking end here — before any move —
+        # would finish the game at new_game. Only check end at the cycle start
+        # when the ruleset actually declares a condition that can hold before
+        # the first move (a real `when`, not the literal "true").
+        when = state.ruleset.get("end", {}).get("when", "false")
+        check = state.ruleset.get("end", {}).get("check", "afterDeal")
+        if not (str(when) == "true" and check == "afterDeal"):
+            state = _check_end(state, after_deal=True)
         if state.finished:
             return state
         # A deal that starts with no legal move (a solitaire.turn phase

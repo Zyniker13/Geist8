@@ -609,13 +609,19 @@ def _load_defs(state: GameState, ctx: Any) -> None:
                 from .expr import EvalContext
 
                 base = ctx.lookup
+                # A def's parameter names shadow the global functions of the
+                # same name INSIDE the body: klondike's fitsF(c, pile) reads
+                # `pile.size()`, and the builtin `pile(seat)` function would
+                # otherwise win the name lookup (evaluate checks functions
+                # before lookup) and return a function instead of the pile.
+                local_fns = {k: v for k, v in ctx.functions.items() if k not in bind}
 
                 def lookup(n: str) -> Any:
                     if n in bind:
                         return bind[n]
                     return base(n)
 
-                inner = EvalContext(lookup=lookup, functions=ctx.functions)
+                inner = EvalContext(lookup=lookup, functions=local_fns)
                 return evaluate(parse(_balance_parens(body)), inner)
 
             return fn
