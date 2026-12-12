@@ -1,0 +1,39 @@
+{
+  "michigan.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [
+      {
+        "check": "end-bound",
+        "detail": "not finished within 20000 moves",
+        "key": "end-bound@20000:not finished within 20000 moves",
+        "log_tail": [],
+        "moves": 20000,
+        "rule": "",
+        "ruleset_id": "michigan.standard",
+        "seed": 3
+      }
+    ],
+    "finished": 978,
+    "games": 1000,
+    "path": "proposed-rulesets/0037/michigan.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [
+      "P1-1.1",
+      "P1-2.1",
+      "P1-3.1",
+      "P1-4.1",
+      "P2-1.1",
+      "P2-2.1",
+      "P2-3.1",
+      "P2-4.1",
+      "P3-1.1",
+      "P3-2.1",
+      "P3-3.1",
+      "P3-4.1"
+    ],
+    "rules_total": 12,
+    "ruleset": "michigan.standard",
+    "seed_base": 1
+  }
+}
