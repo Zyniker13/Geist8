@@ -1,0 +1,26 @@
+{
+  "preferans.standard": {
+    "bound": 20000,
+    "documented_exception": false,
+    "findings": [
+      {
+        "check": "end-bound",
+        "detail": "not finished within 20000 moves",
+        "key": "end-bound@20000:not finished within 20000 moves",
+        "log_tail": [],
+        "moves": 20000,
+        "rule": "",
+        "ruleset_id": "preferans.standard",
+        "seed": 1
+      }
+    ],
+    "finished": 6,
+    "games": 50,
+    "path": "proposed-rulesets/0024/preferans.ruleset.json",
+    "phases_missing": [],
+    "rules_missing": [],
+    "rules_total": 6,
+    "ruleset": "preferans.standard",
+    "seed_base": 1
+  }
+}

@@ -115,6 +115,10 @@ def _dummy_spec(state: GameState, params: dict[str, Any]) -> dict[str, Any] | No
     state2, ctx = build_ctx(state)
     _load_defs(state, ctx)
     controller = evaluate_source(str(spec.get("controlledBy", "")), ctx)
+    if controller is None:
+        # No controller (Preferans: no whister was named, so no play in the
+        # light) — the dummy is inert this deal.
+        return None
     if "seats" in spec:
         seats = [int(evaluate_source(str(s), ctx)) for s in spec["seats"]]
     else:

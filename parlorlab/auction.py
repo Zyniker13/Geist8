@@ -435,8 +435,15 @@ def _close_auction(state: Any, params: dict[str, Any]) -> Any:
         bids = state.vars["seat"].get("bid", {})
         best_seat, best_bid = None, 0
         for entry in state.log:
-            if entry.get("event") == "call" and entry.get("call", "").startswith("bid"):
-                seat, amount = entry["seat"], int(entry["call"][3:])
+            call_name = entry.get("call", "")
+            if entry.get("event") == "call" and call_name.startswith("bid"):
+                # The call name is "bid<N>" for a ladder bid; a numericBid
+                # call may be named plainly "bid" (Preferans), whose amount
+                # is not in the name — skip those (the bid var carries it).
+                digits = call_name[3:]
+                if not digits.isdigit():
+                    continue
+                seat, amount = entry["seat"], int(digits)
                 if amount >= best_bid:
                     best_seat, best_bid = seat, amount
         if best_seat is None and bids:

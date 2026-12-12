@@ -1,0 +1,234 @@
+{
+  "format": "parlor.ruleset/1",
+  "id": "preferans.standard",
+  "game": "preferans",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {"key": "game.preferans.name", "default": "Preferans"},
+  "summary": {
+    "key": "game.preferans.summary",
+    "default": "A three-player preference/auction trick game on the 32-card Piquet pack: a 6-to-10 trick bid plus trump names the soloist, the declarer takes the talon and discards, the defenders may whist (one playing both hands in the light), and the hand scores in whist, pool, and dump points against the defenders' quota; the first to the target wins."
+  },
+  "classification": {
+    "pagat": "outplay/trick-taking/preference/preferans",
+    "objective": "fulfill-contract",
+    "tags": ["trick-taking", "three-player", "auction", "whist", "play-in-the-light", "piquet-deck", "quota"]
+  },
+  "sources": [
+    {"id": "wikipedia", "title": "Wikipedia: Preferans", "url": "https://en.wikipedia.org/wiki/Preferans", "role": "primary"},
+    {"id": "decision", "title": "Catalogue decision 0024", "url": "https://example.com/decision-0024", "role": "context"}
+  ],
+  "players": {"counts": [3], "default": 3, "teams": "none"},
+  "deck": {
+    "base": "french-52",
+    "remove": [
+      "2C", "2D", "2H", "2S", "3C", "3D", "3H", "3S",
+      "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S",
+      "6C", "6D", "6H", "6S"
+    ]
+  },
+  "orders": {"natural": ["A", "K", "Q", "J", "10", "9", "8", "7"]},
+  "options": [
+    {
+      "id": "target",
+      "type": "int",
+      "min": 300,
+      "max": 900,
+      "default": 600,
+      "label": {"key": "opt.preferans.target", "default": "Game points to win"},
+      "rules": ["PF-6.1"]
+    }
+  ],
+  "rules": [
+    {"id": "PF-1.1", "text": {"key": "rule.pf.1.1", "default": "Ten cards are dealt to each of the three players in batches of two; the remaining two form the talon. Aces are high, tens in their natural position."}},
+    {"id": "PF-2.1", "text": {"key": "rule.pf.2.1", "default": "Beginning with the eldest hand, players bid a number of tricks 6 to 10 plus a trump suit (spades < clubs < diamonds < hearts < no-trumps); the highest bidder is the soloist. The eldest hand may open at the current high; a passed player may not bid again."}},
+    {"id": "PF-3.1", "text": {"key": "rule.pf.3.1", "default": "The soloist shows the two talon cards to the defenders, adds them to their hand, and discards two face down. The defenders then whist or pass in turn; a whister may play in the light, playing both defenders' hands face-up."}},
+    {"id": "PF-4.1", "text": {"key": "rule.pf.4.1", "default": "Ten tricks are played; the highest trump wins, else the highest card of the led suit; the winner leads next. The defenders have a quota — 4 tricks against a 6-bid, 2 against a 7, 1 against 8 or more."}},
+    {"id": "PF-5.1", "text": {"key": "rule.pf.5.1", "default": "Scoring (Sochi): the declarer wins the contract value in pool points for making it, or loses it times the undertricks in dump points; a whister is paid the contract value in whist points for each trick the defenders win; failing the quota, the whisters pay dump points. The first player to the target wins."}},
+    {"id": "PF-6.1", "text": {"key": "rule.pf.6.1", "default": "The first player to reach the target wins the game."}}
+  ],
+  "zones": [
+    {"id": "hand", "scope": "seat", "visibility": "owner", "sort": "trumpFirst"},
+    {"id": "talon", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "discard", "scope": "shared", "visibility": "public", "faceDown": true},
+    {"id": "trick", "scope": "shared", "visibility": "public", "ordered": true},
+    {"id": "taken", "scope": "seat", "visibility": "public", "faceDown": true}
+  ],
+  "vars": {
+    "score": {"scope": "seatMatch", "type": "int", "initial": "0"},
+    "bid": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "tricksWon": {"scope": "seatDeal", "type": "int", "initial": "0"},
+    "defTricks": {"scope": "deal", "type": "int", "initial": "0"},
+    "declarer": {"scope": "deal", "type": "seat?", "initial": "null"},
+    "contractBid": {"scope": "deal", "type": "int?", "initial": "null"},
+    "contractTrump": {"scope": "deal", "type": "suit?", "initial": "null"},
+    "whist0": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "whist1": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "whist2": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "whisted": {"scope": "seatDeal", "type": "bool", "initial": "false"},
+    "whistDone": {"scope": "deal", "type": "bool", "initial": "false"},
+    "whistCount": {"scope": "deal", "type": "int", "initial": "0"},
+    "whisterSeat": {"scope": "deal", "type": "seat?", "initial": "null"}
+  },
+  "defs": {
+    "trumpSuit() -> suit?": "deal.contractTrump",
+    "strength(c: card) -> int": "trumpSuit() != null && c.suit == trumpSuit() ? 100 + rankIndex('natural', c.rank) : rankIndex('natural', c.rank)",
+    "isWhister(s: seat) -> bool": "deal.whisted[s]",
+    "quota() -> int": "deal.contractBid == 6 ? 4 : deal.contractBid == 7 ? 2 : 1"
+  },
+  "setup": {"dealerRotation": "left", "firstDealer": "random"},
+  "phases": [
+    {
+      "id": "deal",
+      "mechanic": "deal",
+      "rule": "PF-1.1",
+      "params": {
+        "packets": [
+          {"to": "hand", "each": 10, "faceDown": true},
+          {"to": "talon", "count": 2, "faceDown": true}
+        ]
+      }
+    },
+    {
+      "id": "bid",
+      "mechanic": "auction.rounds",
+      "rule": "PF-2.1",
+      "params": {
+        "firstBidder": "left(dealer, 1)",
+        "rounds": [
+          {
+            "id": "bid",
+            "calls": [
+              {"id": "pass", "allowed": "deal.bid[seat] == 0", "sets": [{"set": "deal.bid[seat]", "to": "0"}]},
+              {
+                "id": "bid",
+                "kind": "numericBid",
+                "min": 6,
+                "max": 10,
+                "suits": ["S", "C", "D", "H", "NT"],
+                "sets": [
+                  {"set": "deal.bid[seat]", "to": "call.count"},
+                  {"set": "deal.declarer", "to": "seat"},
+                  {"set": "deal.contractBid", "to": "call.count"},
+                  {"set": "deal.contractTrump", "to": "call.suit"}
+                ]
+              }
+            ]
+          },
+          {
+            "id": "whist",
+            "rotateTo": "left(dealer, 1)",
+            "skipWhen": "seat == deal.declarer",
+            "calls": [
+              {
+                "id": "whist",
+                "sets": [
+                  {"set": "deal.whisted[seat]", "to": "true"},
+                  {"set": "deal.whisterSeat", "to": "seat"}
+                ]
+              },
+              {"id": "noWhist", "sets": []}
+            ]
+          }
+        ],
+        "allPass": {"action": "redeal"}
+      }
+    },
+    {
+      "id": "talon",
+      "mechanic": "exchange.kitty",
+      "rule": "PF-3.1",
+      "when": "deal.declarer != null",
+      "params": {
+        "seat": "deal.declarer",
+        "take": "talon",
+        "discardTo": "discard"
+      }
+    },
+    {
+      "id": "play",
+      "mechanic": "trick-play",
+      "rule": "PF-4.1",
+      "params": {
+        "tricks": "untilHandsEmpty",
+        "activeSeats": "seats()",
+        "trump": "trumpSuit()",
+        "strength": "strength",
+        "follow": {"mustFollow": true, "rule": "PF-4.1"},
+        "firstLeader": "left(dealer, 1)",
+        "winner": "highestTrumpElseLedSuit",
+        "winnerRule": "PF-4.1",
+        "nextLeader": "winner",
+        "dummy": {
+          "seats": ["left(dealer, 1)", "left(dealer, 2)"],
+          "controlledBy": "deal.whisterSeat",
+          "revealAfter": "openingLead"
+        },
+        "onTrickEnd": [
+          {"move": {"from": "trick", "to": "taken", "toSeat": "trick.winner", "cards": "all"}},
+          {"add": "deal.tricksWon[trick.winner]", "value": "1"},
+          {
+            "if": "trick.winner != deal.declarer",
+            "then": [{"add": "deal.defTricks", "value": "1"}]
+          }
+        ]
+      }
+    },
+    {
+      "id": "score",
+      "mechanic": "score",
+      "rule": "PF-5.1",
+      "params": {
+        "effects": [
+          {
+            "if": "deal.contractBid != null && deal.declarer != null",
+            "then": [
+              {
+                "let": "made",
+                "be": "deal.tricksWon[deal.declarer] >= deal.contractBid"
+              },
+              {
+                "if": "made",
+                "then": [
+                  {"add": "match.score[deal.declarer]", "value": "deal.contractBid * 10", "rule": "PF-5.1"}
+                ],
+                "else": [
+                  {"add": "match.score[deal.declarer]", "value": "-1 * deal.contractBid * 10", "rule": "PF-5.1"}
+                ]
+              },
+              {
+                "if": "deal.defTricks >= quota()",
+                "then": [],
+                "else": [
+                  {"forEach": "s", "do": [
+                    {"if": "isWhister(s)", "then": [
+                      {"add": "match.score[s]", "value": "-1 * deal.contractBid * 10", "rule": "PF-5.1"}
+                    ]}
+                  ]}
+                ]
+              },
+              {
+                "forEach": "s",
+                "do": [
+                  {"if": "isWhister(s) && s != deal.declarer", "then": [
+                    {"add": "match.score[s]", "value": "deal.defTricks * deal.contractBid", "rule": "PF-5.1"}
+                  ]}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "end": {
+    "check": "afterDeal",
+    "when": "seats().exists(p, match.score[p] >= options.target)",
+    "rank": "descending(match.score)",
+    "ties": "impossible",
+    "rule": "PF-6.1"
+  },
+  "display": {"layout": "three-players", "scoreSheet": ["score"]},
+  "ai": {"profile": "random", "params": {}}
+}
