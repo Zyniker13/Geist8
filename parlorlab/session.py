@@ -40,7 +40,8 @@ def session_part_index(state: GameState) -> int:
 
 def session_part(state: GameState) -> Mapping[str, Any]:
     parts = state.mech.get("session_parts") or []
-    return parts[session_part_index(state)]
+    part: Mapping[str, Any] = parts[session_part_index(state)]
+    return part
 
 
 def new_session_game(
@@ -120,7 +121,7 @@ def legal_session_moves(state: GameState) -> list[dict[str, Any]]:
 def _part_state(state: GameState) -> GameState:
     """The underlying GameState of the current part (the session state carries
     the part's state in mech["session_state"])."""
-    inner = state.mech.get("session_state")
+    inner: GameState | None = state.mech.get("session_state")
     if inner is None:
         raise SessionError("session state has no current part")
     return inner
@@ -145,7 +146,7 @@ def apply_session(
 
 def _rng_from_session(state: GameState) -> random.Random:
     rng = random.Random()
-    rng.setstate(tuple(state.rng_state))  # type: ignore[arg-type]
+    rng.setstate(tuple(state.rng_state))
     return rng
 
 

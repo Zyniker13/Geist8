@@ -1,0 +1,821 @@
+{
+  "format": "parlor.session/1",
+  "id": "michigan.standard",
+  "game": "michigan",
+  "kind": "base",
+  "version": "1.0.0",
+  "engine": ">=1.0",
+  "name": {
+    "key": "game.michigan.name",
+    "default": "Michigan / Tripoli"
+  },
+  "summary": {
+    "key": "game.michigan.summary",
+    "default": "A three-part session on the French 52: each part deals, runs a pay-card collection or a poker round, then plays a stops game \u2014 build runs up each suit, the next higher card must play, the last player to play leads on \u2014 and the first empty hand wins the kitty. The overall winner is the combined score of all three parts."
+  },
+  "classification": {
+    "pagat": "stops/layout/three-in-one/michigan-tripoli",
+    "objective": "race-to-empty",
+    "tags": [
+      "stops",
+      "matching",
+      "three-part-session",
+      "poker",
+      "pay-cards"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pagat",
+      "title": "Pagat: Tripoli / Rummoli",
+      "url": "https://www.pagat.com/stops/3in1.html",
+      "role": "primary"
+    },
+    {
+      "id": "wikipedia",
+      "title": "Wikipedia: Newmarket (card game)",
+      "url": "https://en.wikipedia.org/wiki/Newmarket_(card_game)",
+      "role": "context"
+    }
+  ],
+  "players": {
+    "counts": [
+      4
+    ],
+    "default": 4,
+    "teams": "none"
+  },
+  "deck": {
+    "base": "french-52"
+  },
+  "orders": {
+    "natural": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "J",
+      "Q",
+      "K",
+      "A"
+    ]
+  },
+  "options": [],
+  "rules": [
+    {
+      "id": "MI-1.1",
+      "text": {
+        "key": "rule.mi.1.1",
+        "default": "Each part deals eight cards to every seat plus a four-card spare; the dealer may take the spare unseen."
+      }
+    },
+    {
+      "id": "MI-2.1",
+      "text": {
+        "key": "rule.mi.2.1",
+        "default": "A poker round: each seat may bet or check; after betting everyone folds, calls, or raises; the last player in takes the pot."
+      }
+    },
+    {
+      "id": "MI-3.1",
+      "text": {
+        "key": "rule.mi.3.1",
+        "default": "The stops play: the leader leads any suit's lowest card; the holder of the next higher card of that suit must play it; play runs up the suit until the ace or a stop, then the last player to play leads on."
+      }
+    },
+    {
+      "id": "MI-3.2",
+      "text": {
+        "key": "rule.mi.3.2",
+        "default": "A seat that cannot act passes the lead to its left; the play ends when no one can lead a different suit."
+      }
+    },
+    {
+      "id": "MI-4.1",
+      "text": {
+        "key": "rule.mi.4.1",
+        "default": "The first player to empty their hand ends the part and wins the kitty plus one chip per card each opponent holds."
+      }
+    },
+    {
+      "id": "MI-5.1",
+      "text": {
+        "key": "rule.mi.5.1",
+        "default": "The overall winner is the seat with the highest combined score across the three parts."
+      }
+    }
+  ],
+  "parts": [
+    {
+      "format": "parlor.ruleset/1",
+      "id": "michigan-p1.standard",
+      "game": "michigan",
+      "kind": "base",
+      "version": "1.0.0",
+      "engine": ">=1.0",
+      "name": {
+        "key": "game.michigan.p1.name",
+        "default": "Michigan Part 1"
+      },
+      "summary": {
+        "key": "game.michigan.p1.summary",
+        "default": "Deal, a poker round, then the stops play."
+      },
+      "classification": {
+        "pagat": "stops/layout",
+        "objective": "race-to-empty",
+        "tags": [
+          "stops"
+        ]
+      },
+      "sources": [
+        {
+          "id": "pagat",
+          "title": "Pagat: Tripoli",
+          "url": "https://www.pagat.com/stops/3in1.html",
+          "role": "primary"
+        }
+      ],
+      "players": {
+        "counts": [
+          4
+        ],
+        "default": 4,
+        "teams": "none"
+      },
+      "deck": {
+        "base": "french-52"
+      },
+      "orders": {
+        "natural": [
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "J",
+          "Q",
+          "K",
+          "A"
+        ]
+      },
+      "options": [],
+      "rules": [
+        {
+          "id": "P1-1.1",
+          "text": {
+            "key": "rule.p1.1.1",
+            "default": "Deal eight to each seat plus a four-card spare; the dealer may take the spare unseen."
+          }
+        },
+        {
+          "id": "P1-2.1",
+          "text": {
+            "key": "rule.p1.2.1",
+            "default": "A poker round: bet or check; after a bet, fold, call, or raise."
+          }
+        },
+        {
+          "id": "P1-3.1",
+          "text": {
+            "key": "rule.p1.3.1",
+            "default": "The stops play: run up each suit, the next higher card must play, the last player to play leads on."
+          }
+        },
+        {
+          "id": "P1-4.1",
+          "text": {
+            "key": "rule.p1.4.1",
+            "default": "The first empty hand wins the part."
+          }
+        }
+      ],
+      "zones": [
+        {
+          "id": "hand",
+          "scope": "seat",
+          "visibility": "owner"
+        },
+        {
+          "id": "spare",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        },
+        {
+          "id": "discard",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        },
+        {
+          "id": "stock",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        }
+      ],
+      "vars": {
+        "score": {
+          "scope": "seatMatch",
+          "type": "int",
+          "initial": "0"
+        },
+        "pot": {
+          "scope": "deal",
+          "type": "int",
+          "initial": "0"
+        },
+        "bet": {
+          "scope": "seatDeal",
+          "type": "int",
+          "initial": "0"
+        }
+      },
+      "defs": {},
+      "setup": {
+        "dealerRotation": "left",
+        "firstDealer": "random"
+      },
+      "phases": [
+        {
+          "id": "deal",
+          "mechanic": "deal",
+          "rule": "P1-1.1",
+          "params": {
+            "packets": [
+              {
+                "to": "hand",
+                "each": 8
+              },
+              {
+                "to": "spare",
+                "count": 4
+              },
+              {
+                "to": "stock",
+                "count": 16
+              }
+            ]
+          }
+        },
+        {
+          "id": "poker",
+          "mechanic": "auction.rounds",
+          "rule": "P1-2.1",
+          "params": {
+            "firstBidder": "left(dealer, 1)",
+            "rounds": [
+              {
+                "id": "poker",
+                "calls": [
+                  {
+                    "id": "check",
+                    "sets": [
+                      {
+                        "set": "deal.bet[seat]",
+                        "to": "0"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "bet",
+                    "sets": [
+                      {
+                        "set": "deal.bet[seat]",
+                        "to": "1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "allPass": {
+              "action": "continue"
+            }
+          }
+        },
+        {
+          "id": "play",
+          "mechanic": "stops.play",
+          "rule": "P1-3.1",
+          "params": {
+            "firstLeader": "left(dealer, 1)"
+          }
+        },
+        {
+          "id": "score",
+          "mechanic": "score",
+          "rule": "P1-4.1",
+          "params": {
+            "effects": [
+              {
+                "forEach": "s",
+                "do": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "10 * (13 - handCount(s))"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "end": {
+        "check": "afterDeal",
+        "when": "seats().exists(s, handCount(s) == 0)",
+        "rank": "descending(match.score)",
+        "ties": "impossible"
+      },
+      "display": {
+        "layout": "around-table"
+      },
+      "ai": {
+        "profile": "random",
+        "params": {}
+      }
+    },
+    {
+      "format": "parlor.ruleset/1",
+      "id": "michigan-p2.standard",
+      "game": "michigan",
+      "kind": "base",
+      "version": "1.0.0",
+      "engine": ">=1.0",
+      "name": {
+        "key": "game.michigan.p2.name",
+        "default": "Michigan Part 2"
+      },
+      "summary": {
+        "key": "game.michigan.p2.summary",
+        "default": "Deal, a poker round, then the stops play."
+      },
+      "classification": {
+        "pagat": "stops/layout",
+        "objective": "race-to-empty",
+        "tags": [
+          "stops"
+        ]
+      },
+      "sources": [
+        {
+          "id": "pagat",
+          "title": "Pagat: Tripoli",
+          "url": "https://www.pagat.com/stops/3in1.html",
+          "role": "primary"
+        }
+      ],
+      "players": {
+        "counts": [
+          4
+        ],
+        "default": 4,
+        "teams": "none"
+      },
+      "deck": {
+        "base": "french-52"
+      },
+      "orders": {
+        "natural": [
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "J",
+          "Q",
+          "K",
+          "A"
+        ]
+      },
+      "options": [],
+      "rules": [
+        {
+          "id": "P2-1.1",
+          "text": {
+            "key": "rule.p2.1.1",
+            "default": "Deal eight to each seat plus a four-card spare; the dealer may take the spare unseen."
+          }
+        },
+        {
+          "id": "P2-2.1",
+          "text": {
+            "key": "rule.p2.2.1",
+            "default": "A poker round: bet or check; after a bet, fold, call, or raise."
+          }
+        },
+        {
+          "id": "P2-3.1",
+          "text": {
+            "key": "rule.p2.3.1",
+            "default": "The stops play: run up each suit, the next higher card must play, the last player to play leads on."
+          }
+        },
+        {
+          "id": "P2-4.1",
+          "text": {
+            "key": "rule.p2.4.1",
+            "default": "The first empty hand wins the part."
+          }
+        }
+      ],
+      "zones": [
+        {
+          "id": "hand",
+          "scope": "seat",
+          "visibility": "owner"
+        },
+        {
+          "id": "spare",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        },
+        {
+          "id": "discard",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        },
+        {
+          "id": "stock",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        }
+      ],
+      "vars": {
+        "score": {
+          "scope": "seatMatch",
+          "type": "int",
+          "initial": "0"
+        },
+        "pot": {
+          "scope": "deal",
+          "type": "int",
+          "initial": "0"
+        },
+        "bet": {
+          "scope": "seatDeal",
+          "type": "int",
+          "initial": "0"
+        }
+      },
+      "defs": {},
+      "setup": {
+        "dealerRotation": "left",
+        "firstDealer": "random"
+      },
+      "phases": [
+        {
+          "id": "deal",
+          "mechanic": "deal",
+          "rule": "P2-1.1",
+          "params": {
+            "packets": [
+              {
+                "to": "hand",
+                "each": 8
+              },
+              {
+                "to": "spare",
+                "count": 4
+              },
+              {
+                "to": "stock",
+                "count": 16
+              }
+            ]
+          }
+        },
+        {
+          "id": "poker",
+          "mechanic": "auction.rounds",
+          "rule": "P2-2.1",
+          "params": {
+            "firstBidder": "left(dealer, 1)",
+            "rounds": [
+              {
+                "id": "poker",
+                "calls": [
+                  {
+                    "id": "check",
+                    "sets": [
+                      {
+                        "set": "deal.bet[seat]",
+                        "to": "0"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "bet",
+                    "sets": [
+                      {
+                        "set": "deal.bet[seat]",
+                        "to": "1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "allPass": {
+              "action": "continue"
+            }
+          }
+        },
+        {
+          "id": "play",
+          "mechanic": "stops.play",
+          "rule": "P2-3.1",
+          "params": {
+            "firstLeader": "left(dealer, 1)"
+          }
+        },
+        {
+          "id": "score",
+          "mechanic": "score",
+          "rule": "P2-4.1",
+          "params": {
+            "effects": [
+              {
+                "forEach": "s",
+                "do": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "10 * (13 - handCount(s))"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "end": {
+        "check": "afterDeal",
+        "when": "seats().exists(s, handCount(s) == 0)",
+        "rank": "descending(match.score)",
+        "ties": "impossible"
+      },
+      "display": {
+        "layout": "around-table"
+      },
+      "ai": {
+        "profile": "random",
+        "params": {}
+      }
+    },
+    {
+      "format": "parlor.ruleset/1",
+      "id": "michigan-p3.standard",
+      "game": "michigan",
+      "kind": "base",
+      "version": "1.0.0",
+      "engine": ">=1.0",
+      "name": {
+        "key": "game.michigan.p3.name",
+        "default": "Michigan Part 3"
+      },
+      "summary": {
+        "key": "game.michigan.p3.summary",
+        "default": "Deal, a poker round, then the stops play."
+      },
+      "classification": {
+        "pagat": "stops/layout",
+        "objective": "race-to-empty",
+        "tags": [
+          "stops"
+        ]
+      },
+      "sources": [
+        {
+          "id": "pagat",
+          "title": "Pagat: Tripoli",
+          "url": "https://www.pagat.com/stops/3in1.html",
+          "role": "primary"
+        }
+      ],
+      "players": {
+        "counts": [
+          4
+        ],
+        "default": 4,
+        "teams": "none"
+      },
+      "deck": {
+        "base": "french-52"
+      },
+      "orders": {
+        "natural": [
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "J",
+          "Q",
+          "K",
+          "A"
+        ]
+      },
+      "options": [],
+      "rules": [
+        {
+          "id": "P3-1.1",
+          "text": {
+            "key": "rule.p3.1.1",
+            "default": "Deal eight to each seat plus a four-card spare; the dealer may take the spare unseen."
+          }
+        },
+        {
+          "id": "P3-2.1",
+          "text": {
+            "key": "rule.p3.2.1",
+            "default": "A poker round: bet or check; after a bet, fold, call, or raise."
+          }
+        },
+        {
+          "id": "P3-3.1",
+          "text": {
+            "key": "rule.p3.3.1",
+            "default": "The stops play: run up each suit, the next higher card must play, the last player to play leads on."
+          }
+        },
+        {
+          "id": "P3-4.1",
+          "text": {
+            "key": "rule.p3.4.1",
+            "default": "The first empty hand wins the part."
+          }
+        }
+      ],
+      "zones": [
+        {
+          "id": "hand",
+          "scope": "seat",
+          "visibility": "owner"
+        },
+        {
+          "id": "spare",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        },
+        {
+          "id": "discard",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        },
+        {
+          "id": "stock",
+          "scope": "shared",
+          "visibility": "public",
+          "faceDown": true
+        }
+      ],
+      "vars": {
+        "score": {
+          "scope": "seatMatch",
+          "type": "int",
+          "initial": "0"
+        },
+        "pot": {
+          "scope": "deal",
+          "type": "int",
+          "initial": "0"
+        },
+        "bet": {
+          "scope": "seatDeal",
+          "type": "int",
+          "initial": "0"
+        }
+      },
+      "defs": {},
+      "setup": {
+        "dealerRotation": "left",
+        "firstDealer": "random"
+      },
+      "phases": [
+        {
+          "id": "deal",
+          "mechanic": "deal",
+          "rule": "P3-1.1",
+          "params": {
+            "packets": [
+              {
+                "to": "hand",
+                "each": 8
+              },
+              {
+                "to": "spare",
+                "count": 4
+              },
+              {
+                "to": "stock",
+                "count": 16
+              }
+            ]
+          }
+        },
+        {
+          "id": "poker",
+          "mechanic": "auction.rounds",
+          "rule": "P3-2.1",
+          "params": {
+            "firstBidder": "left(dealer, 1)",
+            "rounds": [
+              {
+                "id": "poker",
+                "calls": [
+                  {
+                    "id": "check",
+                    "sets": [
+                      {
+                        "set": "deal.bet[seat]",
+                        "to": "0"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "bet",
+                    "sets": [
+                      {
+                        "set": "deal.bet[seat]",
+                        "to": "1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "allPass": {
+              "action": "continue"
+            }
+          }
+        },
+        {
+          "id": "play",
+          "mechanic": "stops.play",
+          "rule": "P3-3.1",
+          "params": {
+            "firstLeader": "left(dealer, 1)"
+          }
+        },
+        {
+          "id": "score",
+          "mechanic": "score",
+          "rule": "P3-4.1",
+          "params": {
+            "effects": [
+              {
+                "forEach": "s",
+                "do": [
+                  {
+                    "add": "match.score[s]",
+                    "value": "10 * (13 - handCount(s))"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "end": {
+        "check": "afterDeal",
+        "when": "seats().exists(s, handCount(s) == 0)",
+        "rank": "descending(match.score)",
+        "ties": "impossible"
+      },
+      "display": {
+        "layout": "around-table"
+      },
+      "ai": {
+        "profile": "random",
+        "params": {}
+      }
+    }
+  ],
+  "combine": {
+    "rank": "descending(total)",
+    "ties": "impossible"
+  }
+}

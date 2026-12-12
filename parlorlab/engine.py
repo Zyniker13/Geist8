@@ -196,6 +196,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_layout: GameState = layout_enter(state)
         return entered_layout
+    if mech == "stops.play":
+        from .stops import stops_enter
+
+        entered_stops: GameState = stops_enter(state)
+        return entered_stops
     if mech == "draw.turn":
         from .draw import draw_enter
 
@@ -263,6 +268,7 @@ def _register_mechanics() -> None:
         "solitaire",
         "patience",
         "starter",
+        "stops",
         "trick",
         "war",
     ):
@@ -548,6 +554,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not layout_done(state):
             return state  # play/pass moves advance the turn themselves
+    if phase.get("mechanic") == "stops.play":
+        from .stops import stops_done
+
+        if not stops_done(state):
+            return state  # the matching loop continues
     if phase.get("mechanic") == "draw.turn":
         from .draw import draw_done
 
