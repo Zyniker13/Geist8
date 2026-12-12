@@ -186,28 +186,62 @@ def _index_value(state: GameState, node: Any, ctx: EvalContext) -> Any:
 
 def _move(state: GameState, move: Mapping[str, Any], ctx: EvalContext) -> GameState:
     zones = state.zones
-    from_zone = move["from"]
-    to_zone = move["to"]
+    from_zone, src_owner = _move_zone(state, move, move["from"], ctx, "from")
+    to_zone, dest_owner = _move_zone(state, move, move["to"], ctx, "to")
     cards_spec = move.get("cards", "all")
     if cards_spec == "all":
-        cards: tuple[Card, ...] = zones.cards_of(from_zone, _owner_of(move, ctx, zones, "from"))
+        cards: tuple[Card, ...] = zones.cards_of(from_zone, src_owner)
     else:
-        cards = _selected_cards(state, move, ctx)
-    # toSeat/toTeam target
-    if "toSeat" in move:
-        seat = evaluate(_parse(move["toSeat"]), ctx)
-        dest_owner: Any = int(seat)
-    elif "toTeam" in move:
-        team = evaluate(_parse(move["toTeam"]), ctx)
-        dest_owner = int(team)
-    else:
-        dest_owner = _owner_of(move, ctx, zones, "to")
-    src_owner = _owner_of(move, ctx, zones, "from")
+        cards = _selected_cards(state, move, ctx, from_zone, src_owner)
     taken = zones.get(from_zone, src_owner)
     remaining = taken.remove_all(cards)
     zones = zones.put(from_zone, src_owner, remaining)
-    zones = zones.put(to_zone, dest_owner, zones.get(to_zone, dest_owner).extend(cards, True))
+    dest = zones.get(to_zone, dest_owner)
+    at = move.get("at")
+    if at == "bottom":
+        # Put the cards under the pile (the bottom of the list).
+        dest = type(dest)(cards + dest.cards, (True,) * len(cards) + dest.faces)
+    else:
+        dest = dest.extend(cards, True)
+    zones = zones.put(to_zone, dest_owner, dest)
     return replace(state, zones=zones)
+
+
+def _move_zone(
+    state: GameState, move: Mapping[str, Any], spec: Any, ctx: EvalContext, side: str
+) -> tuple[str, Any]:
+    """Resolve a move from/to zone spec to (zone_id, owner).
+
+    turn-play (audited catalogue) extends the zone id with:
+    - {zone, seat}: that seat's zone (seat-scoped) or the shared zone;
+    - {ref, seat?}: an expression yielding a zone id.
+    A bare zone id keeps the pre-turn-play behaviour: toSeat/toTeam win, then
+    seat-scoped → the player on turn, shared → None.
+    """
+    if isinstance(spec, dict):
+        if "ref" in spec:
+            zid = str(evaluate(_parse(spec["ref"]), ctx))
+            if "seat" in spec:
+                return zid, int(evaluate(_parse(spec["seat"]), ctx))
+            return zid, None if state.zones.scopes.get(zid) != "seat" else _turn_seat(state, ctx)
+        if "zone" in spec:
+            zid = str(spec["zone"])
+            if "seat" in spec:
+                return zid, int(evaluate(_parse(spec["seat"]), ctx))
+            return zid, None if state.zones.scopes.get(zid) != "seat" else _turn_seat(state, ctx)
+    # A bare zone id: toSeat/toTeam win, else the scoped owner.
+    zid = str(spec)
+    owner = _owner_of(move, ctx, state.zones, side)
+    if owner is None and state.zones.scopes.get(zid) == "seat":
+        owner = _turn_seat(state, ctx)
+    return zid, owner
+
+
+def _turn_seat(state: GameState, ctx: EvalContext) -> int:
+    try:
+        return int(ctx.lookup("seat"))
+    except Exception:
+        return 0
 
 
 def _owner_of(move: Mapping[str, Any], ctx: EvalContext, zones: Zones, side: str) -> Any:
@@ -221,14 +255,26 @@ def _owner_of(move: Mapping[str, Any], ctx: EvalContext, zones: Zones, side: str
 
 
 def _selected_cards(
-    state: GameState, move: Mapping[str, Any], ctx: EvalContext
+    state: GameState,
+    move: Mapping[str, Any],
+    ctx: EvalContext,
+    from_zone: str | None = None,
+    src_owner: Any = None,
 ) -> tuple[Card, ...]:
     spec = move.get("cards", "all")
+    zone: str = from_zone if from_zone is not None else move["from"]
+    owner = src_owner if src_owner is not None else _owner_of(move, ctx, state.zones, "from")
     if spec == "all":
-        return state.zones.cards_of(move["from"], _owner_of(move, ctx, state.zones, "from"))
+        return state.zones.cards_of(zone, owner)
     if isinstance(spec, str) and spec.startswith("top("):
-        n = int(spec[4:-1])
-        return state.zones.cards_of(move["from"], _owner_of(move, ctx, state.zones, "from"))[-n:]
+        # top(n) with a literal, or top(<expr>) with an evaluated count
+        # (the audited catalogue deals `top(seats().size() == 2 ? 7 : 5)`).
+        inner = spec[4:-1]
+        try:
+            n = int(inner)
+        except ValueError:
+            n = int(evaluate(_parse(inner), ctx))
+        return state.zones.cards_of(zone, owner)[-n:]
     if isinstance(spec, str) and spec.startswith("playedBy("):
         seat = evaluate(_parse(spec[len("playedBy(") : -1]), ctx)
         return state.zones.cards_of("trick", None)[:0] + tuple(
@@ -240,7 +286,54 @@ def _selected_cards(
     # selectors cannot name.
     if isinstance(spec, str) and spec.startswith("where("):
         return _selected_where(state, move, ctx, spec)
+    # turn-play (audited catalogue): a move's `cards` may name a bound
+    # selection — `picked.card` (a single card or a list) or `chosen.x`.
+    if isinstance(spec, str) and (spec.startswith("picked.") or spec.startswith("chosen.")):
+        prefix, _, name = spec.partition(".")
+        table = ctx.lookup(prefix)
+        val = table.get(name) if isinstance(table, dict) else None
+        if val is None:
+            raise ValueError(f"cards selector {spec!r} bound to nothing")
+        if isinstance(val, str):
+            return (val,)
+        if isinstance(val, (list, tuple)):
+            return tuple(val)
+        raise ValueError(f"cards selector {spec!r} resolved to {val!r}")
+    # turn-play (audited catalogue): `shuffled(...)`, `reversed(...)`, or any
+    # expression that yields a card or a list of cards (e.g.
+    # `shuffled(zone('discard').filter(c, c != top))`).
+    if isinstance(spec, str):
+        for wrapper in ("shuffled(", "reversed("):
+            if spec.startswith(wrapper) and spec.endswith(")"):
+                inner = _eval_cards_expr(state, move, ctx, spec[len(wrapper) : -1], zone, owner)
+                if wrapper == "reversed(":
+                    return tuple(reversed(inner))
+                import random as _random
+
+                out = list(inner)
+                _random.Random().shuffle(out)
+                return tuple(out)
+        val = _eval_cards_expr(state, move, ctx, spec, zone, owner)
+        if isinstance(val, str):
+            return (val,)
+        if isinstance(val, (list, tuple)):
+            return tuple(val)
     raise ValueError(f"unknown cards selector {spec!r}")
+
+
+def _eval_cards_expr(
+    state: GameState,
+    move: Mapping[str, Any],
+    ctx: EvalContext,
+    src: str,
+    zone: str,
+    owner: Any,
+) -> Any:
+    """Evaluate a cards expression. `zone(...)`/`top` resolve against the
+    move's source zone when the expression names it implicitly."""
+    from .expr import evaluate_source
+
+    return evaluate_source(src, ctx)
 
 
 def _selected_where(

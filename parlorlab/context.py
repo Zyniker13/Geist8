@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from .expr import EvalContext, ExprError, _VarView
-from .state import Card, GameState, Seat, Team
+from .state import Card, GameState, Seat, Team, deck_cards
 
 
 def _rank(card: Card) -> str:
@@ -227,9 +227,34 @@ def build_ctx(state: GameState, rng: random.Random | None = None) -> tuple[GameS
             state, int(s), str(kind), int(o), str(kind2)
         ),
         "nextActive": lambda s: int(s),
-        "top": lambda zid, owner=None: (
-            state.zones.get(zid, None).cards[-1] if state.zones.get(zid, None).cards else None
+        # turn-play (audited catalogue, decision 0046): list/pile helpers.
+        # Piles are listed bottom first, so the top card is the LAST element.
+        # NOTE: the old `top(zid, owner)` function was removed — the audited
+        # catalogue uses `top` as a let-bound CARD (the top of a pile) and
+        # `last(zone(...))` for the pile's top card; a function named `top`
+        # shadowed the let-binding and broke `c != top` comparisons.
+        "last": lambda lst: lst[-1] if isinstance(lst, (list, tuple)) and lst else None,
+        "lastN": lambda lst, n: (
+            list(lst[-int(n) :]) if isinstance(lst, (list, tuple)) and n is not None else []
         ),
+        "since": lambda lst, card: (
+            list(lst[list(lst.index(card)) :])
+            if isinstance(lst, (list, tuple)) and card in lst
+            else []
+        ),
+        "adjacent": lambda lst: (
+            [list(lst[i : i + 2]) for i in range(len(lst) - 1)]
+            if isinstance(lst, (list, tuple))
+            else []
+        ),
+        "concat": lambda a, b: (list(a) + list(b)) if isinstance(a, (list, tuple)) else [],
+        "zoneOf": lambda card: next(
+            (zid for (zid, owner), zone in state.zones.entries.items() if card in zone.cards),
+            None,
+        ),
+        "deck": lambda: list(deck_cards(state.ruleset.get("deck", {}))),
+        "prevActive": lambda s: (int(s) - 1) % state.num_seats,
+        "groups": lambda zid: [],  # grouped zones are not modelled
         "sum": lambda *vals: sum(
             sum(int(x) for x in v) if isinstance(v, (list, tuple)) else int(v) for v in vals
         ),

@@ -46,8 +46,11 @@ def _start_deal_cycle(state: GameState, rng: random.Random) -> GameState:
     while True:
         state, dealer = first_dealer(doc, state, rng)
         state = advance_rng(state, rng)
-        state = apply_deal(state, rng)
+        # Reset the deal-lifetime vars BEFORE the deal runs, so the deal's own
+        # `then` effects (the audited catalogue sets deal.suit from the turned
+        # card) write into a clean slate and are not wiped afterwards.
         state = _reset_deal_vars(state, doc)
+        state = apply_deal(state, rng)
         state = replace(
             state,
             mech={k: v for k, v in state.mech.items() if k in ("moves", "lastDealt")},
@@ -201,6 +204,11 @@ def _on_phase_enter(state: GameState) -> GameState:
 
         entered_stops: GameState = stops_enter(state)
         return entered_stops
+    if mech == "turn-play":
+        from .turnplay import on_phase_enter as turn_enter
+
+        entered_turn: GameState = turn_enter(state)
+        return entered_turn
     if mech == "draw.turn":
         from .draw import draw_enter
 
@@ -559,6 +567,11 @@ def _advance(state: GameState, rng: random.Random) -> GameState:
 
         if not stops_done(state):
             return state  # the matching loop continues
+    if phase.get("mechanic") == "turn-play":
+        from .turnplay import turn_done
+
+        if not turn_done(state):
+            return state  # the turn loop continues
     if phase.get("mechanic") == "draw.turn":
         from .draw import draw_done
 
@@ -812,6 +825,7 @@ from . import (  # noqa: E402,F401  (registers mechanics)
     solitaire,
     starter,
     trick,
+    turnplay,
     war,
 )
 from . import meld as _meld  # noqa: E402,F401  (registers meld.declare)
