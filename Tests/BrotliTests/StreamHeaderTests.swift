@@ -64,19 +64,96 @@ final class StreamHeaderTests: XCTestCase {
         XCTAssertEqual(header10.windowSize, (1 << 10) - 16)
     }
 
-    /// The invalid pattern (0010001, read as bit0=1, next3=000, next3b=001)
-    /// throws with the §9.1 rule and an offset.
+    /// The invalid pattern (0010001 with the continuation bit set) throws with
+    /// the §9.1 rule and an offset.
     func testSection91_invalidPatternThrows() {
-        // The invalid pattern is bit0=1, next3=000, next3b=001. LSB-first:
-        // bit0=1, then 0,0,0 (next3), then 1,0,0 (next3b). So the bits are
-        // 1,0,0,0,1,0,0,0, packed LSB-first into 0b00010001 = 0x11.
-        var br = BitReader([0x11])
+        // The escape pattern is bit0=1, next3=000, next3b=001, then the
+        // continuation bit. With the continuation bit set (1), the pattern is
+        // invalid. LSB-first: 1,0,0,0,1,0,0,1 -> 0b10001001 = 0x89, then a
+        // 6-bit field of 40 (above 30) so the decode would fail on the field
+        // if the continuation bit were not checked first.
+        var bits: [Bool] = [true, false, false, false, true, false, false, true]
+        for i in 0 ..< 6 {
+            bits.append((40 >> i) & 1 == 1)
+        }
+        var bytes = [UInt8]()
+        var i = 0
+        while i < bits.count {
+            var byte: UInt8 = 0
+            for j in 0 ..< 8 {
+                if i + j < bits.count && bits[i + j] {
+                    byte |= UInt8(1) << UInt8(j)
+                }
+            }
+            bytes.append(byte)
+            i += 8
+        }
+        var br = BitReader(bytes)
         XCTAssertThrowsError(try WBITSCode.decode(&br)) { error in
             guard let e = error as? BrotliError else {
                 return XCTFail("expected BrotliError, got \(error)")
             }
             XCTAssertTrue(e.rule.contains("§9.1"), "rule \(e.rule) does not name §9.1")
             XCTAssertNotNil(e.offset, "error has no offset")
+        }
+    }
+
+    /// A large-window stream: the escape pattern 0010001 with the continuation
+    /// bit clear, then a second 6-bit window-bits field (10..30).
+    func testSection91_largeWindowRoundTrips() throws {
+        for wbits in 10 ... 30 {
+            // The escape pattern: bit0=1, next3=000, next3b=001, cont=0.
+            // LSB-first: 1,0,0,0,1,0,0,0 -> 0b00001001 = 0x09. Then the
+            // 6-bit window-bits field, LSB-first.
+            var bits: [Bool] = [true, false, false, false, true, false, false, false]
+            for i in 0 ..< 6 {
+                bits.append((wbits >> i) & 1 == 1)
+            }
+            var bytes = [UInt8]()
+            var i = 0
+            while i < bits.count {
+                var byte: UInt8 = 0
+                for j in 0 ..< 8 {
+                    if i + j < bits.count && bits[i + j] {
+                        byte |= UInt8(1) << UInt8(j)
+                    }
+                }
+                bytes.append(byte)
+                i += 8
+            }
+            var br = BitReader(bytes)
+            let result = try WBITSCode.decodeResult(&br)
+            XCTAssertEqual(result.windowBits, wbits, "large-window WBITS \(wbits) did not round-trip")
+            XCTAssertTrue(result.largeWindow, "large-window flag not set for WBITS \(wbits)")
+        }
+    }
+
+    /// A large-window window-bits field outside 10..30 throws.
+    func testSection91_largeWindowOutOfRangeThrows() {
+        // The escape pattern with the continuation bit clear, then a 6-bit
+        // field of 9 (below 10).
+        var bits: [Bool] = [true, false, false, false, true, false, false, false]
+        for i in 0 ..< 6 {
+            bits.append((9 >> i) & 1 == 1)
+        }
+        var bytes = [UInt8]()
+        var i = 0
+        while i < bits.count {
+            var byte: UInt8 = 0
+            for j in 0 ..< 8 {
+                if i + j < bits.count && bits[i + j] {
+                    byte |= UInt8(1) << UInt8(j)
+                }
+            }
+            bytes.append(byte)
+            i += 8
+        }
+        var br = BitReader(bytes)
+        XCTAssertThrowsError(try WBITSCode.decode(&br)) { error in
+            guard let e = error as? BrotliError else {
+                return XCTFail("expected BrotliError, got \(error)")
+            }
+            XCTAssertTrue(e.rule.contains("§9.1"), "rule \(e.rule) does not name §9.1")
         }
     }
 

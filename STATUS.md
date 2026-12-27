@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M2 (Decoding) — in progress, steps 1–4 committed; the one-shot decoder is in the working tree, uncommitted.
-- **Last done:** M2 step 4 (`b5251d4`): the meta-block body (ring buffer, block switches, commands). This session: fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, the meta-block alignment, the sub-table decode, the end-of-stream peek, the 4-symbol simple Huffman table (tree-select bit), the ring-buffer persistence, and the distance-ring-buffer + max_distance persistence across meta-blocks. The one-shot decoder now decodes all 816 fixtures (was crashing on most). check.sh green (52 tests); CI green on `0b1b407`.
-- **Next step:** M2 step 5: finish the one-shot decoder so every corpus and fixture file decodes one-shot to its original. The remaining failures are: "input ended with N bits unread" (the body loop over-consumes bits on highly compressible inputs), "invalid dictionary reference" (dictionary lookups), and "context map run-length exceeds the map" (context map decode). Root causes are being traced against the reference.
+- **Current milestone:** M2 (Decoding) — in progress, steps 1–4 committed; the one-shot decoder decodes 816/816 fixtures and 17/22 corpus files.
+- **Last done:** M2 step 5 (in progress): the one-shot decoder. This session: the block-type tree alphabet fix (`14d9470`), the LZ77 byte-by-byte copy fix (`73132ef`), and large-window support (the WBITS escape pattern 0010001 + the second 6-bit window field 10..30, and the distance-alphabet code limit for large-window streams). check.sh green (54 tests); CI green.
+- **Next step:** M2 step 5: finish the one-shot decoder so every corpus and fixture file decodes one-shot to its original. The remaining 5 corpus failures (alice29, asyoulik, lcet10, mapsdatazrh, plrabn12) are traced to a bit-consumption gap: the consumed bits match the reference exactly through ring.pos 8625, then diverge at the pos-8625 command (insert=9, copy=6) — my decoder consumes 56 bits where the reference consumes 71. The distance decode reads a different code (34 vs 38) despite identical trees, contexts, and ring position, so the literals before it consumed different bits. The literal-context selection (p1/p2 + mode) or the literal tree build is the prime suspect.
 - **Blocked on:** nothing.
 
 ## Starting pass counts (M0)

@@ -153,12 +153,13 @@ public struct MetaBlockBodyDecoder {
         // The block lengths (remaining bytes in the current block), from
         // the pre-read trees.
         var blockLength = blockLengths
-        // The distance decoder.
+        // The distance decoder. The lookup table is filled only up to the
+        // distance group's alphabet size limit (the reference's
+        // CalculateDistanceLut loops while i < alphabet_size_limit); for a
+        // large-window stream that limit is the code limit, not the max.
         let distanceDecoder = DistanceDecoder(
             npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
-            alphabetSizeLimit: brotliDistanceAlphabetSize(
-                npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
-                maxDistanceBits: 24))
+            alphabetSizeLimit: distanceGroup.alphabetSizeLimit)
         // The current command tree and the distance context map slice offset.
         var commandTree = commandGroup.htrees[blockTypeRB[1][1]]
         var distContextMapSliceOffset = blockTypeRB[2][1] << 2
@@ -438,6 +439,50 @@ public func brotliDistanceAlphabetSize(
     npostfix: Int, ndirect: Int, maxDistanceBits: Int
 ) -> Int {
     16 + ndirect + (maxDistanceBits << (npostfix + 1))
+}
+
+/// The distance code limit (the reference's BrotliCalculateDistanceCodeLimit):
+/// for a large-window stream, the distance alphabet is capped so that no code
+/// maps to a distance above `maxDistance` (0x7FFFFFFC). Returns the largest
+/// alphabet size whose codes stay within the limit.
+///
+/// The reference walks the interleaved group structure: strip the direct and
+/// short codes, find the group that contains the first prohibited distance,
+/// decrement to the last permitted group, and rebuild the alphabet size from
+/// it.
+public func brotliDistanceCodeLimit(
+    maxDistance: Int, npostfix: Int, ndirect: Int
+) -> Int {
+    if maxDistance <= ndirect {
+        return maxDistance + 16
+    }
+    // The first prohibited value; subtract the directly encoded region.
+    let forbiddenDistance = maxDistance + 1
+    var offset = forbiddenDistance - ndirect - 1
+    // Remove the postfix and the head start.
+    offset = (offset >> npostfix) + 4
+    // The number of distance bits: a poor-man's log2floor.
+    var tmp = offset / 2
+    var ndistbits = 0
+    while tmp != 0 {
+        ndistbits += 1
+        tmp >>= 1
+    }
+    // One bit is covered by the subrange addressing ("half").
+    ndistbits -= 1
+    // Find the subrange.
+    let half = (offset >> ndistbits) & 1
+    // The "group" part of the distance code.
+    var group = ((ndistbits - 1) << 1) | half
+    if group == 0 {
+        return ndirect + 16
+    }
+    // Decrement the group so it is the last permitted group, then recalculate.
+    group -= 1
+    ndistbits = (group >> 1) + 1
+    let postfix = (1 << npostfix) - 1
+    // The alphabet size: the last permitted group plus the postfix.
+    return ((group << npostfix) | postfix) + ndirect + 16 + 1
 }
 
 /// The literal context (the reference's BROTLI_CONTEXT): the context lookup

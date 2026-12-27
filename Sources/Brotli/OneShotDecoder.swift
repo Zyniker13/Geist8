@@ -11,8 +11,9 @@
 /// Throws `BrotliError` on a malformed stream.
 public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
     var br = BitReader(input)
-    // The stream header (§9.1): the window bits.
-    let windowBits = try WBITSCode.decode(&br)
+    // The stream header (§9.1): the window bits and the large-window flag.
+    let streamHeader = try WBITSCode.decodeResult(&br)
+    let windowBits = streamHeader.windowBits
     var output = [UInt8]()
     // The ring buffer persists across meta-blocks (the reference's s->pos and
     // ringbuffer are decoder state, reset only at BrotliDecoderStateInit). The
@@ -60,7 +61,8 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
             // alignment only happens at the stream end (and for uncompressed
             // / metadata meta-blocks).
             try decodeCompressedMetaBlock(
-                &br, windowBits: windowBits, ring: &ring, distRing: &distRing,
+                &br, windowBits: windowBits, largeWindow: streamHeader.largeWindow,
+                ring: &ring, distRing: &distRing,
                 maxDistance: &maxDistance,
                 uncompressedLength: header.uncompressedLength, output: &output)
             continue
@@ -77,7 +79,8 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
 /// body. The ring buffer persists across meta-blocks (the reference's s->pos
 /// and ringbuffer are decoder state), so it is passed in and mutated.
 func decodeCompressedMetaBlock(
-    _ br: inout BitReader, windowBits: Int, ring: inout RingBuffer,
+    _ br: inout BitReader, windowBits: Int, largeWindow: Bool,
+    ring: inout RingBuffer,
     distRing: inout DistanceRingBuffer, maxDistance: inout Int,
     uncompressedLength: Int, output: inout [UInt8]
 ) throws {
@@ -135,10 +138,18 @@ func decodeCompressedMetaBlock(
     let distanceAlphabetSizeMax = brotliDistanceAlphabetSize(
         npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
         maxDistanceBits: 24)
+    // For a large-window stream the distance alphabet is capped by the code
+    // limit (the reference's CONTEXT_MAP_2: BrotliCalculateDistanceCodeLimit);
+    // otherwise the limit equals the max.
+    let distanceAlphabetSizeLimit = largeWindow
+        ? brotliDistanceCodeLimit(
+            maxDistance: 0x7FFFFFFC, npostfix: distancePostfixBits,
+            ndirect: numDirectDistanceCodes)
+        : distanceAlphabetSizeMax
     let distanceGroup = try decodeTreeGroup(
         &br, numHtrees: distMap.numHtrees,
         alphabetSizeMax: distanceAlphabetSizeMax,
-        alphabetSizeLimit: distanceAlphabetSizeMax)
+        alphabetSizeLimit: distanceAlphabetSizeLimit)
     // Run the meta-block body with the pre-read trees and block lengths. The
     // ring buffer persists across meta-blocks, so it is passed in by reference.
     var body = MetaBlockBodyDecoder(

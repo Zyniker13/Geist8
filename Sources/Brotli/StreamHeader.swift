@@ -8,17 +8,21 @@
 
 /// The stream header (RFC 7932 §9.1).
 public struct StreamHeader {
-    /// The window size in bits, WBITS (10..24). The sliding window size is
-    /// (1 << WBITS) - 16.
+    /// The window size in bits, WBITS (10..24, or 10..30 for a large-window
+    /// stream). The sliding window size is (1 << WBITS) - 16.
     public let windowBits: Int
+    /// Whether this is a large-window stream (the WBITS escape pattern
+    /// 0010001 followed by a second 6-bit window-bits field, window 10..30).
+    public let largeWindow: Bool
 
     /// The sliding window size: (1 << windowBits) - 16 (RFC 7932 §9.1).
     public var windowSize: Int {
         (1 << windowBits) - 16
     }
 
-    public init(windowBits: Int) {
+    public init(windowBits: Int, largeWindow: Bool = false) {
         self.windowBits = windowBits
+        self.largeWindow = largeWindow
     }
 }
 
@@ -26,31 +30,40 @@ public struct StreamHeader {
 /// compressed data. The bits are parsed from right to left (least-significant
 /// bit first), so a pattern like `0100001` is read as the bits 1,0,0,0,0,1,0.
 ///
-/// The code is a prefix code over the values 10..24 plus the invalid pattern
-/// 0010001. The decoder reads 1 bit, then 3, then 3 more, matching the
+/// The code is a prefix code over the values 10..24 plus the escape pattern
+/// 0010001, which starts a large-window stream: after the escape, one more bit
+/// is read (1 is invalid), and then a second 6-bit window-bits field gives the
+/// window (10..30).
+///
+/// The decoder reads 1 bit, then 3, then 3 more, matching the
 /// reference implementation's DecodeWindowBits.
 enum WBITSCode {
+    /// The decoded window bits and whether the stream is large-window.
+    struct Result {
+        let windowBits: Int
+        let largeWindow: Bool
+    }
+
     /// Decode WBITS from the bit reader. Throws `BrotliError` if the bits are
-    /// invalid (the pattern 0010001, or a window size outside 10..24).
+    /// invalid (the escape pattern's continuation bit set, or a window size
+    /// outside the allowed range).
     static func decode(_ br: inout BitReader) throws -> Int {
+        try decodeResult(&br).windowBits
+    }
+
+    /// Decode WBITS and the large-window flag from the bit reader.
+    static func decodeResult(_ br: inout BitReader) throws -> Result {
         // Read the first bit.
         let first = try br.readBits(1)
         if first == 0 {
             // Pattern "0": WBITS = 16.
-            return 16
+            return Result(windowBits: 16, largeWindow: false)
         }
         // Read the next 3 bits.
         let next3 = try br.readBits(3)
         if next3 != 0 {
             // Patterns "0001xxx" through "1111xxx": WBITS = 17 + next3, for
             // next3 in 1..7, giving 18..24. (next3 = 0 is handled below.)
-            // Wait — the reference computes (17 + n) & 63 for n in 1..7,
-            // giving 18..24. But WBITS 17 is handled by the "0000001" pattern
-            // (next3 = 0, then the third bit). Let me match the reference:
-            // n != 0 => window_bits = (17 + n) & 63, for n in 1..7 => 18..24.
-            // But that skips 17. Actually the reference's next3 != 0 branch
-            // gives 18..24, and the next3 == 0 branch (below) gives 17 or the
-            // large-window or invalid patterns.
             let wbits = (17 + Int(next3)) & 63
             guard wbits >= 10 && wbits <= 24 else {
                 throw BrotliError(
@@ -58,28 +71,29 @@ enum WBITSCode {
                     rule: "RFC 7932 §9.1",
                     message: "window bits \(wbits) outside the range 10..24")
             }
-            return wbits
+            return Result(windowBits: wbits, largeWindow: false)
         }
         // next3 == 0: read 3 more bits.
         let next3b = try br.readBits(3)
         if next3b == 1 {
-            // Pattern "0000001" with the third group = 1: this is the invalid
-            // pattern 0010001 (WBITS 17 is actually "0000001" — wait, the RFC
-            // table says WBITS 17 is "0000001" and 0010001 is invalid. The
-            // reference returns FAILURE for next3b == 1 in the non-large-window
-            // case, which is the invalid pattern. But WBITS 17 must be
-            // encodable. Let me re-read: the RFC table lists WBITS 17 as
-            // "0000001". The reference's next3b == 1 branch returns FAILURE
-            // for non-large-window. That means "0000001" is the INVALID pattern
-            // (0010001 read LSB-first is bits 1,0,0,0,1,0,0 — hmm).
-            //
-            // The reference is the oracle: next3b == 1 in the non-large-window
-            // case is FAILURE (the invalid pattern). WBITS 17 is encoded by
-            // next3b == 0 in the last branch (window_bits = 17).
-            throw BrotliError(
-                offset: br.byteOffset,
-                rule: "RFC 7932 §9.1",
-                message: "invalid window-bits pattern (0010001 is reserved)")
+            // The escape pattern 0010001: a large-window stream. Read one more
+            // bit; 1 is invalid (the reference's DecodeWindowBits).
+            let cont = try br.readBits(1)
+            guard cont == 0 else {
+                throw BrotliError(
+                    offset: br.byteOffset,
+                    rule: "RFC 7932 §9.1",
+                    message: "invalid window-bits pattern (0010001 continuation bit set)")
+            }
+            // The second 6-bit window-bits field: window 10..30.
+            let wbits = Int(try br.readBits(6))
+            guard wbits >= 10 && wbits <= 30 else {
+                throw BrotliError(
+                    offset: br.byteOffset,
+                    rule: "RFC 7932 §9.1",
+                    message: "large-window bits \(wbits) outside the range 10..30")
+            }
+            return Result(windowBits: wbits, largeWindow: true)
         }
         if next3b != 0 {
             // Patterns with the third group 2..7: WBITS = 8 + next3b, giving
@@ -91,9 +105,9 @@ enum WBITSCode {
                     rule: "RFC 7932 §9.1",
                     message: "window bits \(wbits) outside the range 10..24")
             }
-            return wbits
+            return Result(windowBits: wbits, largeWindow: false)
         }
         // next3b == 0: WBITS = 17.
-        return 17
+        return Result(windowBits: 17, largeWindow: false)
     }
 }
