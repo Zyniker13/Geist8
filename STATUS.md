@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M2 (Decoding) — in progress, steps 1–3 done.
-- **Last done:** M2 step 1 (2026-12-27): the command lookup table (§5, 704 entries, `27a9eb1`) and the distance ring buffer + decoder (§4). M2 step 2 (`81681ee`): the context lookup table (§7.1, verified byte-for-byte) and the Huffman table builder (§3.2, a faithful port of `BrotliBuildHuffmanTable`/`DecodeSymbol`). M2 step 3 (`6aab0df`): the static dictionary (122,784 bytes, verified) and its 121 transforms (verified). check.sh green (52 tests); CI green on all three commits.
-- **Next step:** M2 step 4: the meta-block body — the ring buffer, the block-switch commands (§6), the context map (§7.1), the literal/distance/command Huffman tree groups, and the meta-block body loop (commands, literals, copies, dictionary words).
+- **Current milestone:** M2 (Decoding) — in progress, steps 1–4 committed; the one-shot decoder is in the working tree, uncommitted.
+- **Last done:** M2 step 4 (`b5251d4`): the meta-block body (ring buffer, block switches, commands). This session: fixed the Huffman sub-table fill crash (the fill loop now decrements the count per symbol and replicates with the reference's do-while `ReplicateValue`), fixed the dictionary lookup to use the unclamped copy length, and fixed the meta-block alignment (no align after a compressed meta-block). The one-shot decoder now decodes 426/816 fixtures (was crashing on most). check.sh green (52 tests); CI green on `b5251d4`.
+- **Next step:** M2 step 5: finish the one-shot decoder so every corpus and fixture file decodes one-shot to its original. The remaining failures are: "input ended with N bits unread" (the body loop over-consumes bits on highly compressible inputs), "invalid dictionary reference" (dictionary lookups), and "context map run-length exceeds the map" (context map decode). Root causes are being traced against the reference.
 - **Blocked on:** nothing.
 
 ## Starting pass counts (M0)
@@ -24,3 +24,5 @@
 - 2026-12-27: M2 step 1 — the command lookup table (§5) and the distance ring buffer + decoder (§4); check.sh green (42 tests); pushed 27a9eb1.
 - 2026-12-27: M2 step 2 — the context lookup table (§7.1) and the Huffman table builder (§3.2); check.sh green (46 tests); pushed 81681ee.
 - 2026-12-27: M2 step 3 — the static dictionary (Appendix A) and its transforms; check.sh green (52 tests); pushed 6aab0df.
+- 2026-12-27: M2 step 4 — the meta-block body (ring buffer, block switches, commands); pushed b5251d4; CI green.
+- 2026-12-27: one-shot decoder in progress — fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, and the meta-block alignment; 426/816 fixtures decode; check.sh green (52 tests).

@@ -100,6 +100,15 @@ public struct MetaBlockBodyDecoder {
     public let distancePostfixBits: Int
     /// The number of direct distance codes (NDIRECT).
     public let numDirectDistanceCodes: Int
+    /// The block-type trees (one per tree type; nil if the tree type has
+    /// one block type).
+    public let blockTypeTrees: [BrotliHuffmanTable?]
+    /// The block-length trees (one per tree type; nil if the tree type has
+    /// one block type).
+    public let blockLenTrees: [BrotliHuffmanTable?]
+    /// The block lengths (the remaining bytes in the current block, per
+    /// tree type).
+    public var blockLengths: [Int]
 
     public init(windowBits: Int, numBlockTypes: [Int], contextModes: [Int],
                 contextMap: [UInt8], distContextMap: [UInt8],
@@ -107,7 +116,10 @@ public struct MetaBlockBodyDecoder {
                 commandGroup: HuffmanTreeGroupData,
                 distanceGroup: HuffmanTreeGroupData,
                 numLiteralHtrees: Int, numDistHtrees: Int,
-                distancePostfixBits: Int, numDirectDistanceCodes: Int) {
+                distancePostfixBits: Int, numDirectDistanceCodes: Int,
+                blockTypeTrees: [BrotliHuffmanTable?],
+                blockLenTrees: [BrotliHuffmanTable?],
+                blockLengths: [Int]) {
         self.windowBits = windowBits
         self.maxBackwardDistance = (1 << windowBits) - 16
         self.numBlockTypes = numBlockTypes
@@ -121,6 +133,9 @@ public struct MetaBlockBodyDecoder {
         self.numDistHtrees = numDistHtrees
         self.distancePostfixBits = distancePostfixBits
         self.numDirectDistanceCodes = numDirectDistanceCodes
+        self.blockTypeTrees = blockTypeTrees
+        self.blockLenTrees = blockLenTrees
+        self.blockLengths = blockLengths
     }
 
     /// Decode the meta-block body into `output` (which must have room for
@@ -132,26 +147,9 @@ public struct MetaBlockBodyDecoder {
         var ring = RingBuffer(size: 1 << windowBits)
         // The block-type ring buffers (two per tree type: [previous, current]).
         var blockTypeRB = [[1, 0], [1, 0], [1, 0]]
-        // The block lengths (remaining bytes in the current block).
-        var blockLength = [Int](repeating: 1 << 24, count: 3)
-        // The block-type trees and block-length trees (one per tree type;
-        // the block switch uses the first).
-        var blockTypeTrees: [BrotliHuffmanTable?] = [nil, nil, nil]
-        var blockLenTrees: [BrotliHuffmanTable?] = [nil, nil, nil]
-        // Read the block-type and block-length trees (the reference's
-        // HUFFMAN_CODE_0..3 loop).
-        for treeType in 0 ..< 3 {
-            let nbt = try VarLenUint8.decode(&br)
-            let numTypes = nbt + 1
-            numBlockTypes[treeType] = numTypes
-            if numTypes >= 2 {
-                let alphabetSize = (treeType == 2) ? 26 : (numTypes + 2)
-                blockTypeTrees[treeType] = try readHuffmanCode(
-                    &br, alphabetSizeMax: alphabetSize, alphabetSizeLimit: alphabetSize)
-                blockLenTrees[treeType] = try readHuffmanCode(
-                    &br, alphabetSizeMax: 26, alphabetSizeLimit: 26)
-            }
-        }
+        // The block lengths (remaining bytes in the current block), from
+        // the pre-read trees.
+        var blockLength = blockLengths
         // The distance decoder.
         let distanceDecoder = DistanceDecoder(
             npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
@@ -160,33 +158,41 @@ public struct MetaBlockBodyDecoder {
                 maxDistanceBits: 24))
         // The distance ring buffer.
         var distRing = DistanceRingBuffer()
-        // The current command tree and distance tree index.
+        // The current command tree and the distance context map slice offset.
         var commandTree = commandGroup.htrees[blockTypeRB[1][1]]
         var distContextMapSliceOffset = blockTypeRB[2][1] << 2
-        // The last two bytes (for the context).
+        // The last two bytes (for the literal context).
         var p1: UInt8 = 0
         var p2: UInt8 = 0
-        // The meta-block body loop.
+        // The max LZ77 distance: the reference updates it to the current position
+        // after each command; a distance larger than it is a dictionary reference.
+        var maxDistance = 0
+        // The meta-block body loop (the reference's ProcessCommands).
         var remaining = uncompressedLength
-        var outputPos = 0
         output.reserveCapacity(uncompressedLength)
         while remaining > 0 {
-            // Read a command.
+            // CommandBegin: if the command block is exhausted, switch.
             if blockLength[1] == 0 {
-                // A command block switch.
                 try decodeBlockSwitch(&br, treeType: 1, blockTypeTrees: blockTypeTrees,
                                       blockLenTrees: blockLenTrees, blockLength: &blockLength,
                                       blockTypeRB: &blockTypeRB)
                 commandTree = commandGroup.htrees[blockTypeRB[1][1]]
                 continue
             }
+            // Read the command.
             let (insertLength, copyLength, distanceCode, distanceContext) =
                 try readCommand(&br, commandTree: commandTree)
             blockLength[1] -= 1
-            remaining -= insertLength
-            // Decode the literals.
-            for _ in 0 ..< insertLength {
+            // The reference limits the insert and copy to the remaining length:
+            // the meta-block ends when the remaining length reaches zero. The
+            // insert accounts for the literals (the reference decrements the
+            // remaining length by the insert, not by each literal).
+            let insert = min(insertLength, remaining)
+            remaining -= insert
+            // CommandInner: decode the literals.
+            for _ in 0 ..< insert {
                 if blockLength[0] == 0 {
+                    // NextLiteralBlock: switch the literal block.
                     try decodeBlockSwitch(&br, treeType: 0, blockTypeTrees: blockTypeTrees,
                                           blockLenTrees: blockLenTrees, blockLength: &blockLength,
                                           blockTypeRB: &blockTypeRB)
@@ -203,27 +209,22 @@ public struct MetaBlockBodyDecoder {
                 p1 = UInt8(literal)
                 ring.write(p1)
                 output.append(p1)
-                outputPos += 1
                 blockLength[0] -= 1
-                remaining -= 1
             }
-            // Decode the distance and copy.
-            if distanceCode < 0 {
-                // An implicit distance (reuse the last).
-                if blockLength[2] == 0 {
-                    try decodeBlockSwitch(&br, treeType: 2, blockTypeTrees: blockTypeTrees,
-                                          blockLenTrees: blockLenTrees, blockLength: &blockLength,
-                                          blockTypeRB: &blockTypeRB)
-                    distContextMapSliceOffset = blockTypeRB[2][1] << 2
-                }
+            if remaining <= 0 { break }
+            // CommandPostDecodeLiterals: the distance. The kCmdLut's distanceCode
+            // is 0 for the implicit distance (reuse the last) and -1 for "read a
+            // distance code from the stream" (the reference's distance_code >= 0
+            // means implicit, < 0 means read).
+            var distance: Int
+            if distanceCode >= 0 {
                 // The implicit distance: the last distance, with the context
-                // roll (the reference's CommandPostDecodeLiterals).
-                distRing.idx -= distanceCode == 0 ? 1 : 0
-                let dist = distRing.last
-                distRing.push(dist)
-                try copyFromDistance(dist, copyLength: copyLength, ring: &ring,
-                                     output: &output, outputPos: &outputPos,
-                                     remaining: &remaining)
+                // roll (the reference's CommandPostDecodeLiterals). The
+                // reference decrements dist_rb_idx and reads dist_rb[dist_rb_idx
+                // & 3], which is the distance at the current index.
+                distRing.idx -= 1
+                distance = distRing.distances[distRing.idx & 3]
+                distRing.push(distance)
             } else {
                 if blockLength[2] == 0 {
                     try decodeBlockSwitch(&br, treeType: 2, blockTypeTrees: blockTypeTrees,
@@ -231,15 +232,27 @@ public struct MetaBlockBodyDecoder {
                                           blockTypeRB: &blockTypeRB)
                     distContextMapSliceOffset = blockTypeRB[2][1] << 2
                 }
+                // Read the distance code from the stream using the distance
+                // Huffman tree selected by the context map, then compute the
+                // distance (the reference's ReadDistance).
                 let distTreeIndex = Int(distContextMap[distContextMapSliceOffset + distanceContext])
                 let distTree = distanceGroup.htrees[distTreeIndex]
-                let dist = try decodeDistance(&br, code: distanceCode,
+                let distCode = try distTree.decode(&br)
+                distance = try decodeDistance(&br, code: distCode,
                                               decoder: distanceDecoder, ring: distRing)
-                _ = distTree
-                try copyFromDistance(dist, copyLength: copyLength, ring: &ring,
-                                     output: &output, outputPos: &outputPos,
-                                     remaining: &remaining)
             }
+            // The copy. The reference updates max_distance to the current position
+            // after the distance is decoded (before the copy), so a distance larger
+            // than the position is a dictionary reference. The dictionary path
+            // uses the UNCLAMPED copy length (the reference's `i`); the LZ77
+            // path is limited to the remaining length.
+            maxDistance = min(ring.pos, maxBackwardDistance)
+            let copy = min(copyLength, remaining)
+            try copyFromDistance(distance, copyLength: copyLength,
+                                 lz77CopyLength: copy, ring: &ring,
+                                 output: &output, remaining: &remaining,
+                                 maxDistance: maxDistance)
+            distRing.push(distance)
         }
     }
 
@@ -257,14 +270,22 @@ public struct MetaBlockBodyDecoder {
     }
 
     /// Copy `copyLength` bytes from `distance` bytes back, handling the
-    /// static dictionary (a distance larger than the max backward distance).
-    func copyFromDistance(_ distance: Int, copyLength: Int, ring: inout RingBuffer,
-                          output: inout [UInt8], outputPos: inout Int,
-                          remaining: inout Int) throws {
-        if distance > maxBackwardDistance {
-            // A static dictionary reference.
+    /// static dictionary (a distance larger than the max LZ77 distance).
+    /// `copyLength` is the unclamped copy length (the reference's `i`, used
+    /// for the dictionary lookup); `lz77CopyLength` is the clamped length for
+    /// the LZ77 path.
+    func copyFromDistance(_ distance: Int, copyLength: Int,
+                          lz77CopyLength: Int, ring: inout RingBuffer,
+                          output: inout [UInt8], remaining: inout Int,
+                          maxDistance: Int) throws {
+        if distance > maxDistance {
+            // A static dictionary reference. The reference uses the UNCLAMPED
+            // copy length for the dictionary lookup (the transformed word can
+            // be longer than the remaining length; the reference writes it
+            // and lets the remaining length go negative, which is a later
+            // error).
             guard let (word, transformIdx) = dictionaryWord(
-                distance: distance, maxDistance: maxBackwardDistance,
+                distance: distance, maxDistance: maxDistance,
                 length: copyLength) else {
                 throw BrotliError(
                     rule: "RFC 7932 Appendix A",
@@ -274,23 +295,16 @@ public struct MetaBlockBodyDecoder {
             for byte in transformed {
                 ring.write(byte)
                 output.append(byte)
-                outputPos += 1
                 remaining -= 1
             }
             return
         }
         // An LZ77 copy.
-        distRingPush(distance)
-        ring.copyBack(distance: distance, length: copyLength)
-        for _ in 0 ..< copyLength {
+        ring.copyBack(distance: distance, length: lz77CopyLength)
+        for _ in 0 ..< lz77CopyLength {
             output.append(ring.buffer[(ring.pos - 1) & ring.mask])
-            outputPos += 1
             remaining -= 1
         }
-    }
-
-    func distRingPush(_ distance: Int) {
-        // The distance ring buffer is updated by the caller.
     }
 
     /// Decode a block switch (the reference's DecodeBlockTypeAndLength).

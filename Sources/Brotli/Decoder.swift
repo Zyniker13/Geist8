@@ -187,8 +187,12 @@ public struct DistanceDecoder {
     /// The short distance (codes 0..15, §4): reference a past distance. Codes
     /// 0..3 are the last four distances (newest first); codes 4..9 are the
     /// last distance minus, plus 1, 2, 3; codes 10..15 are the second-to-last
-    /// minus, plus 1, 2, 3.
+    /// minus, plus 1, 2, 3. Code -1 is the implicit distance (reuse the last).
     public func shortDistance(_ code: Int, ring: DistanceRingBuffer) -> Int {
+        if code < 0 {
+            // The implicit distance: reuse the last distance.
+            return ring.last
+        }
         switch code {
         case 0: return ring.last
         case 1: return ring.secondToLast

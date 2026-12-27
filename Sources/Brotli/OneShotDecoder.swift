@@ -1,0 +1,158 @@
+/// The one-shot decoder: decode a whole Brotli stream (RFC 7932 §9.1, §9.2)
+/// in one call. This is the M2 "Done when" entry point: every corpus and
+/// fixture file decodes one-shot to its original.
+///
+/// A malformed stream is an error with the byte offset and the rule it
+/// breaks, never a crash or a hang (ROADMAP.md).
+
+// MARK: - The one-shot decoder
+
+/// Decode a Brotli stream from `input` and return the uncompressed bytes.
+/// Throws `BrotliError` on a malformed stream.
+public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
+    var br = BitReader(input)
+    // The stream header (§9.1): the window bits.
+    let windowBits = try WBITSCode.decode(&br)
+    var output = [UInt8]()
+    // The meta-block loop (§9.2).
+    var isLast = false
+    while !isLast {
+        // The meta-block header.
+        let header = try MetaBlockHeaderDecoder.decode(&br)
+        isLast = header.isLast
+        switch header.kind {
+        case .empty:
+            continue
+        case .metadata:
+            // Skip the metadata bytes (byte-aligned).
+            try br.alignToByteBoundary()
+            let metadata = try br.readBytes(header.metadataLength)
+            _ = metadata
+            try br.alignToByteBoundary()
+            continue
+        case .uncompressed:
+            // Copy the uncompressed bytes (byte-aligned).
+            try br.alignToByteBoundary()
+            let bytes = try br.readBytes(header.uncompressedLength)
+            output.append(contentsOf: bytes)
+            continue
+        case .compressed:
+            // Decode the compressed meta-block. The reference does NOT align
+            // to a byte boundary after a compressed meta-block: the next
+            // meta-block header (or the stream end) starts immediately. The
+            // alignment only happens at the stream end (and for uncompressed
+            // / metadata meta-blocks).
+            let decoded = try decodeCompressedMetaBlock(
+                &br, windowBits: windowBits,
+                uncompressedLength: header.uncompressedLength)
+            output.append(contentsOf: decoded)
+            continue
+        }
+    }
+    // The stream ends at a byte boundary (the reference's
+    // BrotliJumpToByteBoundary at METABLOCK_DONE for the last meta-block).
+    try br.alignToByteBoundary()
+    return output
+}
+
+/// Decode a compressed meta-block: read the block-type and block-length
+/// trees, the tree groups and the context maps, then run the meta-block
+/// body.
+func decodeCompressedMetaBlock(
+    _ br: inout BitReader, windowBits: Int, uncompressedLength: Int
+) throws -> [UInt8] {
+    // The block-type and block-length trees (the reference's HUFFMAN_CODE_0..3
+    // loop): for each of the 3 tree types, read the number of block types,
+    // then (if >= 2) the block-type tree, the block-length tree, and the
+    // first block length.
+    var numBlockTypes = [Int](repeating: 1, count: 3)
+    var blockTypeTrees: [BrotliHuffmanTable?] = [nil, nil, nil]
+    var blockLenTrees: [BrotliHuffmanTable?] = [nil, nil, nil]
+    // The block lengths start at the block size cap (the reference's
+    // BrotliDecoderStateMetablockBegin); the HUFFMAN_CODE_3 loop reads the
+    // first block length only when the tree type has >= 2 block types.
+    var blockLengths = [Int](repeating: 1 << 24, count: 3)
+    for treeType in 0 ..< 3 {
+        let nbt = try VarLenUint8.decode(&br)
+        numBlockTypes[treeType] = nbt + 1
+        if nbt + 1 >= 2 {
+            let alphabetSize = (treeType == 2) ? 26 : (nbt + 1 + 2)
+            blockTypeTrees[treeType] = try readHuffmanCode(
+                &br, alphabetSizeMax: alphabetSize, alphabetSizeLimit: alphabetSize)
+            blockLenTrees[treeType] = try readHuffmanCode(
+                &br, alphabetSizeMax: 26, alphabetSizeLimit: 26)
+            // The first block length (the reference's SafeReadBlockLength).
+            guard let lenTree = blockLenTrees[treeType] else { continue }
+            let lenSymbol = try lenTree.decode(&br)
+            let nbits = brotliBlockLengthPrefixNbits[lenSymbol]
+            let extra = try br.readBits(nbits)
+            blockLengths[treeType] = brotliBlockLengthPrefixOffsets[lenSymbol] + Int(extra)
+        }
+    }
+    // The distance postfix bits and the number of direct distance codes
+    // (6 bits: 2 for NPOSTFIX, 4 for the NDIRECT prefix).
+    let distBits = try br.readBits(6)
+    let distancePostfixBits = Int(distBits & 3)
+    let numDirectDistanceCodes = Int(distBits >> 2) << distancePostfixBits
+    // The context modes (one per literal block type).
+    let contextModes = try readContextModes(&br, numBlockTypes: numBlockTypes[0])
+    // The literal context map.
+    let literalMap = try decodeContextMap(&br, contextMapSize: numBlockTypes[0] << 6)
+    // The distance context map.
+    let distMap = try decodeContextMap(&br, contextMapSize: numBlockTypes[2] << 2)
+    // The three tree groups.
+    let literalGroup = try decodeTreeGroup(
+        &br, numHtrees: literalMap.numHtrees,
+        alphabetSizeMax: brotliNumLiteralSymbols,
+        alphabetSizeLimit: brotliNumLiteralSymbols)
+    let commandGroup = try decodeTreeGroup(
+        &br, numHtrees: numBlockTypes[1],
+        alphabetSizeMax: brotliNumCommandSymbols,
+        alphabetSizeLimit: brotliNumCommandSymbols)
+    let distanceAlphabetSizeMax = brotliDistanceAlphabetSize(
+        npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
+        maxDistanceBits: 24)
+    let distanceGroup = try decodeTreeGroup(
+        &br, numHtrees: distMap.numHtrees,
+        alphabetSizeMax: distanceAlphabetSizeMax,
+        alphabetSizeLimit: distanceAlphabetSizeMax)
+    // Run the meta-block body with the pre-read trees and block lengths.
+    var body = MetaBlockBodyDecoder(
+        windowBits: windowBits,
+        numBlockTypes: numBlockTypes,
+        contextModes: contextModes,
+        contextMap: literalMap.map,
+        distContextMap: distMap.map,
+        literalGroup: literalGroup,
+        commandGroup: commandGroup,
+        distanceGroup: distanceGroup,
+        numLiteralHtrees: literalMap.numHtrees,
+        numDistHtrees: distMap.numHtrees,
+        distancePostfixBits: distancePostfixBits,
+        numDirectDistanceCodes: numDirectDistanceCodes,
+        blockTypeTrees: blockTypeTrees,
+        blockLenTrees: blockLenTrees,
+        blockLengths: blockLengths)
+    var output = [UInt8]()
+    try body.decode(&br, uncompressedLength: uncompressedLength, output: &output)
+    return output
+}
+
+/// Decode a Huffman tree group (the reference's HuffmanTreeGroupDecode):
+/// `numHtrees` Huffman codes.
+func decodeTreeGroup(
+    _ br: inout BitReader, numHtrees: Int,
+    alphabetSizeMax: Int, alphabetSizeLimit: Int
+) throws -> HuffmanTreeGroupData {
+    var htrees = [BrotliHuffmanTable]()
+    htrees.reserveCapacity(numHtrees)
+    for _ in 0 ..< numHtrees {
+        let table = try readHuffmanCode(
+            &br, alphabetSizeMax: alphabetSizeMax,
+            alphabetSizeLimit: alphabetSizeLimit)
+        htrees.append(table)
+    }
+    return HuffmanTreeGroupData(
+        htrees: htrees, alphabetSizeMax: alphabetSizeMax,
+        alphabetSizeLimit: alphabetSizeLimit)
+}

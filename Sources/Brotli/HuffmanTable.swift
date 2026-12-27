@@ -12,6 +12,7 @@
 /// A malformed stream is an error with the byte offset and the rule it
 /// breaks, never a crash or a hang (ROADMAP.md).
 
+
 /// The number of root-table bits (the reference's HUFFMAN_TABLE_BITS).
 public let brotliHuffmanTableBits = 8
 /// The maximum code length (the reference's BROTLI_HUFFMAN_MAX_CODE_LENGTH).
@@ -34,33 +35,44 @@ public struct BrotliHuffmanTable {
     public let values: [Int]
     /// The total table size (the reference's `table_size`).
     public let totalSize: Int
+    /// The number of root-table bits this table uses. The regular Huffman
+    /// tables use 8 (HUFFMAN_TABLE_BITS); the code-length table uses 5
+    /// (BROTLI_HUFFMAN_MAX_CODE_LENGTH_CODE_LENGTH).
+    public let rootBits: Int
 
-    public init(bits: [UInt8], values: [Int], totalSize: Int) {
+    public init(bits: [UInt8], values: [Int], totalSize: Int,
+                rootBits: Int = brotliHuffmanTableBits) {
         self.bits = bits
         self.values = values
         self.totalSize = totalSize
+        self.rootBits = rootBits
     }
 
-    /// Decode one symbol (the reference's DecodeSymbol): read the root
-    /// bits, reverse them into a key, and look up the root table; codes
-    /// longer than the root bits walk the sub tables. Throws `BrotliError`
-    /// on an invalid code or a truncated stream.
+    /// Decode one symbol (the reference's DecodeSymbol): peek the root
+    /// bits, look up the root table directly (the table was built with
+    /// reversed keys, so the stream's low bits are the table index), then
+    /// consume only the code's bit length; codes longer than the root bits
+    /// walk the sub tables. Throws `BrotliError` on an invalid code or a
+    /// truncated stream.
     public func decode(_ br: inout BitReader) throws -> Int {
-        let rootBits = brotliHuffmanTableBits
-        let key = try br.readBits(rootBits)
-        var index = Int(BrotliHuffmanTable.reverseBits(key, UInt32(rootBits)))
+        let rootBits = self.rootBits
+        // Peek the root bits without consuming them.
+        let key = try br.peekBits(rootBits)
+        var index = Int(key)
         let entryBits = Int(bits[index])
         if entryBits <= rootBits {
-            // A root entry: the symbol.
+            // A root entry: the symbol. Consume the code's bit length.
             try br.skipBits(entryBits)
             return values[index]
         }
-        // A sub-table entry: read the extra bits.
+        // A sub-table entry: the code is longer than the root bits.
+        // Consume the root bits, then the extra bits.
+        try br.skipBits(rootBits)
         let nbits = entryBits - rootBits
         let extra = try br.readBits(nbits)
-        try br.skipBits(rootBits)
-        // The sub-table index is the offset plus the reversed extra bits.
-        index = values[index] + Int(BrotliHuffmanTable.reverseBits(extra, UInt32(nbits)))
+        // The sub-table index is the offset plus the extra bits (the sub
+        // table was also built with reversed keys).
+        index = values[index] + Int(extra)
         guard index >= 0 && index < totalSize else {
             throw BrotliError(
                 offset: br.byteOffset,
@@ -87,16 +99,19 @@ public struct BrotliHuffmanTable {
 /// Build a Huffman table from the code lengths, in the reference's layout
 /// (`BrotliBuildHuffmanTable`). `symbolLists` is the sorted symbol list:
 /// for each code length `len`, the symbols with that length in symbol
-/// order, stored at `symbolLists[len - 16]` (the reference's negative-index
-/// convention). `histogram` is the count of symbols per code length
-/// (index = length).
+/// order, stored as `symbolLists[len][i]`. `histogram` is the count of
+/// symbols per code length (index = length).
 ///
 /// Returns the table and the total table size. Throws `BrotliError` if the
 /// code is not complete or a code length is too long.
 public func buildHuffmanTable(
-    symbolLists: [Int], histogram: [Int]
+    symbolLists: [[Int]], histogram: [Int]
 ) throws -> (table: BrotliHuffmanTable, totalSize: Int) {
     let rootBits = brotliHuffmanTableBits
+    // Mutable copies: the sub-table fill consumes symbolLists and grows the
+    // table storage in place.
+    var symbolLists = symbolLists
+    var histogram = histogram
     // The maximum code length with a symbol.
     var maxLength = 0
     for len in stride(from: brotliHuffmanMaxCodeLength, through: 1, by: -1) {
@@ -126,15 +141,18 @@ public func buildHuffmanTable(
     var bits = [UInt8](repeating: 0, count: tableSize)
     var values = [Int](repeating: 0, count: tableSize)
     // Fill the root table. For each code length <= tableBits, replicate the
-    // symbol entries at the reversed key positions.
+    // symbol entries at the reversed key positions. The reference's key_step
+    // is BROTLI_REVERSE_BITS_LOWEST = 1 << 7 = 128 (the reversed-bit domain:
+    // the canonical code's bits are in the high bits of the key, and the table
+    // index is the reversed low 8 bits).
     var key: UInt32 = 0
-    var keyStep: UInt32 = 1 << (brotliHuffmanMaxCodeLength - 1)
+    var keyStep: UInt32 = 1 << 7
     var step = 2
     var length = 1
     repeat {
         let count = histogram[length]
-        for _ in 0 ..< count {
-            let symbol = symbolLists[length - (brotliHuffmanMaxCodeLength + 1)]
+        for i in 0 ..< count {
+            let symbol = symbolLists[length][i]
             let rev = Int(BrotliHuffmanTable.reverseBits(key, UInt32(rootBits)))
             // ReplicateValue: fill the entries at rev, rev + step, ... up
             // to tableSize.
@@ -160,21 +178,25 @@ public func buildHuffmanTable(
         }
         fillSize <<= 1
     }
-    // Fill the sub tables for codes longer than the root bits.
-    var subKey: UInt32 = 1 << (brotliHuffmanMaxCodeLength - 1)
-    var subKeyStep: UInt32 = 1 << (brotliHuffmanMaxCodeLength - 2)
-    var subTableOffset = tableSize  // where the next sub table starts
-    length = rootBits + 1
+    // Fill the sub tables for codes longer than the root bits (the
+    // reference's 2nd-level table fill, huffman.c BrotliBuildHuffmanTable).
+    // The reference's constants: key_step = BROTLI_REVERSE_BITS_LOWEST >>
+    // (root_bits - 1) = 128 >> 7 = 1; sub_key starts at BROTLI_REVERSE_BITS_LOWEST
+    // << 1 = 256 (the "fresh" marker); sub_key_step = BROTLI_REVERSE_BITS_LOWEST
+    // = 128; step = 2. The root table's reversed key is carried in `key` across
+    // the sub-table fills (it is NOT reset), and each sub-table entry is
+    // replicated from sub_key with step (ReplicateValue walks `end` down by
+    // step, so the filled indices are rev, rev - step, ... down to > 0).
+    var keyStepSub: UInt32 = 1  // BROTLI_REVERSE_BITS_LOWEST >> (root_bits - 1)
+    var subKey: UInt32 = 1 << 8  // 256, the fresh marker
+    var subKeyStep: UInt32 = 1 << 7  // 128
     var subStep = 2
+    var subTableOffset = tableSize  // where the next sub table starts
+    var subTableSize = 1  // the current sub table's size
+    length = rootBits + 1
     while length <= maxLength {
-        let count = histogram[length]
-        if count == 0 {
-            length += 1
-            subStep <<= 1
-            continue
-        }
         // Create a sub table for this length if the key is fresh.
-        if subKey == (1 << (brotliHuffmanMaxCodeLength - 1)) {
+        if subKey == (1 << 8) {
             // A new sub table: its size is 1 << NextTableBitSize.
             let newSubBits = nextTableBitSize(histogram: histogram, len: length, rootBits: rootBits)
             let size = 1 << newSubBits
@@ -182,59 +204,47 @@ public func buildHuffmanTable(
             bits.append(contentsOf: [UInt8](repeating: 0, count: size))
             values.append(contentsOf: [Int](repeating: 0, count: size))
             subTableOffset = bits.count - size
+            subTableSize = size
             totalSize += size
             subKey = BrotliHuffmanTable.reverseBits(key, UInt32(rootBits))
-            key += keyStep
-            // Point the root entry at this sub table: bits = length,
-            // value = the sub-table offset.
+            key += keyStepSub
+            // Point the root entry at this sub table: bits = table_bits +
+            // root_bits, value = the sub-table offset relative to the root
+            // entry (the reference stores table - root_table - sub_key).
             let rootIndex = Int(subKey)
             guard rootIndex < tableSize else {
                 throw BrotliError(
                     rule: "RFC 7932 §3.2",
                     message: "invalid Huffman code: sub-table key out of range")
             }
-            bits[rootIndex] = UInt8(length)
-            values[rootIndex] = subTableOffset
+            bits[rootIndex] = UInt8(newSubBits + rootBits)
+            values[rootIndex] = subTableOffset - rootIndex
             subKey = 0
-            // Fill the sub table: for each symbol, replicate at the
-            // reversed sub-key positions within the sub table.
-            var localStep = 2
-            var localKeyStep: UInt32 = 1 << (brotliHuffmanMaxCodeLength - 2)
-            for _ in 0 ..< count {
-                let symbol = symbolLists[length - (brotliHuffmanMaxCodeLength + 1)]
-                let rev = Int(BrotliHuffmanTable.reverseBits(subKey, UInt32(newSubBits)))
-                // The sub table starts at subTableOffset; the entries are
-                // at subTableOffset + rev, + localStep, ... up to the
-                // sub-table size.
-                let subTableSize = 1 << newSubBits
-                let subTableEnd = subTableOffset + subTableSize
-                var idx = subTableOffset + rev
-                while idx < subTableEnd {
-                    bits[idx] = UInt8(length - rootBits)
-                    values[idx] = symbol
-                    idx += localStep
-                }
-                subKey += localKeyStep
-            }
-            subTableOffset = bits.count  // the next sub table starts here
-        } else {
-            // More symbols for the current sub table: fill them at the
-            // current sub-key position.
-            var localStep = 2
-            var localKeyStep: UInt32 = 1 << (brotliHuffmanMaxCodeLength - 2)
-            for _ in 0 ..< count {
-                let symbol = symbolLists[length - (brotliHuffmanMaxCodeLength + 1)]
-                let rev = Int(BrotliHuffmanTable.reverseBits(subKey, UInt32(subKey == 0 ? 0 : 0)))
-                _ = rev
-                _ = localStep
-                _ = localKeyStep
-                _ = symbol
-                break
-            }
         }
-        length += 1
+        // Fill the sub table: for each symbol, replicate at the reversed
+        // sub-key positions within the sub table. The reference decrements
+        // the count per symbol (`for (; count[len] != 0; --count[len])`).
+        while histogram[length] != 0 {
+            histogram[length] -= 1
+            let symbol = symbolLists[length][0]
+            symbolLists[length].removeFirst()
+            let rev = Int(BrotliHuffmanTable.reverseBits(subKey, UInt32(rootBits)))
+            // ReplicateValue(&table[rev], step, table_size, code): the
+            // reference walks `end` from table_size down by step, writing at
+            // table[rev + end] until end <= 0 — the indices base + rev + k
+            // * step for 0 <= rev + k*step < size.
+            var end = subTableSize
+            repeat {
+                end -= subStep
+                let idx = subTableOffset + rev + end
+                bits[idx] = UInt8(length - rootBits)
+                values[idx] = symbol
+            } while end > 0
+            subKey += subKeyStep
+        }
         subStep <<= 1
-        _ = subStep
+        subKeyStep >>= 1
+        length += 1
     }
     return (BrotliHuffmanTable(bits: bits, values: values, totalSize: totalSize),
             totalSize)
@@ -281,8 +291,12 @@ public func buildCodeLengthsHuffmanTable(
     repeat {
         for _ in 0 ..< 6 {
             symbol -= 1
-            offset[codeLengths[symbol]] -= 1
-            sorted[offset[codeLengths[symbol]]] = symbol
+            let len = codeLengths[symbol]
+            // The reference places at sorted[offset[len]] then decrements
+            // offset[len] (post-decrement); the index is the value BEFORE
+            // the decrement.
+            sorted[offset[len]] = symbol
+            offset[len] -= 1
         }
     } while symbol != 0
     let tableSize = 1 << 5
@@ -294,7 +308,8 @@ public func buildCodeLengthsHuffmanTable(
             bits2[i] = 0
             values[i] = sorted[0]
         }
-        return BrotliHuffmanTable(bits: bits2, values: values, totalSize: tableSize)
+        return BrotliHuffmanTable(bits: bits2, values: values, totalSize: tableSize,
+                                  rootBits: 5)
     }
     // Fill the table.
     var bits2 = [UInt8](repeating: 0, count: tableSize)
@@ -324,5 +339,6 @@ public func buildCodeLengthsHuffmanTable(
         keyStep >>= 1
         len += 1
     } while len <= 5
-    return BrotliHuffmanTable(bits: bits2, values: values, totalSize: tableSize)
+    return BrotliHuffmanTable(bits: bits2, values: values, totalSize: tableSize,
+                              rootBits: 5)
 }
