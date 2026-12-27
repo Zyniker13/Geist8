@@ -218,14 +218,21 @@ public struct MetaBlockBodyDecoder {
             // distance code from the stream" (the reference's distance_code >= 0
             // means implicit, < 0 means read).
             var distance: Int
+            // The reference's s->distance_context as set during the distance
+            // decode (ReadDistanceInternal sets 0; TakeDistanceFromRingBuffer
+            // sets 1 >> code for codes 0..3). Used to compensate the double
+            // distance-ring-buffer roll for dictionary references. Distinct
+            // from the command's distanceContext (v.context), which selects the
+            // distance Huffman tree.
+            var dictRollContext: Int
             if distanceCode >= 0 {
-                // The implicit distance: the last distance, with the context
-                // roll (the reference's CommandPostDecodeLiterals). The
-                // reference decrements dist_rb_idx and reads dist_rb[dist_rb_idx
-                // & 3], which is the distance at the current index.
+                // The implicit distance: the reference's CommandPostDecodeLiterals
+                // sets distance_context = distance_code ? 0 : 1 (the LUT's
+                // distance_code is 0 for the implicit case, so context = 1),
+                // decrements dist_rb_idx, and reads dist_rb[dist_rb_idx & 3].
+                dictRollContext = 1
                 distRing.idx -= 1
                 distance = distRing.distances[distRing.idx & 3]
-                distRing.push(distance)
             } else {
                 if blockLength[2] == 0 {
                     try decodeBlockSwitch(&br, treeType: 2, blockTypeTrees: blockTypeTrees,
@@ -234,13 +241,23 @@ public struct MetaBlockBodyDecoder {
                     distContextMapSliceOffset = blockTypeRB[2][1] << 2
                 }
                 // Read the distance code from the stream using the distance
-                // Huffman tree selected by the context map, then compute the
-                // distance (the reference's ReadDistance).
+                // Huffman tree selected by the context map (the reference's
+                // ReadDistance). ReadDistanceInternal sets distance_context = 0;
+                // TakeDistanceFromRingBuffer sets it to 1 >> code for codes 0..3
+                // and rolls dist_rb_idx back by it (the "compensate double
+                // distance-ring-buffer roll").
                 let distTreeIndex = Int(distContextMap[distContextMapSliceOffset + distanceContext])
                 let distTree = distanceGroup.htrees[distTreeIndex]
                 let distCode = try distTree.decode(&br)
-                distance = try decodeDistance(&br, code: distCode,
-                                              decoder: distanceDecoder, ring: distRing)
+                dictRollContext = 0
+                if distCode <= 3 {
+                    dictRollContext = 1 >> distCode
+                    distance = distRing.distances[(distRing.idx + 3 - distCode) & 3]
+                    distRing.idx -= dictRollContext
+                } else {
+                    distance = try decodeDistance(&br, code: distCode,
+                                                  decoder: distanceDecoder, ring: distRing)
+                }
             }
             // The copy. The reference's max_distance is a high-water mark: it is
             // set to max_backward_distance whenever the ring buffer wraps
@@ -264,7 +281,15 @@ public struct MetaBlockBodyDecoder {
             if ring.roundTrips > roundTripsBefore {
                 maxDistance = maxBackwardDistance
             }
-            distRing.push(distance)
+            // The distance ring buffer update (the reference's ProcessCommands):
+            // the LZ77 path pushes the distance (dist_rb[idx & 3] = distance;
+            // ++idx); the dictionary path does NOT push, it only compensates
+            // the double roll (dist_rb_idx += distance_context).
+            if distance > maxDistance {
+                distRing.idx += dictRollContext
+            } else {
+                distRing.push(distance)
+            }
         }
     }
 
