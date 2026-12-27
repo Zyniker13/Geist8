@@ -17,8 +17,17 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
     // The ring buffer persists across meta-blocks (the reference's s->pos and
     // ringbuffer are decoder state, reset only at BrotliDecoderStateInit). The
     // meta-block body's max_distance and dictionary-vs-LZ77 decision depend on
-    // the ring position carried over from previous meta-blocks.
+    // the ring position carried over from previous meta-blocks. The distance
+    // ring buffer (dist_rb) also persists (the reference initializes it only at
+    // init), so short-distance codes in a later meta-block see the distances
+    // pushed by earlier ones.
     var ring = RingBuffer(size: 1 << windowBits)
+    var distRing = DistanceRingBuffer()
+    // The max_distance high-water mark also persists (the reference's
+    // s->max_distance is decoder state): it is set to max_backward_distance
+    // whenever the ring buffer wraps and is the threshold for the
+    // dictionary-vs-LZ77 decision.
+    var maxDistance = 0
     // The meta-block loop (§9.2).
     var isLast = false
     while !isLast {
@@ -51,7 +60,8 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
             // alignment only happens at the stream end (and for uncompressed
             // / metadata meta-blocks).
             try decodeCompressedMetaBlock(
-                &br, windowBits: windowBits, ring: &ring,
+                &br, windowBits: windowBits, ring: &ring, distRing: &distRing,
+                maxDistance: &maxDistance,
                 uncompressedLength: header.uncompressedLength, output: &output)
             continue
         }
@@ -68,6 +78,7 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
 /// and ringbuffer are decoder state), so it is passed in and mutated.
 func decodeCompressedMetaBlock(
     _ br: inout BitReader, windowBits: Int, ring: inout RingBuffer,
+    distRing: inout DistanceRingBuffer, maxDistance: inout Int,
     uncompressedLength: Int, output: inout [UInt8]
 ) throws {
     // The block-type and block-length trees (the reference's HUFFMAN_CODE_0..3
@@ -143,8 +154,8 @@ func decodeCompressedMetaBlock(
         blockTypeTrees: blockTypeTrees,
         blockLenTrees: blockLenTrees,
         blockLengths: blockLengths)
-    try body.decode(&br, ring: &ring, uncompressedLength: uncompressedLength,
-                    output: &output)
+    try body.decode(&br, ring: &ring, distRing: &distRing, maxDistance: &maxDistance,
+                    uncompressedLength: uncompressedLength, output: &output)
 }
 
 /// Decode a Huffman tree group (the reference's HuffmanTreeGroupDecode):

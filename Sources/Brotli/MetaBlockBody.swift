@@ -139,11 +139,14 @@ public struct MetaBlockBodyDecoder {
     }
 
     /// Decode the meta-block body into `output` (which must have room for
-    /// `uncompressedLength` bytes). The ring buffer persists across meta-blocks
-    /// (the reference's s->pos and ringbuffer are decoder state), so it is
-    /// passed in by reference and mutated. Throws `BrotliError` on a malformed
-    /// stream.
+    /// `uncompressedLength` bytes). The ring buffer, the distance ring buffer,
+    /// and the max_distance high-water mark persist across meta-blocks (the
+    /// reference's s->pos, ringbuffer, dist_rb, and max_distance are decoder
+    /// state reset only at init), so they are passed in by reference and mutated.
+    /// Throws `BrotliError` on a malformed stream.
     public mutating func decode(_ br: inout BitReader, ring: inout RingBuffer,
+                         distRing: inout DistanceRingBuffer,
+                         maxDistance: inout Int,
                          uncompressedLength: Int, output: inout [UInt8]) throws {
         // The block-type ring buffers (two per tree type: [previous, current]).
         var blockTypeRB = [[1, 0], [1, 0], [1, 0]]
@@ -156,17 +159,15 @@ public struct MetaBlockBodyDecoder {
             alphabetSizeLimit: brotliDistanceAlphabetSize(
                 npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
                 maxDistanceBits: 24))
-        // The distance ring buffer.
-        var distRing = DistanceRingBuffer()
         // The current command tree and the distance context map slice offset.
         var commandTree = commandGroup.htrees[blockTypeRB[1][1]]
         var distContextMapSliceOffset = blockTypeRB[2][1] << 2
         // The last two bytes (for the literal context).
         var p1: UInt8 = 0
         var p2: UInt8 = 0
-        // The max LZ77 distance: the reference updates it to the current position
-        // after each command; a distance larger than it is a dictionary reference.
-        var maxDistance = 0
+        // The max LZ77 distance is decoder state that persists across
+        // meta-blocks (passed in by reference); a distance larger than it is a
+        // dictionary reference.
         // The meta-block body loop (the reference's ProcessCommands).
         var remaining = uncompressedLength
         output.reserveCapacity(uncompressedLength)
@@ -241,17 +242,28 @@ public struct MetaBlockBodyDecoder {
                 distance = try decodeDistance(&br, code: distCode,
                                               decoder: distanceDecoder, ring: distRing)
             }
-            // The copy. The reference updates max_distance to the current position
-            // after the distance is decoded (before the copy), so a distance larger
-            // than the position is a dictionary reference. The dictionary path
+            // The copy. The reference's max_distance is a high-water mark: it is
+            // set to max_backward_distance whenever the ring buffer wraps
+            // (COMMAND_POST_WRITE_1/2), and otherwise updated to
+            // min(pos, max_backward_distance) before each copy — but NOT updated
+            // when it already equals max_backward_distance. A distance larger
+            // than max_distance is a dictionary reference. The dictionary path
             // uses the UNCLAMPED copy length (the reference's `i`); the LZ77
             // path is limited to the remaining length.
-            maxDistance = min(ring.pos, maxBackwardDistance)
+            if maxDistance != maxBackwardDistance {
+                maxDistance = min(ring.pos, maxBackwardDistance)
+            }
             let copy = min(copyLength, remaining)
+            let roundTripsBefore = ring.roundTrips
             try copyFromDistance(distance, copyLength: copyLength,
                                  lz77CopyLength: copy, ring: &ring,
                                  output: &output, remaining: &remaining,
                                  maxDistance: maxDistance)
+            // The ring buffer wrap sets max_distance to max_backward_distance
+            // (the reference's COMMAND_POST_WRITE_1/2).
+            if ring.roundTrips > roundTripsBefore {
+                maxDistance = maxBackwardDistance
+            }
             distRing.push(distance)
         }
     }
