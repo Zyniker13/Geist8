@@ -19,11 +19,19 @@ let package = Package(
     ],
     products: [
         .library(name: "Brotli", targets: ["Brotli"]),
+        // The M3 memory check: a release-mode executable that decodes a
+        // generated 1 GB stream and reports its peak memory from getrusage
+        // (ROADMAP.md M3). Test tooling only, never part of the library.
+        .executable(name: "MemoryCheck", targets: ["MemoryCheck"]),
     ],
     targets: [
         .target(
             name: "Brotli",
             dependencies: []
+        ),
+        .executableTarget(
+            name: "MemoryCheck",
+            dependencies: ["Brotli"]
         ),
         .testTarget(
             name: "BrotliTests",

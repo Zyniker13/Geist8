@@ -13,6 +13,32 @@
 /// decoder. A future milestone can make the body decoder incremental for true
 /// streaming output (the decoder hands out output before the stream ends).
 
+// MARK: - Decode options
+
+/// Per-decode options for the decoder's limits (docs/decisions/0001-decoder-
+/// limits.md). The options exist so a caller with a trusted input (the 1 GB
+/// memory check, a caller that sized its own buffer) can raise or lift a cap
+/// the library imposes for safety by default; the defaults are the library's
+/// documented limits.
+public struct BrotliDecodeOptions {
+    /// The maximum output:input ratio (the compression-ratio cap). The
+    /// default is `brotliMaxCompressionRatio` (100,000:1).
+    public let maxCompressionRatio: Int
+
+    /// Create options with the library's default limits.
+    public init() {
+        self.maxCompressionRatio = brotliMaxCompressionRatio
+    }
+
+    /// Create options with a custom compression-ratio cap.
+    /// - Parameter maxCompressionRatio: the maximum output:input ratio; a
+    ///   value above every legitimate ratio in the corpus (the maximum is
+    ///   80,660:1) never fires on legitimate data.
+    public init(maxCompressionRatio: Int) {
+        self.maxCompressionRatio = maxCompressionRatio
+    }
+}
+
 // MARK: - The streaming decoder
 
 /// A streaming Brotli decoder. Feed input chunks with `update(_:isFinal:)` and
@@ -36,10 +62,20 @@ public struct BrotliStreamDecoder {
     private var isFinal: Bool = false
     /// The uncompressed output produced so far (drained by the caller).
     private var pendingOutput: [UInt8] = []
+    /// The decode options (the limits).
+    private let options: BrotliDecodeOptions
 
-    /// Create a streaming decoder.
+    /// Create a streaming decoder with the library's default limits.
     public init() {
         self.bufferedInput = []
+        self.options = BrotliDecodeOptions()
+    }
+
+    /// Create a streaming decoder with custom limits.
+    /// - Parameter options: the decode options (the limits).
+    public init(options: BrotliDecodeOptions) {
+        self.bufferedInput = []
+        self.options = options
     }
 
     /// Feed a chunk of input. `isFinal` marks the last chunk; the decoder
@@ -56,7 +92,7 @@ public struct BrotliStreamDecoder {
         // Decode the whole stream when the final chunk arrives.
         if self.isFinal {
             // The one-shot decoder produces the same output; reuse it.
-            pendingOutput = try brotliDecode(bufferedInput)
+            pendingOutput = try brotliDecode(bufferedInput, options: options)
         }
     }
 

@@ -10,10 +10,28 @@
 /// Decode a Brotli stream from `input` and return the uncompressed bytes.
 /// Throws `BrotliError` on a malformed stream.
 public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
+    try brotliDecode(input, options: BrotliDecodeOptions())
+}
+
+/// Decode a Brotli stream from `input` with the given limits and return the
+/// uncompressed bytes. Throws `BrotliError` on a malformed stream or when a
+/// limit is exceeded.
+///
+/// - Parameters:
+///   - input: the compressed stream.
+///   - options: the decode options (the limits); the default is the library's
+///     documented limits (docs/decisions/0001-decoder-limits.md).
+public func brotliDecode(_ input: [UInt8], options: BrotliDecodeOptions) throws -> [UInt8] {
     var br = BitReader(input)
     // The total compressed input length, for the compression-ratio limit
     // (docs/decisions/0001-decoder-limits.md).
     let inputBytes = input.count
+    // The limit check closure: the options' ratio cap and the library's
+    // absolute output cap (docs/decisions/0001-decoder-limits.md).
+    let checkLimits: (Int) throws -> Void = { outputBytes in
+        try brotliCheckOutputLimit(outputBytes: outputBytes, inputBytes: inputBytes,
+                                   maxCompressionRatio: options.maxCompressionRatio)
+    }
     // The stream header (§9.1): the window bits and the large-window flag.
     let streamHeader = try WBITSCode.decodeResult(&br)
     let windowBits = streamHeader.windowBits
@@ -54,8 +72,7 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
             let bytes = try br.readBytes(header.uncompressedLength)
             // The decompression-bomb guard: check the limits before the output
             // grows (docs/decisions/0001-decoder-limits.md).
-            try brotliCheckOutputLimit(outputBytes: output.count + bytes.count,
-                                       inputBytes: inputBytes)
+            try checkLimits(output.count + bytes.count)
             output.append(contentsOf: bytes)
             for byte in bytes {
                 ring.write(byte)
@@ -72,7 +89,7 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
                 ring: &ring, distRing: &distRing,
                 maxDistance: &maxDistance,
                 uncompressedLength: header.uncompressedLength, output: &output,
-                inputBytes: inputBytes)
+                checkLimits: checkLimits)
             continue
         }
     }
@@ -91,7 +108,7 @@ func decodeCompressedMetaBlock(
     ring: inout RingBuffer,
     distRing: inout DistanceRingBuffer, maxDistance: inout Int,
     uncompressedLength: Int, output: inout [UInt8],
-    inputBytes: Int
+    checkLimits: (Int) throws -> Void
 ) throws {
     // The block-type and block-length trees (the reference's HUFFMAN_CODE_0..3
     // loop): for each of the 3 tree types, read the number of block types,
@@ -179,7 +196,7 @@ func decodeCompressedMetaBlock(
         blockLengths: blockLengths)
     try body.decode(&br, ring: &ring, distRing: &distRing, maxDistance: &maxDistance,
                     uncompressedLength: uncompressedLength, output: &output,
-                    inputBytes: inputBytes)
+                    checkLimits: checkLimits)
 }
 
 /// Decode a Huffman tree group (the reference's HuffmanTreeGroupDecode):

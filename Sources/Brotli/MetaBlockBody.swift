@@ -148,7 +148,7 @@ public struct MetaBlockBodyDecoder {
                          distRing: inout DistanceRingBuffer,
                          maxDistance: inout Int,
                          uncompressedLength: Int, output: inout [UInt8],
-                         inputBytes: Int) throws {
+                         checkLimits: (Int) throws -> Void) throws {
         // The block-type ring buffers (two per tree type: [previous, current]).
         var blockTypeRB = [[1, 0], [1, 0], [1, 0]]
         // The block lengths (remaining bytes in the current block), from
@@ -217,7 +217,7 @@ public struct MetaBlockBodyDecoder {
                 ring.write(p1)
                 // The decompression-bomb guard: check the limits before the
                 // output grows (docs/decisions/0001-decoder-limits.md).
-                try brotliCheckOutputLimit(outputBytes: output.count, inputBytes: inputBytes)
+                try checkLimits(output.count)
                 output.append(p1)
                 blockLength[0] -= 1
             }
@@ -289,7 +289,7 @@ public struct MetaBlockBodyDecoder {
             try copyFromDistance(distance, copyLength: copyLength,
                                  lz77CopyLength: copy, ring: &ring,
                                  output: &output, remaining: &remaining,
-                                 maxDistance: maxDistance, inputBytes: inputBytes)
+                                 maxDistance: maxDistance, checkLimits: checkLimits)
             // The ring buffer wrap sets max_distance to max_backward_distance
             // (the reference's COMMAND_POST_WRITE_1/2).
             if ring.roundTrips > roundTripsBefore {
@@ -346,7 +346,7 @@ public struct MetaBlockBodyDecoder {
     func copyFromDistance(_ distance: Int, copyLength: Int,
                           lz77CopyLength: Int, ring: inout RingBuffer,
                           output: inout [UInt8], remaining: inout Int,
-                          maxDistance: Int, inputBytes: Int) throws {
+                          maxDistance: Int, checkLimits: (Int) throws -> Void) throws {
         if distance > maxDistance {
             // A static dictionary reference. The reference uses the UNCLAMPED
             // copy length for the dictionary lookup (the transformed word can
@@ -379,7 +379,7 @@ public struct MetaBlockBodyDecoder {
                 ring.write(byte)
                 // The decompression-bomb guard: check the limits before the
                 // output grows (docs/decisions/0001-decoder-limits.md).
-                try brotliCheckOutputLimit(outputBytes: output.count, inputBytes: inputBytes)
+                try checkLimits(output.count)
                 output.append(byte)
                 remaining -= 1
             }
@@ -394,7 +394,7 @@ public struct MetaBlockBodyDecoder {
             ring.write(byte)
             // The decompression-bomb guard: check the limits before the
             // output grows (docs/decisions/0001-decoder-limits.md).
-            try brotliCheckOutputLimit(outputBytes: output.count, inputBytes: inputBytes)
+            try checkLimits(output.count)
             output.append(byte)
             remaining -= 1
         }
