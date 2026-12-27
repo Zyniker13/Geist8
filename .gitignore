@@ -1,0 +1,9 @@
+# Swift package build artifacts.
+.build/
+.swiftpm/
+*.xcodeproj
+Package.resolved
+
+# The reference tool built into a scratch folder by scripts/build-reference.sh
+# is never committed; it is rebuilt from vendor/brotli/c on demand.
+/reference-build/
