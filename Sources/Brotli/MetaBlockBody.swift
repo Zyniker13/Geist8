@@ -356,7 +356,21 @@ public struct MetaBlockBodyDecoder {
                     rule: "RFC 7932 Appendix A",
                     message: "invalid dictionary reference")
             }
+            // The reference's FORMAT_TRANSFORM check (decode.c:2289): a
+            // transform index past the table is a format error.
+            if transformIdx >= brotliTransforms.numTransforms {
+                throw BrotliError(
+                    rule: "RFC 7932 Appendix B",
+                    message: "transform index \(transformIdx) is past the table of \(brotliTransforms.numTransforms)")
+            }
             let transformed = transformDictionaryWord(word, transformIdx: transformIdx)
+            // The reference's FORMAT_TRANSFORM check (decode.c:2276): a
+            // length-0 dictionary word after the transform is a format error.
+            if transformed.isEmpty {
+                throw BrotliError(
+                    rule: "RFC 7932 Appendix B",
+                    message: "invalid length-0 dictionary word after transform")
+            }
             for byte in transformed {
                 ring.write(byte)
                 output.append(byte)

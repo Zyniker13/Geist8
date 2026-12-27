@@ -71,7 +71,7 @@
   },
   {
     "data" : "ggUAgNh747uSLiQtCYV5mH3O2D9HEQiqyqkmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
-    "error" : "Brotli error (RFC 7932 Appendix A): invalid dictionary reference",
+    "error" : "Brotli error (RFC 7932 Appendix B): transform index 7419 is past the table of 121",
     "name" : "dictionary-reference-past-dictionary"
   },
   {

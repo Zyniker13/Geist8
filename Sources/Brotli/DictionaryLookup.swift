@@ -54,7 +54,13 @@ public func dictionaryWord(
     let mask = (1 << shift) - 1
     let wordIdx = address & mask
     let transformIdx = address >> shift
-    guard transformIdx < brotliTransforms.numTransforms else { return nil }
+    // The reference distinguishes a transform index past the table
+    // (FORMAT_TRANSFORM, decode.c:2289) from an invalid word (FORMAT_
+    // DICTIONARY, decode.c:2256). Report the transform index so the caller
+    // can throw the right error.
+    guard transformIdx < brotliTransforms.numTransforms else {
+        return (word: [], transformIdx: transformIdx)
+    }
     let offset = Int(brotliDictionary.offsetsByLength[length]) + wordIdx * length
     guard offset + length <= brotliDictionary.dataSize else { return nil }
     let word = Array(brotliDictionary.data[offset ..< offset + length])

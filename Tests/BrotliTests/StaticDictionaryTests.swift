@@ -56,6 +56,25 @@ final class StaticDictionaryTests: XCTestCase {
         XCTAssertNil(dictionaryWord(distance: 99, maxDistance: 99, length: 4))
     }
 
+    /// A transform index past the table is reported (the caller throws
+    /// FORMAT_TRANSFORM, decode.c:2289), and a length-0 transformed word is
+    /// detected (the caller throws FORMAT_TRANSFORM, decode.c:2276).
+    func testDictionaryWordTransformPastTable() throws {
+        // For length 4: sizeBits = 10 (1024 words). transformIdx = address
+        // >> 10. Address 123904 gives transformIdx 121, past the table of 121.
+        let maxDistance = 99
+        let distance = maxDistance + 1 + 123904
+        let result = dictionaryWord(distance: distance, maxDistance: maxDistance, length: 4)
+        XCTAssertNotNil(result)
+        XCTAssertEqual(result?.transformIdx, 121)
+        XCTAssertEqual(result?.word.count, 0)  // no word for a past-table index
+        // A length-0 transformed word: transform 34 produces 0 bytes from a
+        // 4-byte word (the caller throws FORMAT_TRANSFORM).
+        let word = [UInt8]("test".utf8)
+        let transformed = transformDictionaryWord(word, transformIdx: 34)
+        XCTAssertTrue(transformed.isEmpty)
+    }
+
     /// The identity transform leaves the word unchanged.
     func testTransformIdentity() throws {
         let word: [UInt8] = [104, 101, 108, 108, 111]  // "hello"
