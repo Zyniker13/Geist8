@@ -126,6 +126,71 @@ final class StreamBitReaderTests: XCTestCase {
         XCTAssertEqual(reader.remainingBits, 16)
     }
 
+    /// discardUpTo: consumed input before a byte-aligned position is dropped
+    /// from the backing array; reads continue from the retained input with
+    /// the same values, and the retained tail (the accumulator's bits and
+    /// everything after the read position) is untouched.
+    func testResumable_discardUpTo() throws {
+        let bytes: [UInt8] = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]
+        var stream = StreamBitReader()
+        var oneShot = BitReader(bytes)
+        stream.push(bytes)
+        // Read 3 bytes; the reader is at bit 24.
+        for _ in 0 ..< 3 {
+            XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        }
+        // Discard the first 2 bytes (bit position 16, byte-aligned, consumed).
+        stream.discardUpTo(16)
+        XCTAssertEqual(stream.pushedBytes, 6, "two bytes dropped")
+        // The read position is unchanged (absolute); the next reads match.
+        XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        // Reading does not shrink the array; the next discard drops the next
+        // consumed bytes. (After the first discard the read position is 8;
+        // one more 8-bit read makes it 16, so discard up to 16 again, which
+        // drops 2 more bytes and leaves the read position at 0 with the
+        // last 4 bytes retained.)
+        stream.discardUpTo(16)
+        XCTAssertEqual(stream.pushedBytes, 4)
+        XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        // The retained input holds exactly the 4 remaining bytes; read them
+        // all, then the final end.
+        stream.setFinal()
+        XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        XCTAssertThrowsError(try stream.readBits(8)) { error in
+            guard let be = error as? BrotliError else {
+                XCTFail("expected BrotliError, got \(error)")
+                return
+            }
+            XCTAssertEqual(be.rule, "RFC 7932 §1.5.1")
+        }
+    }
+
+    /// discardUpTo keeps the marks at or above the discard point valid: a
+    /// mark taken after a discard rewinds and re-derives its section exactly.
+    func testResumable_markAfterDiscard() throws {
+        let bytes: [UInt8] = [0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6]
+        var stream = StreamBitReader()
+        stream.push(bytes)
+        // Consume 2 bytes, discard them, then mark and read a section.
+        _ = try stream.readBits(8)
+        _ = try stream.readBits(8)
+        stream.discardUpTo(16)
+        let m = stream.mark()
+        let first = try stream.readBits(8)
+        let second = try stream.readBits(8)
+        // Pause (a 32-bit read needs the 16 bits that have not arrived),
+        // push, rewind to the mark, re-read: the same values.
+        XCTAssertThrowsError(try stream.readBits(32)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError)
+        }
+        stream.push([bytes[4], bytes[5]])
+        stream.rewind(to: m)
+        XCTAssertEqual(try stream.readBits(8), first)
+        XCTAssertEqual(try stream.readBits(8), second)
+    }
+
     /// A read of every width (1...32) works when pushed in small chunks:
     /// the resume point is exact at every width.
     func testResumable_everyReadWidth() throws {

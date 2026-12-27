@@ -86,6 +86,26 @@ public struct StreamBitReader {
         bytes.append(contentsOf: chunk)
     }
 
+    /// Discard input before the bit position `position`, dropping the prefix
+    /// of the backing array. The driver calls this once a parse section is
+    /// complete and no mark below `position` can be rewound to again, so the
+    /// reader's memory stays bounded (window + one meta-block of working
+    /// state) no matter how much input arrives.
+    ///
+    /// `position` must be a byte-aligned bit position at or below the current
+    /// read position: only consumed input is discarded, so the bits the
+    /// accumulator holds (from `readPosition` up) are never dropped, and
+    /// every mark the driver may rewind to must be at or above `position`.
+    public mutating func discardUpTo(_ position: Int) {
+        precondition(position >= 0 && position % 8 == 0 && position <= readPosition,
+            "discardUpTo: position must be a byte-aligned consumed bit position")
+        let byteIndex = position / 8
+        if byteIndex > 0 {
+            bytes.removeFirst(byteIndex)
+            readPosition -= byteIndex * 8
+        }
+    }
+
     /// Mark the input final: no more bytes will arrive. Reads past the end
     /// after this point are the stream-end errors the one-shot reader
     /// reports (RFC 7932 §1.5.1), and padded peeks zero-fill.
