@@ -140,10 +140,6 @@ final class StreamBitReaderTests: XCTestCase {
             var remaining = 40
             while remaining > 0 {
                 let n = min(width, remaining)
-                // Push just enough for this read: sometimes pause mid-read.
-                if stream.pushedBytes * 8 - 0 < streamVals.count * width + n {
-                    // (no-op: pushes below)
-                }
                 // Try the read with whatever is pushed; on need-more, push
                 // the rest and retry — the retry must equal the one-shot read.
                 var attempt: UInt32?
@@ -163,5 +159,71 @@ final class StreamBitReaderTests: XCTestCase {
             stream.setFinal()
             XCTAssertEqual(streamVals, oneShotVals, "width \(width)")
         }
+    }
+
+    /// mark/rewind: a mark taken before a section, a need-more pause inside
+    /// the section, and a rewind to the mark re-derives the section's bits
+    /// exactly (the state machine restarts a paused parse section this way).
+    func testResumable_markRewindRestart() throws {
+        let bytes: [UInt8] = [0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0]
+        var stream = StreamBitReader()
+        var oneShot = BitReader(bytes)
+        // Push the first 2 bytes; read them from each reader, then the input
+        // is exhausted.
+        stream.push([bytes[0], bytes[1]])
+        let m = stream.mark()
+        let s1 = try stream.readBits(8)
+        let s2 = try stream.readBits(8)
+        let o1 = try oneShot.readBits(8)
+        let o2 = try oneShot.readBits(8)
+        XCTAssertEqual([s1, s2], [o1, o2])
+        // A read now runs past the pushed input: need-more.
+        XCTAssertThrowsError(try stream.readBits(8)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError)
+        }
+        // Rewind to the mark and re-read the section: the same bits.
+        stream.rewind(to: m)
+        let r1 = try stream.readBits(8)
+        let r2 = try stream.readBits(8)
+        XCTAssertEqual([r1, r2], [o1, o2], "rewind re-derives the section")
+        // Continue past the section with the rest of the input.
+        stream.push([bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]])
+        stream.setFinal()
+        var rest = [UInt32]()
+        var oneShotRest = [UInt32]()
+        for _ in 0 ..< 6 {
+            rest.append(try stream.readBits(8))
+            oneShotRest.append(try oneShot.readBits(8))
+        }
+        XCTAssertEqual(rest, oneShotRest, "reads after the restart match")
+        // The mark was taken before the section; after the restart the
+        // reader is exactly where the one-shot reader is.
+        XCTAssertEqual(stream.mark(), oneShot.byteOffset * 8)
+    }
+
+    /// A rewind to a mark taken BEFORE a pause, with more chunks pushed in
+    /// between, still re-derives the section: the reader retains every pushed
+    /// byte, so any earlier mark stays valid.
+    func testResumable_markValidAcrossPushes() throws {
+        let bytes: [UInt8] = [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]
+        var stream = StreamBitReader()
+        stream.push([bytes[0]])
+        let m = stream.mark()
+        // Pause (a 16-bit read needs the byte that has not arrived), push
+        // more, pause again — the mark is still valid.
+        XCTAssertThrowsError(try stream.readBits(16)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError)
+        }
+        stream.push([bytes[1]])
+        XCTAssertThrowsError(try stream.readBits(32)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError)
+        }
+        stream.push([bytes[2], bytes[3]])
+        stream.rewind(to: m)
+        var got = [UInt8]()
+        for _ in 0 ..< 4 {
+            got.append(try UInt8(truncatingIfNeeded: stream.readBits(8)))
+        }
+        XCTAssertEqual(got, Array(bytes[0 ..< 4]))
     }
 }

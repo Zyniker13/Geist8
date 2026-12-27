@@ -48,6 +48,27 @@ public struct StreamBitReader {
     /// The number of input bytes pushed so far.
     public var pushedBytes: Int { bytes.count }
 
+    /// Mark the current read position so the section can be restarted with
+    /// `rewind(to:)` (the state machine uses this to restart a parse section
+    /// that a need-more paused mid-way: the section's partially-consumed
+    /// fields are re-read from the mark once the next chunk arrives).
+    ///
+    /// The mark is only valid while the pushed input is retained: the reader
+    /// never discards input before a mark taken earlier, so a rewind to any
+    /// earlier mark re-derives the same bits.
+    public func mark() -> Int { readPosition }
+
+    /// Rewind to a position taken with `mark()`. The accumulator is dropped
+    /// (its bits are re-pulled from the retained input on the next read), so
+    /// the reader is exactly as it was at the mark.
+    public mutating func rewind(to position: Int) {
+        precondition(position >= 0 && position <= readPosition,
+            "rewind: position must be a past mark")
+        readPosition = position
+        accumulator = 0
+        accumulatorBits = 0
+    }
+
     /// Whether the final chunk has been pushed.
     public var isFinalPushed: Bool { isFinal }
 
