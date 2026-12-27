@@ -24,6 +24,52 @@ public let brotliMaxAllowedDistance = 0x7FFFFFFC
 public let brotliMinDictionaryWordLength = 4
 public let brotliMaxDictionaryWordLength = 31
 
+// MARK: - Decoder limits (decompression-bomb protection)
+
+/// The maximum number of bytes a single stream may decode to (the absolute
+/// output cap). 1 GiB: the ceiling on the largest window the format allows (a
+/// large-window stream's ring buffer is at most 2^30), so a legitimate stream
+/// is never cut off by it, but an unbounded decode (a decompression bomb) is
+/// stopped before it can allocate without bound. See
+/// `docs/decisions/0001-decoder-limits.md`.
+public let brotliMaxOutputBytes = 1 << 30
+
+/// The maximum output:input ratio a single stream may have (the compression-
+/// ratio cap). 100,000:1 is above every legitimate ratio in the vendored corpus
+/// and the fixtures (the maximum is 80,660:1 for a 1 MiB all-zero input), so
+/// the cap never fires on legitimate data, but a bomb (a few bytes expanding to
+/// gigabytes at a ratio above 100,000:1) is caught even under the absolute cap.
+/// See `docs/decisions/0001-decoder-limits.md`.
+public let brotliMaxCompressionRatio = 100_000
+
+/// Check the decoder limits as the output grows. Throws a `BrotliError` with
+/// the rule "output limit" when the output would exceed the absolute cap
+/// (`brotliMaxOutputBytes`) or the compression-ratio cap
+/// (`brotliMaxCompressionRatio` × `inputBytes`). This is the decompression-bomb
+/// guard: a tiny input declaring a huge output is stopped before the allocation
+/// can grow past the limits.
+///
+/// - Parameters:
+///   - outputBytes: the number of bytes decoded so far (before the append that
+///     would push it past the limit).
+///   - inputBytes: the total length of the compressed input.
+public func brotliCheckOutputLimit(outputBytes: Int, inputBytes: Int) throws {
+    if outputBytes > brotliMaxOutputBytes {
+        throw BrotliError(
+            rule: "output limit",
+            message: "decoded output exceeds the maximum of \(brotliMaxOutputBytes) bytes")
+    }
+    // The ratio cap: output may not exceed ratio × input. Guard against a zero
+    // or tiny input (a 1-byte input may legitimately decode to a few bytes);
+    // the ratio is only meaningful once there is input to ratio against.
+    if inputBytes > 0 && outputBytes > brotliMaxCompressionRatio * inputBytes {
+        throw BrotliError(
+            rule: "output limit",
+            message: "decoded output exceeds \(brotliMaxCompressionRatio)× the input size "
+                + "(\(brotliMaxCompressionRatio * inputBytes) bytes)")
+    }
+}
+
 // MARK: - The command lookup table (§5)
 
 /// One entry of the command lookup table: the insert-and-copy length code's

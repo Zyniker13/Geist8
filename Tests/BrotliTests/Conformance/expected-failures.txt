@@ -12,5 +12,4 @@ encode roundtrip M4
 encode cross-check M4
 encode size-checks M4
 encoder streaming M4
-limits M3
 fuzz M5

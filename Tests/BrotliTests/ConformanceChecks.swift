@@ -220,6 +220,45 @@ enum ConformanceChecks {
         return output
     }
 
+    /// The M3 "limits" case: a decompression bomb (a tiny input declaring a
+    /// huge output) is stopped with its error, and a legitimate high-ratio
+    /// stream decodes. Returns true when both hold.
+    ///
+    /// The bomb and the legitimate stream are committed fixtures generated with
+    /// the reference tool (quality 11, window 24):
+    /// - `limits/bomb-16m-zeros.br`: 16 MiB of zeros compressed to 14 bytes (a
+    ///   1.2M:1 ratio, far above the 100,000:1 cap) — a decompression bomb.
+    /// - `limits/legit-1m-zeros.br`: 1 MiB of zeros compressed to 14 bytes (a
+    ///   74,898:1 ratio, under the cap) — legitimate, must decode.
+    static func limitsPass() -> Bool {
+        guard let bombURL = Bundle.module.url(
+                forResource: "bomb-16m-zeros.br", withExtension: nil,
+                subdirectory: "Fixtures/limits"),
+              let legitURL = Bundle.module.url(
+                forResource: "legit-1m-zeros.br", withExtension: nil,
+                subdirectory: "Fixtures/limits"),
+              let bomb = try? Data(contentsOf: bombURL),
+              let legit = try? Data(contentsOf: legitURL) else {
+            return false
+        }
+        // The bomb must be stopped by the output limit.
+        do {
+            _ = try brotliDecode([UInt8](bomb))
+            return false  // the bomb decoded: the limit did not fire
+        } catch let e as BrotliError where e.rule == "output limit" {
+            // Good: the bomb was stopped.
+        } catch {
+            return false  // a different error: not the output limit
+        }
+        // The legitimate high-ratio stream must decode to its full size.
+        do {
+            let out = try brotliDecode([UInt8](legit))
+            return out.count == 1_048_576
+        } catch {
+            return false
+        }
+    }
+
     enum ConformanceError: Error {
         case corpusNotAvailable
         case manifestUnreadable

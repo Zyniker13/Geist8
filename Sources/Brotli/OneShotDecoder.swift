@@ -11,6 +11,9 @@
 /// Throws `BrotliError` on a malformed stream.
 public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
     var br = BitReader(input)
+    // The total compressed input length, for the compression-ratio limit
+    // (docs/decisions/0001-decoder-limits.md).
+    let inputBytes = input.count
     // The stream header (§9.1): the window bits and the large-window flag.
     let streamHeader = try WBITSCode.decodeResult(&br)
     let windowBits = streamHeader.windowBits
@@ -49,6 +52,10 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
             // Copy the uncompressed bytes (byte-aligned).
             try br.alignToByteBoundary()
             let bytes = try br.readBytes(header.uncompressedLength)
+            // The decompression-bomb guard: check the limits before the output
+            // grows (docs/decisions/0001-decoder-limits.md).
+            try brotliCheckOutputLimit(outputBytes: output.count + bytes.count,
+                                       inputBytes: inputBytes)
             output.append(contentsOf: bytes)
             for byte in bytes {
                 ring.write(byte)
@@ -64,7 +71,8 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
                 &br, windowBits: windowBits, largeWindow: streamHeader.largeWindow,
                 ring: &ring, distRing: &distRing,
                 maxDistance: &maxDistance,
-                uncompressedLength: header.uncompressedLength, output: &output)
+                uncompressedLength: header.uncompressedLength, output: &output,
+                inputBytes: inputBytes)
             continue
         }
     }
@@ -82,7 +90,8 @@ func decodeCompressedMetaBlock(
     _ br: inout BitReader, windowBits: Int, largeWindow: Bool,
     ring: inout RingBuffer,
     distRing: inout DistanceRingBuffer, maxDistance: inout Int,
-    uncompressedLength: Int, output: inout [UInt8]
+    uncompressedLength: Int, output: inout [UInt8],
+    inputBytes: Int
 ) throws {
     // The block-type and block-length trees (the reference's HUFFMAN_CODE_0..3
     // loop): for each of the 3 tree types, read the number of block types,
@@ -169,7 +178,8 @@ func decodeCompressedMetaBlock(
         blockLenTrees: blockLenTrees,
         blockLengths: blockLengths)
     try body.decode(&br, ring: &ring, distRing: &distRing, maxDistance: &maxDistance,
-                    uncompressedLength: uncompressedLength, output: &output)
+                    uncompressedLength: uncompressedLength, output: &output,
+                    inputBytes: inputBytes)
 }
 
 /// Decode a Huffman tree group (the reference's HuffmanTreeGroupDecode):

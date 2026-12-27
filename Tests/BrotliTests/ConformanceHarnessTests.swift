@@ -112,9 +112,11 @@ final class ConformanceHarnessTests: XCTestCase {
             return (try? ConformanceChecks.badStreamsDecode())?.failures.isEmpty ?? false
         case "decode corpus-streaming":
             return (try? ConformanceChecks.corpusDecodeStreaming())?.failures.isEmpty ?? false
+        case "limits":
+            return ConformanceChecks.limitsPass()
         default:
-            // Not implemented yet (streaming, encode, limits, fuzz): the case
-            // fails and must be listed.
+            // Not implemented yet (encode, fuzz): the case fails and must be
+            // listed.
             return false
         }
     }
