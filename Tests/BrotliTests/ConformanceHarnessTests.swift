@@ -75,29 +75,43 @@ final class ConformanceHarnessTests: XCTestCase {
         return scopes
     }
 
-    /// The harness: every case is expected to fail at M0 (the library is a
-    /// placeholder), and every case must be listed. This test passes when the
-    /// list and the case set agree, and prints the pass count.
+    /// The harness: every case must either pass or be listed as an expected
+    /// failure, and every listed scope must be a real case. This test passes
+    /// when the list and the case set agree, and prints the pass count.
     func testHarnessListsEveryCase() throws {
         let listed = try expectedFailures()
         let caseScopes = Set(cases.map { $0.scope })
-        // Every case must be listed as an expected failure at M0.
-        let unlisted = caseScopes.subtracting(listed)
-        XCTAssertTrue(unlisted.isEmpty, "cases not in expected-failures.txt: \(unlisted.sorted())")
         // Every listed scope must be a real case (no stale entries).
         let stale = listed.subtracting(caseScopes)
         XCTAssertTrue(stale.isEmpty, "stale entries in expected-failures.txt: \(stale.sorted())")
-        // At M0 nothing passes: the library is a placeholder.
-        let passing = cases.filter { passes($0) }
-        XCTAssertTrue(passing.isEmpty, "cases that pass at M0 but are listed as failing: \(passing.map { $0.scope })")
+        // Every case must either pass or be listed as an expected failure;
+        // a case that passes must NOT be listed (a stale entry is a failure).
+        var passing: [String] = []
+        for c in cases {
+            if passes(c) {
+                passing.append(c.scope)
+                XCTAssertFalse(listed.contains(c.scope),
+                    "case that passes is listed as an expected failure: \(c.scope)")
+            } else {
+                XCTAssertTrue(listed.contains(c.scope),
+                    "failing case not listed as an expected failure: \(c.scope)")
+            }
+        }
         print("NOTE: \(cases.count) conformance cases, \(passing.count) passing, \(listed.count) listed as expected failures")
     }
 
-    /// Whether a case passes. At M0 every case fails: the library is a
-    /// placeholder, so no decoding, encoding, or fuzzing works yet.
-    private func passes(_ case: Case) -> Bool {
-        // The placeholder library exposes no decode or encode entry point, so
-        // every case fails. Later milestones replace this with real checks.
-        return false
+    /// Whether a case passes. The M2 decode cases run the real conformance
+    /// checks; every other case is not implemented yet and fails.
+    private func passes(_ c: Case) -> Bool {
+        switch c.scope {
+        case "decode corpus-one-shot":
+            return (try? ConformanceChecks.corpusDecodeOneShot())?.failures.isEmpty ?? false
+        case "decode fixtures":
+            return (try? ConformanceChecks.fixtureDecodeOneShot())?.failures.isEmpty ?? false
+        default:
+            // Not implemented yet (streaming, bad-streams, encode, limits,
+            // fuzz): the case fails and must be listed.
+            return false
+        }
     }
 }
