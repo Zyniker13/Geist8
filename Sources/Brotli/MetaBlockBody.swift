@@ -254,6 +254,11 @@ public struct MetaBlockBodyDecoder {
                 let distTreeIndex = Int(distContextMap[distContextMapSliceOffset + distanceContext])
                 let distTree = distanceGroup.htrees[distTreeIndex]
                 let distCode = try distTree.decode(&br)
+                // The reference's ReadDistanceInternal decrements the distance
+                // block length after reading the code symbol, before converting
+                // it. Without this the distance block switch never fires and
+                // the distance context map slice goes stale.
+                blockLength[2] -= 1
                 dictRollContext = 0
                 if distCode <= 3 {
                     dictRollContext = 1 >> distCode
