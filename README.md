@@ -1,3 +1,5 @@
-# Geist8
+# swift-brotli
 
-Working repository for the geist8 agent. Earlier projects moved to their own repositories; see the fleet records.
+Brotli compression for Swift (RFC 7932): a decoder that matches the format exactly and an encoder whose output the reference decoder reads back, both streaming, held to the reference implementation's own test corpus. No dependencies. Works on macOS, iOS, and Linux.
+
+Status: early development. See `ROADMAP.md` and `STATUS.md`. License: MIT.
