@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M0 (Skeleton, data, and CI) — complete pending CI.
-- **Last done:** M0 (2026-12-27): package `Brotli` (placeholder), `scripts/check.sh` (build-reference + check-fixtures + run-bounded swift test), `scripts/run-bounded.py`, `scripts/build-reference.sh`, `scripts/make-fixtures.sh` + `scripts/check-fixtures.sh`, CI (`.github/workflows/ci.yml`, actions pinned to SHAs, `contents: read`), vendored google/brotli v1.2.1 (commit `db24a98`) + test corpus with `SOURCE.md`, `scripts/make-fixtures.sh` output (816 fixtures + manifest), and the conformance harness (10 cases, all listed as expected failures). `scripts/check.sh` green locally: reference tool builds, 816 fixtures decode and match the manifest, 1 test passes.
-- **Next step:** confirm CI green on the M0 commit, record the starting pass counts in STATUS.md, then start M1 (bits, prefix codes, stream header).
+- **Current milestone:** M0 (Skeleton, data, and CI) — COMPLETE (CI green on both platforms).
+- **Last done:** M0 (2026-12-27): package `Brotli` (placeholder), `scripts/check.sh` (build-reference + check-fixtures + run-bounded swift test), `scripts/run-bounded.py`, `scripts/build-reference.sh`, `scripts/make-fixtures.sh` + `scripts/check-fixtures.sh`, CI (`.github/workflows/ci.yml`, actions pinned to SHAs, `contents: read`), vendored google/brotli v1.2.1 (commit `db24a98`) + test corpus with `SOURCE.md`, `scripts/make-fixtures.sh` output (816 fixtures + manifest), and the conformance harness (10 cases, all listed as expected failures). `scripts/check.sh` green locally and on CI (ubuntu-latest and macos-latest, commit `1b58ca9`): reference tool builds, 816 fixtures decode and match the manifest, 1 test passes.
+- **Next step:** M1 (bits, prefix codes, and the stream header): the bit reader, the stream header, meta-block headers (including empty, uncompressed, and metadata meta-blocks), and both prefix code forms, with the checks the RFC makes on each. Done when section-named unit tests cover each rule and every corpus and fixture file's meta-block headers parse.
 - **Blocked on:** nothing.
 
 ## Starting pass counts (M0)
@@ -19,4 +19,4 @@
 ## Log
 
 - 2026-12-27: repository set up with README, AGENTS, ROADMAP, and STATUS.
-- 2026-12-27: M0 — package, scripts, CI, vendored brotli v1.2.1 + corpus, fixtures, conformance harness; check.sh green.
+- 2026-12-27: M0 — package, scripts, CI, vendored brotli v1.2.1 + corpus, fixtures, conformance harness; check.sh green; CI green on both platforms (1b58ca9).
