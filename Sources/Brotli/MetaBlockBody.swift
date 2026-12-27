@@ -190,6 +190,10 @@ public struct MetaBlockBodyDecoder {
             // remaining length by the insert, not by each literal).
             let insert = min(insertLength, remaining)
             remaining -= insert
+            // The reference re-reads p1 and p2 from the ring buffer at the start
+            // of every literal loop (decode.c:2109-2110), so they are current
+            // after every command, not just the literals.
+            updateContextBytes(ring, p1: &p1, p2: &p2)
             // CommandInner: decode the literals.
             for _ in 0 ..< insert {
                 if blockLength[0] == 0 {
@@ -342,6 +346,16 @@ public struct MetaBlockBodyDecoder {
             output.append(ring.buffer[(ring.pos - 1) & ring.mask])
             remaining -= 1
         }
+    }
+
+    /// Update the literal-context bytes p1 and p2 from the last two bytes written
+    /// to the ring buffer (the reference reads the context from
+    /// ringbuffer[pos-1] and ringbuffer[pos-2] at the start of every literal
+    /// loop, decode.c:2109-2110, so they are current after every command, not
+    /// just the literals).
+    func updateContextBytes(_ ring: RingBuffer, p1: inout UInt8, p2: inout UInt8) {
+        p1 = ring.buffer[(ring.pos - 1) & ring.mask]
+        p2 = ring.buffer[(ring.pos - 2) & ring.mask]
     }
 
     /// Decode a block switch (the reference's DecodeBlockTypeAndLength).
