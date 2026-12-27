@@ -7,6 +7,17 @@
 
 // MARK: - The one-shot decoder
 
+/// The limit-check closure for a decode: the options' ratio cap and the
+/// library's absolute output cap (docs/decisions/0001-decoder-limits.md).
+/// The one-shot decoder and the streaming driver share this builder so their
+/// limits match exactly.
+func makeCheckLimits(inputBytes: Int, options: BrotliDecodeOptions) -> (Int) throws -> Void {
+    { outputBytes in
+        try brotliCheckOutputLimit(outputBytes: outputBytes, inputBytes: inputBytes,
+                                   maxCompressionRatio: options.maxCompressionRatio)
+    }
+}
+
 /// Decode a Brotli stream from `input` and return the uncompressed bytes.
 /// Throws `BrotliError` on a malformed stream.
 public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
@@ -28,10 +39,7 @@ public func brotliDecode(_ input: [UInt8], options: BrotliDecodeOptions) throws 
     let inputBytes = input.count
     // The limit check closure: the options' ratio cap and the library's
     // absolute output cap (docs/decisions/0001-decoder-limits.md).
-    let checkLimits: (Int) throws -> Void = { outputBytes in
-        try brotliCheckOutputLimit(outputBytes: outputBytes, inputBytes: inputBytes,
-                                   maxCompressionRatio: options.maxCompressionRatio)
-    }
+    let checkLimits = makeCheckLimits(inputBytes: inputBytes, options: options)
     // The stream header (§9.1): the window bits and the large-window flag.
     let streamHeader = try WBITSCode.decodeResult(&br)
     let windowBits = streamHeader.windowBits
@@ -99,17 +107,17 @@ public func brotliDecode(_ input: [UInt8], options: BrotliDecodeOptions) throws 
     return output
 }
 
-/// Decode a compressed meta-block: read the block-type and block-length
-/// trees, the tree groups and the context maps, then run the meta-block
-/// body. The ring buffer persists across meta-blocks (the reference's s->pos
-/// and ringbuffer are decoder state), so it is passed in and mutated.
-func decodeCompressedMetaBlock(
-    _ br: inout some BrotliBitReader, windowBits: Int, largeWindow: Bool,
-    ring: inout RingBuffer,
-    distRing: inout DistanceRingBuffer, maxDistance: inout Int,
-    uncompressedLength: Int, output: inout [UInt8],
-    checkLimits: (Int) throws -> Void
-) throws {
+/// Read a compressed meta-block's prelude: the block-type and block-length
+/// trees, the tree groups, and the context maps — everything but the body
+/// loop. Returns the body decoder the caller runs (the one-shot decoder runs
+/// it immediately; the streaming driver runs it resumable across chunks).
+///
+/// The prelude is a pure read (no output, no ring-buffer writes), so the
+/// streaming driver can restart it from a mark when a need-more pause
+/// interrupts it: the same bits produce the same decoder.
+func readCompressedMetaBlockPrelude(
+    _ br: inout some BrotliBitReader, windowBits: Int, largeWindow: Bool
+) throws -> MetaBlockBodyDecoder {
     // The block-type and block-length trees (the reference's HUFFMAN_CODE_0..3
     // loop): for each of the 3 tree types, read the number of block types,
     // then (if >= 2) the block-type tree, the block-length tree, and the
@@ -176,9 +184,8 @@ func decodeCompressedMetaBlock(
         &br, numHtrees: distMap.numHtrees,
         alphabetSizeMax: distanceAlphabetSizeMax,
         alphabetSizeLimit: distanceAlphabetSizeLimit)
-    // Run the meta-block body with the pre-read trees and block lengths. The
-    // ring buffer persists across meta-blocks, so it is passed in by reference.
-    var body = MetaBlockBodyDecoder(
+    // Build the body decoder; the caller runs the body.
+    return MetaBlockBodyDecoder(
         windowBits: windowBits,
         numBlockTypes: numBlockTypes,
         contextModes: contextModes,
@@ -194,6 +201,25 @@ func decodeCompressedMetaBlock(
         blockTypeTrees: blockTypeTrees,
         blockLenTrees: blockLenTrees,
         blockLengths: blockLengths)
+}
+
+/// Decode a compressed meta-block: read the prelude (the trees, the tree
+/// groups, the context maps), then run the meta-block body. The ring buffer
+/// persists across meta-blocks (the reference's s->pos and ringbuffer are
+/// decoder state), so it is passed in and mutated.
+///
+/// The limit-check closure is built by `makeCheckLimits`; the streaming
+/// driver (M3) reuses the same builder so its limits match the one-shot
+/// decoder's exactly.
+func decodeCompressedMetaBlock(
+    _ br: inout some BrotliBitReader, windowBits: Int, largeWindow: Bool,
+    ring: inout RingBuffer,
+    distRing: inout DistanceRingBuffer, maxDistance: inout Int,
+    uncompressedLength: Int, output: inout [UInt8],
+    checkLimits: (Int) throws -> Void
+) throws {
+    var body = try readCompressedMetaBlockPrelude(
+        &br, windowBits: windowBits, largeWindow: largeWindow)
     try body.decode(&br, ring: &ring, distRing: &distRing, maxDistance: &maxDistance,
                     uncompressedLength: uncompressedLength, output: &output,
                     checkLimits: checkLimits)
