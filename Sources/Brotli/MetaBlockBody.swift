@@ -301,6 +301,16 @@ public struct MetaBlockBodyDecoder {
                 distRing.push(distance)
             }
         }
+        // The reference's METABLOCK_DONE check (decode.c:2866): a meta-block
+        // that produced more bytes than it declared (remaining < 0) is a
+        // format error. The dictionary path uses the unclamped copy length,
+        // so a dictionary reference near the end of a meta-block can push the
+        // remaining length below zero.
+        if remaining < 0 {
+            throw BrotliError(
+                rule: "RFC 7932 §9.2",
+                message: "meta-block produced more than its declared length")
+        }
     }
 
     /// Decode a distance code with the distance decoder (the reference's
