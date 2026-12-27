@@ -8,7 +8,6 @@ listed case that passes, so the list only ever shrinks. At M0 the library is
 a placeholder (ROADMAP.md M0: "Every case fails at first, so list them all"),
 so every case is listed below.
 
-decode corpus-streaming M3
 encode roundtrip M4
 encode cross-check M4
 encode size-checks M4
