@@ -6,6 +6,7 @@
 /// A malformed stream is an error with the byte offset and the rule it
 /// breaks, never a crash or a hang (ROADMAP.md).
 
+
 // MARK: - Block-length prefix ranges (§9.2)
 
 /// The block-length prefix ranges: (offset, nbits) by block-length symbol
@@ -211,129 +212,72 @@ public struct MetaBlockBodyDecoder {
                 commandTree = commandGroup.htrees[blockTypeRB[1][1]]
                 continue
             }
-            // Read the command. The command tree is always selected (at body
-            // start and on every command-block switch), so the unwrap holds.
-            let (insertLength, copyLength, distanceCode, distanceContext) =
-                try readCommand(&br, commandTree: commandTree!)
-            blockLengths[1] -= 1
-            // The reference limits the insert and copy to the remaining length:
-            // the meta-block ends when the remaining length reaches zero. The
-            // insert accounts for the literals (the reference decrements the
-            // remaining length by the insert, not by each literal).
-            let insert = min(insertLength, remaining)
-            remaining -= insert
-            // The reference re-reads p1 and p2 from the ring buffer at the start
-            // of every literal loop (decode.c:2109-2110), so they are current
-            // after every command, not just the literals.
-            updateContextBytes(ring, p1: &p1, p2: &p2)
-            // CommandInner: decode the literals.
-            for _ in 0 ..< insert {
-                if blockLengths[0] == 0 {
-                    // NextLiteralBlock: switch the literal block.
-                    try decodeBlockSwitch(&br, treeType: 0, blockTypeTrees: blockTypeTrees,
-                                          blockLenTrees: blockLenTrees, blockLength: &blockLengths,
-                                          blockTypeRB: &blockTypeRB)
-                }
-                // The literal context from the last two bytes and the mode.
-                let blockType = blockTypeRB[0][1]
-                let mode = ContextMode(rawValue: contextModes[blockType]) ?? .lsb6
-                let context = brotliContext(p1: p1, p2: p2, mode: mode)
-                let contextOffset = blockType << 6
-                let treeIndex = Int(contextMap[contextOffset + context])
-                let tree = literalGroup.htrees[treeIndex]
-                let literal = try tree.decode(&br)
-                p2 = p1
-                p1 = UInt8(literal)
-                ring.write(p1)
-                // The decompression-bomb guard: check the limits before the
-                // output grows (docs/decisions/0001-decoder-limits.md).
-                try checkLimits(output.count)
-                output.append(p1)
-                blockLengths[0] -= 1
+            // A command is ATOMIC: a need-more pause anywhere inside it
+            // restores EVERY piece of mutable state the command touched (the
+            // reader, the output, the ring buffer, the distance ring buffer,
+            // the block lengths, the block-type ring buffers, the context
+            // bytes, the remaining length, and the max_distance mark) to the
+            // pre-command snapshot, and the command is re-run from the mark
+            // on resume. Without this, a pause mid-command would resume the
+            // loop at the wrong reader position with half-applied state and
+            // decode garbage.
+            let snapBr = br.mark()
+            let snapOutputCount = output.count
+            let snapRingPos = ring.pos
+            let snapRingRoundTrips = ring.roundTrips
+            let snapDistIdx = distRing.idx
+            let snapDistances = distRing.distances
+            let snapBlockLengths = blockLengths
+            let snapBlockTypeRB = blockTypeRB
+            let snapP1 = p1
+            let snapP2 = p2
+            let snapDistSlice = distContextMapSliceOffset
+            let snapRemaining = remaining
+            let snapMaxDistance = maxDistance
+            // The snapshot reads and the mutating call must not overlap: the
+            // snapshot values are read into locals (above), and the call
+            // takes `self` mutably. Copy the inout arguments to locals so
+            // the call's exclusive access does not overlap the snapshot
+            // reads (the Swift exclusivity check flags `&ring` etc. while
+            // `self` is being mutated).
+            var ringCopy = ring
+            var distRingCopy = distRing
+            var maxDistanceCopy = maxDistance
+            var outputCopy = output
+            var remainingCopy = remaining
+            do {
+                try runCommand(&br, ring: &ringCopy, distRing: &distRingCopy,
+                               maxDistance: &maxDistanceCopy,
+                               distanceDecoder: distanceDecoder,
+                               output: &outputCopy, remaining: &remainingCopy,
+                               checkLimits: checkLimits)
+            } catch is BrotliNeedMoreInputError {
+                // Restore the pre-command state and re-run the command on
+                // the next call. The copies (ringCopy, distRingCopy,
+                // outputCopy, remainingCopy, maxDistanceCopy) hold the
+                // command's partial state; the restore puts the originals
+                // back to the snapshot.
+                br.rewind(to: snapBr)
+                output.removeLast(output.count - snapOutputCount)
+                ring.pos = snapRingPos
+                ring.roundTrips = snapRingRoundTrips
+                distRing.idx = snapDistIdx
+                distRing.distances = snapDistances
+                blockLengths = snapBlockLengths
+                blockTypeRB = snapBlockTypeRB
+                p1 = snapP1
+                p2 = snapP2
+                distContextMapSliceOffset = snapDistSlice
+                remaining = snapRemaining
+                maxDistance = snapMaxDistance
+                throw BrotliNeedMoreInputError()
             }
-            if remaining <= 0 { break }
-            // CommandPostDecodeLiterals: the distance. The kCmdLut's distanceCode
-            // is 0 for the implicit distance (reuse the last) and -1 for "read a
-            // distance code from the stream" (the reference's distance_code >= 0
-            // means implicit, < 0 means read).
-            var distance: Int
-            // The reference's s->distance_context as set during the distance
-            // decode (ReadDistanceInternal sets 0; TakeDistanceFromRingBuffer
-            // sets 1 >> code for codes 0..3). Used to compensate the double
-            // distance-ring-buffer roll for dictionary references. Distinct
-            // from the command's distanceContext (v.context), which selects the
-            // distance Huffman tree.
-            var dictRollContext: Int
-            if distanceCode >= 0 {
-                // The implicit distance: the reference's CommandPostDecodeLiterals
-                // sets distance_context = distance_code ? 0 : 1 (the LUT's
-                // distance_code is 0 for the implicit case, so context = 1),
-                // decrements dist_rb_idx, and reads dist_rb[dist_rb_idx & 3].
-                dictRollContext = 1
-                distRing.idx -= 1
-                distance = distRing.distances[distRing.idx & 3]
-            } else {
-                if blockLengths[2] == 0 {
-                    try decodeBlockSwitch(&br, treeType: 2, blockTypeTrees: blockTypeTrees,
-                                          blockLenTrees: blockLenTrees, blockLength: &blockLengths,
-                                          blockTypeRB: &blockTypeRB)
-                    distContextMapSliceOffset = blockTypeRB[2][1] << 2
-                }
-                // Read the distance code from the stream using the distance
-                // Huffman tree selected by the context map (the reference's
-                // ReadDistance). ReadDistanceInternal sets distance_context = 0;
-                // TakeDistanceFromRingBuffer sets it to 1 >> code for codes 0..3
-                // and rolls dist_rb_idx back by it (the "compensate double
-                // distance-ring-buffer roll").
-                let distTreeIndex = Int(distContextMap[distContextMapSliceOffset + distanceContext])
-                let distTree = distanceGroup.htrees[distTreeIndex]
-                let distCode = try distTree.decode(&br)
-                // The reference's ReadDistanceInternal decrements the distance
-                // block length after reading the code symbol, before converting
-                // it. Without this the distance block switch never fires and
-                // the distance context map slice goes stale.
-                blockLengths[2] -= 1
-                dictRollContext = 0
-                if distCode <= 3 {
-                    dictRollContext = 1 >> distCode
-                    distance = distRing.distances[(distRing.idx + 3 - distCode) & 3]
-                    distRing.idx -= dictRollContext
-                } else {
-                    distance = try decodeDistance(&br, code: distCode,
-                                                  decoder: distanceDecoder, ring: distRing)
-                }
-            }
-            // The copy. The reference's max_distance is a high-water mark: it is
-            // set to max_backward_distance whenever the ring buffer wraps
-            // (COMMAND_POST_WRITE_1/2), and otherwise updated to
-            // min(pos, max_backward_distance) before each copy — but NOT updated
-            // when it already equals max_backward_distance. A distance larger
-            // than max_distance is a dictionary reference. The dictionary path
-            // uses the UNCLAMPED copy length (the reference's `i`); the LZ77
-            // path is limited to the remaining length.
-            if maxDistance != maxBackwardDistance {
-                maxDistance = min(ring.pos, maxBackwardDistance)
-            }
-            let copy = min(copyLength, remaining)
-            let roundTripsBefore = ring.roundTrips
-            try copyFromDistance(distance, copyLength: copyLength,
-                                 lz77CopyLength: copy, ring: &ring,
-                                 output: &output, remaining: &remaining,
-                                 maxDistance: maxDistance, checkLimits: checkLimits)
-            // The ring buffer wrap sets max_distance to max_backward_distance
-            // (the reference's COMMAND_POST_WRITE_1/2).
-            if ring.roundTrips > roundTripsBefore {
-                maxDistance = maxBackwardDistance
-            }
-            // The distance ring buffer update (the reference's ProcessCommands):
-            // the LZ77 path pushes the distance (dist_rb[idx & 3] = distance;
-            // ++idx); the dictionary path does NOT push, it only compensates
-            // the double roll (dist_rb_idx += distance_context).
-            if distance > maxDistance {
-                distRing.idx += dictRollContext
-            } else {
-                distRing.push(distance)
-            }
+            // The command completed: move the copies back to the originals.
+            ring = ringCopy
+            distRing = distRingCopy
+            maxDistance = maxDistanceCopy
+            output = outputCopy
+            remaining = remainingCopy
         }
         // The reference's METABLOCK_DONE check (decode.c:2866): a meta-block
         // that produced more bytes than it declared (remaining < 0) is a
@@ -346,6 +290,141 @@ public struct MetaBlockBodyDecoder {
                 message: "meta-block produced more than its declared length")
         }
         bodyFinished = true
+    }
+
+    /// Run one command (read command → literals → distance → copy): the
+    /// reference's ProcessCommands inner loop for a single command. The
+    /// caller (the body's `decode`) snapshots the mutable state before this
+    /// and restores it on a need-more pause, so the command is atomic.
+    private mutating func runCommand<R: BrotliBitReader>(
+        _ br: inout R, ring: inout RingBuffer, distRing: inout DistanceRingBuffer,
+        maxDistance: inout Int, distanceDecoder: DistanceDecoder,
+        output: inout [UInt8], remaining: inout Int,
+        checkLimits: (Int) throws -> Void
+    ) throws {
+        // Read the command. The command tree is always selected (at body
+        // start and on every command-block switch), so the unwrap holds.
+        let (insertLength, copyLength, distanceCode, distanceContext) =
+            try readCommand(&br, commandTree: commandTree!)
+        blockLengths[1] -= 1
+        // The reference limits the insert and copy to the remaining length:
+        // the meta-block ends when the remaining length reaches zero. The
+        // insert accounts for the literals (the reference decrements the
+        // remaining length by the insert, not by each literal).
+        let insert = min(insertLength, remaining)
+        remaining -= insert
+        // The reference re-reads p1 and p2 from the ring buffer at the start
+        // of every literal loop (decode.c:2109-2110), so they are current
+        // after every command, not just the literals.
+        updateContextBytes(ring, p1: &p1, p2: &p2)
+        // CommandInner: decode the literals.
+        for _ in 0 ..< insert {
+            if blockLengths[0] == 0 {
+                // NextLiteralBlock: switch the literal block.
+                try decodeBlockSwitch(&br, treeType: 0, blockTypeTrees: blockTypeTrees,
+                                      blockLenTrees: blockLenTrees, blockLength: &blockLengths,
+                                      blockTypeRB: &blockTypeRB)
+            }
+            // The literal context from the last two bytes and the mode.
+            let blockType = blockTypeRB[0][1]
+            let mode = ContextMode(rawValue: contextModes[blockType]) ?? .lsb6
+            let context = brotliContext(p1: p1, p2: p2, mode: mode)
+            let contextOffset = blockType << 6
+            let treeIndex = Int(contextMap[contextOffset + context])
+            let tree = literalGroup.htrees[treeIndex]
+            let literal = try tree.decode(&br)
+            p2 = p1
+            p1 = UInt8(literal)
+            ring.write(p1)
+            // The decompression-bomb guard: check the limits before the
+            // output grows (docs/decisions/0001-decoder-limits.md).
+            try checkLimits(output.count)
+            output.append(p1)
+            blockLengths[0] -= 1
+        }
+        if remaining <= 0 { return }
+        // CommandPostDecodeLiterals: the distance. The kCmdLut's distanceCode
+        // is 0 for the implicit distance (reuse the last) and -1 for "read a
+        // distance code from the stream" (the reference's distance_code >= 0
+        // means implicit, < 0 means read).
+        var distance: Int
+        // The reference's s->distance_context as set during the distance
+        // decode (ReadDistanceInternal sets 0; TakeDistanceFromRingBuffer
+        // sets 1 >> code for codes 0..3). Used to compensate the double
+        // distance-ring-buffer roll for dictionary references. Distinct
+        // from the command's distanceContext (v.context), which selects the
+        // distance Huffman tree.
+        var dictRollContext: Int
+        if distanceCode >= 0 {
+            // The implicit distance: the reference's CommandPostDecodeLiterals
+            // sets distance_context = distance_code ? 0 : 1 (the LUT's
+            // distance_code is 0 for the implicit case, so context = 1),
+            // decrements dist_rb_idx, and reads dist_rb[dist_rb_idx & 3].
+            dictRollContext = 1
+            distRing.idx -= 1
+            distance = distRing.distances[distRing.idx & 3]
+        } else {
+            if blockLengths[2] == 0 {
+                try decodeBlockSwitch(&br, treeType: 2, blockTypeTrees: blockTypeTrees,
+                                      blockLenTrees: blockLenTrees, blockLength: &blockLengths,
+                                      blockTypeRB: &blockTypeRB)
+                distContextMapSliceOffset = blockTypeRB[2][1] << 2
+            }
+            // Read the distance code from the stream using the distance
+            // Huffman tree selected by the context map (the reference's
+            // ReadDistance). ReadDistanceInternal sets distance_context = 0;
+            // TakeDistanceFromRingBuffer sets it to 1 >> code for codes 0..3
+            // and rolls dist_rb_idx back by it (the "compensate double
+            // distance-ring-buffer roll").
+            let distTreeIndex = Int(distContextMap[distContextMapSliceOffset + distanceContext])
+            let distTree = distanceGroup.htrees[distTreeIndex]
+            let distCode = try distTree.decode(&br)
+            // The reference's ReadDistanceInternal decrements the distance
+            // block length after reading the code symbol, before converting
+            // it. Without this the distance block switch never fires and
+            // the distance context map slice goes stale.
+            blockLengths[2] -= 1
+            dictRollContext = 0
+            if distCode <= 3 {
+                dictRollContext = 1 >> distCode
+                distance = distRing.distances[(distRing.idx + 3 - distCode) & 3]
+                distRing.idx -= dictRollContext
+            } else {
+                distance = try decodeDistance(&br, code: distCode,
+                                              decoder: distanceDecoder, ring: distRing)
+            }
+        }
+        // The copy. The reference's max_distance is a high-water mark: it is
+        // set to max_backward_distance whenever the ring buffer wraps
+        // (COMMAND_POST_WRITE_1/2), and otherwise updated to
+        // min(pos, max_backward_distance) before each copy — but NOT updated
+        // when it already equals max_backward_distance. A distance larger
+        // than max_distance is a dictionary reference. The dictionary path
+        // uses the UNCLAMPED copy length (the reference's `i`); the LZ77
+        // path is limited to the remaining length.
+        if maxDistance != maxBackwardDistance {
+            maxDistance = min(ring.pos, maxBackwardDistance)
+        }
+        let copy = min(copyLength, remaining)
+        let roundTripsBefore = ring.roundTrips
+        try copyFromDistance(distance, copyLength: copyLength,
+                             lz77CopyLength: copy, ring: &ring,
+                             output: &output, remaining: &remaining,
+                             maxDistance: maxDistance, checkLimits: checkLimits)
+        // The ring buffer wrap sets max_distance to max_backward_distance
+        // (the reference's COMMAND_POST_WRITE_1/2).
+        if ring.roundTrips > roundTripsBefore {
+            maxDistance = maxBackwardDistance
+        }
+        // The distance ring buffer update (the reference's ProcessCommands):
+        // the LZ77 path pushes the distance (dist_rb[idx & 3] = distance;
+        // ++idx); the dictionary path does NOT push, it only compensates
+        // the double roll (dist_rb_idx += distance_context).
+        if distance > maxDistance {
+            distRing.idx += dictRollContext
+        } else {
+            distRing.push(distance)
+        }
     }
 
     /// Decode a distance code with the distance decoder (the reference's

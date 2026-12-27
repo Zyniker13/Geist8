@@ -12,6 +12,7 @@
 /// A malformed stream is an error with the byte offset and the rule it
 /// breaks, never a crash or a hang (ROADMAP.md).
 
+
 /// The number of root-table bits (the reference's HUFFMAN_TABLE_BITS).
 public let brotliHuffmanTableBits = 8
 /// The maximum code length (the reference's BROTLI_HUFFMAN_MAX_CODE_LENGTH).

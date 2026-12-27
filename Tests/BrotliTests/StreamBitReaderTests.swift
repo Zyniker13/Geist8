@@ -126,6 +126,32 @@ final class StreamBitReaderTests: XCTestCase {
         XCTAssertEqual(reader.remainingBits, 16)
     }
 
+    /// A rewind to a MID-BYTE mark (the driver's section marks are mid-byte:
+    /// the mark after WBITS is bit 1): the rewind must not re-read the
+    /// consumed bits of the partial byte, and the reads after it must match
+    /// the one-shot reader's reads at the same absolute positions.
+    func testResumable_rewindToMidByteMark() throws {
+        let bytes: [UInt8] = [0x82, 0x05, 0x00, 0x80]
+        var stream = StreamBitReader()
+        var oneShot = BitReader(bytes)
+        stream.push(bytes)
+        // Consume bit 0 (as WBITS does), mark at bit 1, read 4 more bits,
+        // then rewind to the mark.
+        _ = try stream.readBits(1)
+        _ = try oneShot.readBits(1)
+        let mid = stream.mark()
+        XCTAssertEqual(mid, 1)
+        _ = try stream.readBits(4)
+        stream.rewind(to: mid)
+        // The reads after the rewind must match the one-shot reader from its
+        // position 1 (the same absolute bits): the consumed bit 0 must NOT be
+        // re-read.
+        for i in 0 ..< 4 {
+            XCTAssertEqual(try stream.readBits(1), try oneShot.readBits(1),
+                "bit \(i) after the mid-byte rewind")
+        }
+    }
+
     /// discardUpTo: consumed input before a byte-aligned position is dropped
     /// from the backing array; reads continue from the retained input with
     /// the same values, and the retained tail (the accumulator's bits and

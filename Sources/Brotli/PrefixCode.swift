@@ -6,6 +6,7 @@
 /// A malformed stream is an error with the byte offset and the rule it breaks,
 /// never a crash or a hang (ROADMAP.md).
 
+
 /// The maximum code length in a Brotli prefix code (RFC 7932 §3.5: code
 /// lengths are 0..15).
 public let brotliMaxCodeLength = 15

@@ -51,7 +51,7 @@ public struct BitReader {
     /// The input bytes.
     private let bytes: [UInt8]
     /// The total number of bits consumed from the input so far.
-    private var readPosition: Int = 0
+    private var consumedBits: Int = 0
     /// The accumulated bits, least-significant bit first.
     private var accumulator: UInt64 = 0
     /// The number of valid bits in the accumulator.
@@ -62,20 +62,32 @@ public struct BitReader {
         self.bytes = bytes
     }
 
+    /// The current read position in bits (the number of bits consumed).
+    public var readPosition: Int { consumedBits }
+
+    /// Mark the current read position. The one-shot reader never rewinds;
+    /// the mark is used only by the streaming driver's command snapshots.
+    public func mark() -> Int { readPosition }
+
+    /// Rewind to a position taken with `mark()`. The one-shot reader never
+    /// rewinds; this is a no-op (the protocol requires it so the generic
+    /// decoders can call it uniformly).
+    public mutating func rewind(to position: Int) {}
+
     /// The byte offset of the next unread bit (the byte containing the next
     /// bit to read, or the end of the input).
     public var byteOffset: Int {
-        (readPosition + 7) / 8
+        (consumedBits + 7) / 8
     }
 
     /// Whether the reader has reached the end of the input (no unread bits).
     public var isAtEnd: Bool {
-        readPosition >= bytes.count * 8
+        consumedBits >= bytes.count * 8
     }
 
     /// The number of unread bits remaining in the input.
     public var remainingBits: Int {
-        bytes.count * 8 - readPosition
+        bytes.count * 8 - consumedBits
     }
 
     /// Read `n` bits, least-significant bit first, and return them as an
@@ -124,7 +136,7 @@ public struct BitReader {
     /// all zero (RFC 7932 §9.2: fill bits must be zero). Returns the number of
     /// padding bits skipped.
     public mutating func alignToByteBoundary() throws -> Int {
-        let pad = (8 - (readPosition % 8)) % 8
+        let pad = (8 - (consumedBits % 8)) % 8
         if pad > 0 {
             let padBits = try readBits(pad)
             if padBits != 0 {
@@ -154,7 +166,7 @@ public struct BitReader {
     /// bits, so `needed` must be at most 64.
     private mutating func refill(needed: Int) throws {
         while accumulatorBits < needed {
-            let inputBit = readPosition + accumulatorBits
+            let inputBit = consumedBits + accumulatorBits
             guard inputBit < bytes.count * 8 else {
                 throw BrotliError(
                     offset: byteOffset,
@@ -173,6 +185,6 @@ public struct BitReader {
     private mutating func dropBits(_ n: Int) {
         accumulator >>= UInt64(n)
         accumulatorBits -= n
-        readPosition += n
+        consumedBits += n
     }
 }

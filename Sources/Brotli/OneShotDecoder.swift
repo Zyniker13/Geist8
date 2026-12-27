@@ -5,6 +5,7 @@
 /// A malformed stream is an error with the byte offset and the rule it
 /// breaks, never a crash or a hang (ROADMAP.md).
 
+
 // MARK: - The one-shot decoder
 
 /// The limit-check closure for a decode: the options' ratio cap and the
@@ -233,7 +234,7 @@ func decodeTreeGroup(
 ) throws -> HuffmanTreeGroupData {
     var htrees = [BrotliHuffmanTable]()
     htrees.reserveCapacity(numHtrees)
-    for _ in 0 ..< numHtrees {
+    for i in 0 ..< numHtrees {
         let table = try readHuffmanCode(
             &br, alphabetSizeMax: alphabetSizeMax,
             alphabetSizeLimit: alphabetSizeLimit)

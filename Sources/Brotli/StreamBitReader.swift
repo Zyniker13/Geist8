@@ -34,7 +34,7 @@ public struct StreamBitReader {
     /// The input bytes pushed so far.
     private var bytes: [UInt8] = []
     /// The total number of bits consumed from the input so far.
-    private var readPosition: Int = 0
+    private var consumedBits: Int = 0
     /// The accumulated bits, least-significant bit first.
     private var accumulator: UInt64 = 0
     /// The number of valid bits in the accumulator.
@@ -48,6 +48,9 @@ public struct StreamBitReader {
     /// The number of input bytes pushed so far.
     public var pushedBytes: Int { bytes.count }
 
+    /// The current read position in bits (the number of bits consumed).
+    public var readPosition: Int { consumedBits }
+
     /// Mark the current read position so the section can be restarted with
     /// `rewind(to:)` (the state machine uses this to restart a parse section
     /// that a need-more paused mid-way: the section's partially-consumed
@@ -58,15 +61,37 @@ public struct StreamBitReader {
     /// earlier mark re-derives the same bits.
     public func mark() -> Int { readPosition }
 
-    /// Rewind to a position taken with `mark()`. The accumulator is dropped
-    /// (its bits are re-pulled from the retained input on the next read), so
-    /// the reader is exactly as it was at the mark.
+    /// Rewind to a position taken with `mark()`. The accumulator is rebuilt
+    /// from the retained input so the reader is exactly as it was at the
+    /// mark: the byte containing the mark is re-pulled and masked to the
+    /// mark's bit-in-byte offset, and the following bytes are pulled whole
+    /// (up to the 64-bit accumulator's capacity), so the refill invariant
+    /// (`consumedBits + accumulatorBits` byte-aligned) holds after the
+    /// rewind even at a mid-byte mark.
     public mutating func rewind(to position: Int) {
-        precondition(position >= 0 && position <= readPosition,
+        precondition(position >= 0 && position <= consumedBits,
             "rewind: position must be a past mark")
-        readPosition = position
+        consumedBits = position
         accumulator = 0
         accumulatorBits = 0
+        // Re-pull the byte containing the mark, masked to the mark's offset.
+        // After the mask the absolute position is byte-aligned at the next
+        // byte (position + (8 - shift) = (position / 8 + 1) * 8), so the
+        // refill invariant (readPosition + accumulatorBits byte-aligned)
+        // holds and refill pulls the following whole bytes on demand.
+        //
+        // The rebuild must NOT pre-load past the 64-bit accumulator: a
+        // pre-load loop that pulls whole bytes until accumulatorBits >= 64
+        // overflows on the last pull (shifting a byte in at offset 59 loses
+        // its top bits), silently dropping input bits and corrupting every
+        // later read — the reader then returns zeros for the lost range
+        // instead of the stream's bits.
+        let byteIndex = position / 8
+        let shift = position % 8
+        if byteIndex < bytes.count {
+            accumulator = UInt64(bytes[byteIndex]) >> UInt64(shift)
+            accumulatorBits = 8 - Int(shift)
+        }
     }
 
     /// Whether the final chunk has been pushed.
@@ -74,10 +99,10 @@ public struct StreamBitReader {
 
     /// The byte offset of the next unread bit (the byte containing the next
     /// bit to read, or the end of the input).
-    public var byteOffset: Int { (readPosition + 7) / 8 }
+    public var byteOffset: Int { (consumedBits + 7) / 8 }
 
     /// The number of unread bits in the pushed input.
-    public var remainingBits: Int { bytes.count * 8 - readPosition }
+    public var remainingBits: Int { bytes.count * 8 - consumedBits }
 
     /// Push a chunk of input. The chunk is appended after everything read
     /// so far; no state is lost by pushing while bits sit in the
@@ -97,12 +122,12 @@ public struct StreamBitReader {
     /// accumulator holds (from `readPosition` up) are never dropped, and
     /// every mark the driver may rewind to must be at or above `position`.
     public mutating func discardUpTo(_ position: Int) {
-        precondition(position >= 0 && position % 8 == 0 && position <= readPosition,
+        precondition(position >= 0 && position % 8 == 0 && position <= consumedBits,
             "discardUpTo: position must be a byte-aligned consumed bit position")
         let byteIndex = position / 8
         if byteIndex > 0 {
             bytes.removeFirst(byteIndex)
-            readPosition -= byteIndex * 8
+            consumedBits -= byteIndex * 8
         }
     }
 
@@ -145,7 +170,7 @@ public struct StreamBitReader {
     /// real data that has not arrived yet. `n` must be in 1...32.
     public mutating func peekBitsPadded(_ n: Int) throws -> UInt32 {
         precondition(n >= 1 && n <= 32, "peekBitsPadded: n must be 1...32")
-        let available = min(n, bytes.count * 8 - readPosition)
+        let available = min(n, bytes.count * 8 - consumedBits)
         if available < n {
             guard isFinal else {
                 throw BrotliNeedMoreInputError()
@@ -173,7 +198,7 @@ public struct StreamBitReader {
     /// number of padding bits skipped. Throws `BrotliNeedMoreInputError` if
     /// the padding bits have not arrived yet.
     public mutating func alignToByteBoundary() throws -> Int {
-        let pad = (8 - (readPosition % 8)) % 8
+        let pad = (8 - (consumedBits % 8)) % 8
         if pad > 0 {
             let padBits = try readBits(pad)
             if padBits != 0 {
@@ -202,10 +227,15 @@ public struct StreamBitReader {
     /// or throw. Mid-stream, running out of input throws
     /// `BrotliNeedMoreInputError`; at the final end it throws the RFC 7932
     /// §1.5.1 stream-end error.
+    ///
+    /// The invariant: accumulator bit `i` is absolute bit `readPosition + i`,
+    /// and `consumedBits + accumulatorBits` is always byte-aligned (refill
+    /// adds whole bytes; `rewind` rebuilds the accumulator to the mark's
+    /// offset). So each pulled byte lands whole at `accumulatorBits`.
     private mutating func refill(needed: Int) throws {
         while accumulatorBits < needed {
-            let inputBit = readPosition + accumulatorBits
-            guard inputBit < bytes.count * 8 else {
+            let startBit = consumedBits + accumulatorBits
+            guard startBit < bytes.count * 8 else {
                 if isFinal {
                     throw BrotliError(
                         offset: byteOffset,
@@ -214,8 +244,18 @@ public struct StreamBitReader {
                 }
                 throw BrotliNeedMoreInputError()
             }
-            accumulator |= UInt64(bytes[inputBit / 8]) << UInt64(accumulatorBits)
-            accumulatorBits += 8
+            let byteIndex = startBit / 8
+            let bitInByte = startBit % 8
+            let byte = UInt64(bytes[byteIndex])
+            if bitInByte == 0 {
+                accumulator |= byte << UInt64(accumulatorBits)
+                accumulatorBits += 8
+            } else {
+                // The byte's first `bitInByte` bits are consumed (below the
+                // read position); place the remaining bits.
+                accumulator |= (byte >> UInt64(bitInByte)) << UInt64(accumulatorBits)
+                accumulatorBits += 8 - bitInByte
+            }
         }
     }
 
@@ -224,6 +264,6 @@ public struct StreamBitReader {
     private mutating func dropBits(_ n: Int) {
         accumulator >>= UInt64(n)
         accumulatorBits -= n
-        readPosition += n
+        consumedBits += n
     }
 }

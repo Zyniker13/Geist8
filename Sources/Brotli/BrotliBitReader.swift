@@ -25,6 +25,11 @@ public protocol BrotliBitReader {
     /// The number of unread bits in the input.
     var remainingBits: Int { get }
 
+    /// The current read position in bits (the number of bits consumed). The
+    /// resumable reader's mark/rewind uses it; the one-shot reader never
+    /// rewinds, so its mark is only used by the streaming driver's snapshots.
+    var readPosition: Int { get }
+
     /// Read `n` bits, least-significant bit first, and return them as an
     /// integer. `n` must be in 1...32.
     mutating func readBits(_ n: Int) throws -> UInt32
@@ -51,6 +56,15 @@ public protocol BrotliBitReader {
 
     /// Read `n` bytes (8n bits), byte by byte, in order.
     mutating func readBytes(_ n: Int) throws -> [UInt8]
+
+    /// Mark the current read position (the streaming driver's snapshots and
+    /// the resumable reader's mark/rewind use it).
+    func mark() -> Int
+
+    /// Rewind to a position taken with `mark()`. The one-shot reader never
+    /// rewinds; this is a no-op for it (the protocol requires it so the
+    /// generic decoders can call it uniformly).
+    mutating func rewind(to position: Int)
 }
 
 extension BitReader: BrotliBitReader {}
