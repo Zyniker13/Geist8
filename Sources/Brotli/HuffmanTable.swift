@@ -65,10 +65,14 @@ public struct BrotliHuffmanTable {
             return values[index]
         }
         // A sub-table entry: the code is longer than the root bits.
-        // Consume the root bits, then the extra bits.
+        // The reference (DecodeSymbol): drop the root bits, use the next `nbits`
+        // bits (WITHOUT consuming them yet) as the sub-table index, then drop
+        // the sub-table entry's `subBits` bits — which are exactly those `nbits`
+        // bits. So: peek the root bits, drop them, peek the nbits index bits,
+        // then drop subBits (= nbits) bits.
         try br.skipBits(rootBits)
         let nbits = entryBits - rootBits
-        let extra = try br.readBits(nbits)
+        let extra = try br.peekBits(nbits)
         // The sub-table index: the reference adds value + extra to the root
         // index (the value is the sub-table offset relative to the root entry).
         let rootIndex = index
@@ -80,8 +84,8 @@ public struct BrotliHuffmanTable {
                 message: "invalid Huffman code: sub-table index out of range")
         }
         let subBits = Int(bits[index])
-        // The sub-table entries store bits = (code length - rootBits), and the
-        // root bits were already dropped above, so drop only `subBits` more.
+        // Drop the sub-table entry's bits (the same nbits bits used for the
+        // index, plus any further bits the sub-table entry encodes).
         try br.skipBits(subBits)
         return values[index]
     }
