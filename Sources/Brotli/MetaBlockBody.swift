@@ -313,7 +313,15 @@ public struct MetaBlockBodyDecoder {
         }
         let eb = decoder.extraBits[code]
         let extra = eb > 0 ? try br.readBits(eb) : 0
-        return decoder.offset[code] + (Int(extra) << decoder.npostfix)
+        let distance = decoder.offset[code] + (Int(extra) << decoder.npostfix)
+        // The reference's FORMAT_DISTANCE check (decode.c:2183): a distance
+        // above BROTLI_MAX_ALLOWED_DISTANCE is a format error.
+        if distance > brotliMaxAllowedDistance {
+            throw BrotliError(
+                rule: "RFC 7932 §6.2",
+                message: "distance \(distance) is past the maximum allowed distance \(brotliMaxAllowedDistance)")
+        }
+        return distance
     }
 
     /// Copy `copyLength` bytes from `distance` bytes back, handling the
