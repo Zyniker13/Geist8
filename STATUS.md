@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (Streaming decoder and limits) — step 1 of the incremental decoder: the resumable bit reader (`StreamBitReader`, `a816eeb`) is landed. The plan: resumable bit reader (done), then a resumable meta-block header + body state machine that consumes each chunk as it arrives and emits output as written, then a `BrotliStreamDecoder` built on it, then MemoryCheck to a counting sink and the bound check in check.sh. The one-shot decoder stays as it is.
-- **Last done:** M3 step 1 (`a816eeb`): StreamBitReader — input arrives via `push`, a read past the end mid-stream throws `BrotliNeedMoreInputError` (resume with no bits consumed), after `setFinal` it is the §1.5.1 error; `peekBitsPadded` zero-fills only at the final end. 6 tests (every read width 1...16 matches the one-shot reader). check.sh green (73 tests); CI pending on a816eeb.
-- **Next step:** M3 step 2: a resumable meta-block header + body state machine over StreamBitReader — the meta-block loop as a state machine that consumes each chunk as it arrives and hands output to a sink as written (window + one meta-block of working state), with unit tests per piece.
+- **Last done:** M3 step 2a (`079742f`): the `BrotliBitReader` protocol — every format decoder (stream header, meta-block header, prefix codes, Huffman tables, meta-block body) now reads through the protocol instead of the concrete `BitReader`, so the same logic runs over the one-shot reader and the resumable `StreamBitReader`. No logic changed; 73 tests green. CI green on `550f5a7` (step 1); run 52169304705 pending on `079742f`.
+- **Next step:** M3 step 2b: the resumable meta-block state machine — the meta-block loop (header → compressed/uncompressed/metadata/empty dispatch → body) as a state machine over `StreamBitReader` that consumes each chunk as it arrives and hands output to a sink as written (window + one meta-block of working state), with unit tests per piece; then `BrotliStreamDecoder` built on it, then MemoryCheck to a counting sink and the bound check in check.sh.
 - **Blocked on:** nothing.
 
 ## Starting pass counts (M0)
