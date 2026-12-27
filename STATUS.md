@@ -1,9 +1,9 @@
 # Status
 
-- **Current milestone:** M3 (Streaming decoder and limits) — step 3 done: the limits (decompression-bomb protection) are implemented and the 'limits' conformance case passes and left expected-failures.txt (5 cases passing, 5 listed). M3's remaining done-when item: the release-mode 1 GB memory check.
-- **Last done:** M3 step 3 (`e7bf60f`): decoder limits — an absolute output cap (brotliMaxOutputBytes, 1 GiB) and a compression-ratio cap (brotliMaxCompressionRatio, 100,000:1), enforced at every output append; a bomb (16 MiB zeros -> 14 bytes) is stopped with its error, a legitimate high-ratio stream (1 MiB zeros, 74,898:1) decodes. The 'limits' case passes and left expected-failures.txt. Decision recorded in docs/decisions/0001-decoder-limits.md. check.sh green (67 tests); CI pending.
-- **Next step:** M3's last done-when item: the release-mode 1 GB memory check (a release executable run from check.sh decodes a generated 1 GB stream with peak memory under 2× the window plus 16 MiB over its baseline).
-- **Blocked on:** nothing.
+- **Current milestone:** M3 (Streaming decoder and limits) — step 4 in progress: the memory check executable (MemoryCheck) and the decode options (BrotliDecodeOptions) are landed (`656840d`); the 1 GB memory check runs but the ROADMAP's bound (2× window + 16 MiB over baseline) is not yet satisfiable for a 1 GB output.
+- **Last done:** M3 step 4 (`656840d`): MemoryCheck executable + BrotliDecodeOptions (the ratio cap raised for the memory check) + brotliDecode(_:options:) + brotliCheckOutputLimit's maxCompressionRatio parameter (trapping-off product). The memory check decodes a 1 GB large-window stream through the streaming decoder with the ratio cap raised; the absolute 1 GiB output cap still applies. check.sh green (67 tests); CI pending.
+- **Next step:** M3's memory bound: the ROADMAP requires peak memory under 2× window + 16 MiB over baseline, but the current decoder holds the whole output (the one-shot decoder returns it; the streaming decoder buffers all input and decodes at isFinal, holding the whole output in pendingOutput). The peak is ~2× the output (the output array's reallocation: old + new during the last reserveCapacity). The bound requires a TRUE streaming decoder that hands out output incrementally and does not hold it. The current streaming decoder is buffer-all-then-decode. This is a design blocker: the ROADMAP M3 done-when requires a true streaming decoder for the memory bound to be satisfiable.
+- **Blocked on:** the memory bound requires a true streaming decoder (incremental output), which the current buffer-all-then-decode streaming decoder does not provide.
 
 ## Starting pass counts (M0)
 
