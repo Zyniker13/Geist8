@@ -340,10 +340,14 @@ public struct MetaBlockBodyDecoder {
             }
             return
         }
-        // An LZ77 copy.
-        ring.copyBack(distance: distance, length: lz77CopyLength)
+        // An LZ77 copy. Copy byte by byte, appending each byte to the output
+        // as it is written (the reference writes each byte to the ring buffer
+        // and the output; a bulk copyBack then reading the last byte would
+        // repeat the final byte for overlapping copies).
         for _ in 0 ..< lz77CopyLength {
-            output.append(ring.buffer[(ring.pos - 1) & ring.mask])
+            let byte = ring.read(back: distance)
+            ring.write(byte)
+            output.append(byte)
             remaining -= 1
         }
     }
