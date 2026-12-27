@@ -139,12 +139,12 @@ public struct MetaBlockBodyDecoder {
     }
 
     /// Decode the meta-block body into `output` (which must have room for
-    /// `uncompressedLength` bytes). Throws `BrotliError` on a malformed
+    /// `uncompressedLength` bytes). The ring buffer persists across meta-blocks
+    /// (the reference's s->pos and ringbuffer are decoder state), so it is
+    /// passed in by reference and mutated. Throws `BrotliError` on a malformed
     /// stream.
-    public mutating func decode(_ br: inout BitReader, uncompressedLength: Int,
-                       output: inout [UInt8]) throws {
-        // The ring buffer.
-        var ring = RingBuffer(size: 1 << windowBits)
+    public mutating func decode(_ br: inout BitReader, ring: inout RingBuffer,
+                         uncompressedLength: Int, output: inout [UInt8]) throws {
         // The block-type ring buffers (two per tree type: [previous, current]).
         var blockTypeRB = [[1, 0], [1, 0], [1, 0]]
         // The block lengths (remaining bytes in the current block), from

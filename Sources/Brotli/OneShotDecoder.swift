@@ -14,6 +14,11 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
     // The stream header (§9.1): the window bits.
     let windowBits = try WBITSCode.decode(&br)
     var output = [UInt8]()
+    // The ring buffer persists across meta-blocks (the reference's s->pos and
+    // ringbuffer are decoder state, reset only at BrotliDecoderStateInit). The
+    // meta-block body's max_distance and dictionary-vs-LZ77 decision depend on
+    // the ring position carried over from previous meta-blocks.
+    var ring = RingBuffer(size: 1 << windowBits)
     // The meta-block loop (§9.2).
     var isLast = false
     while !isLast {
@@ -35,6 +40,9 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
             try br.alignToByteBoundary()
             let bytes = try br.readBytes(header.uncompressedLength)
             output.append(contentsOf: bytes)
+            for byte in bytes {
+                ring.write(byte)
+            }
             continue
         case .compressed:
             // Decode the compressed meta-block. The reference does NOT align
@@ -42,10 +50,9 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
             // meta-block header (or the stream end) starts immediately. The
             // alignment only happens at the stream end (and for uncompressed
             // / metadata meta-blocks).
-            let decoded = try decodeCompressedMetaBlock(
-                &br, windowBits: windowBits,
-                uncompressedLength: header.uncompressedLength)
-            output.append(contentsOf: decoded)
+            try decodeCompressedMetaBlock(
+                &br, windowBits: windowBits, ring: &ring,
+                uncompressedLength: header.uncompressedLength, output: &output)
             continue
         }
     }
@@ -57,10 +64,12 @@ public func brotliDecode(_ input: [UInt8]) throws -> [UInt8] {
 
 /// Decode a compressed meta-block: read the block-type and block-length
 /// trees, the tree groups and the context maps, then run the meta-block
-/// body.
+/// body. The ring buffer persists across meta-blocks (the reference's s->pos
+/// and ringbuffer are decoder state), so it is passed in and mutated.
 func decodeCompressedMetaBlock(
-    _ br: inout BitReader, windowBits: Int, uncompressedLength: Int
-) throws -> [UInt8] {
+    _ br: inout BitReader, windowBits: Int, ring: inout RingBuffer,
+    uncompressedLength: Int, output: inout [UInt8]
+) throws {
     // The block-type and block-length trees (the reference's HUFFMAN_CODE_0..3
     // loop): for each of the 3 tree types, read the number of block types,
     // then (if >= 2) the block-type tree, the block-length tree, and the
@@ -116,7 +125,8 @@ func decodeCompressedMetaBlock(
         &br, numHtrees: distMap.numHtrees,
         alphabetSizeMax: distanceAlphabetSizeMax,
         alphabetSizeLimit: distanceAlphabetSizeMax)
-    // Run the meta-block body with the pre-read trees and block lengths.
+    // Run the meta-block body with the pre-read trees and block lengths. The
+    // ring buffer persists across meta-blocks, so it is passed in by reference.
     var body = MetaBlockBodyDecoder(
         windowBits: windowBits,
         numBlockTypes: numBlockTypes,
@@ -133,9 +143,8 @@ func decodeCompressedMetaBlock(
         blockTypeTrees: blockTypeTrees,
         blockLenTrees: blockLenTrees,
         blockLengths: blockLengths)
-    var output = [UInt8]()
-    try body.decode(&br, uncompressedLength: uncompressedLength, output: &output)
-    return output
+    try body.decode(&br, ring: &ring, uncompressedLength: uncompressedLength,
+                    output: &output)
 }
 
 /// Decode a Huffman tree group (the reference's HuffmanTreeGroupDecode):
