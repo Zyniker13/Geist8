@@ -96,7 +96,10 @@ func decodeCompressedMetaBlock(
         let nbt = try VarLenUint8.decode(&br)
         numBlockTypes[treeType] = nbt + 1
         if nbt + 1 >= 2 {
-            let alphabetSize = (treeType == 2) ? 26 : (nbt + 1 + 2)
+            // The type tree's alphabet is num_block_types + 2 for EVERY tree
+            // type (the reference's HUFFMAN_CODE_1); the 26 is the LEN tree's
+            // alphabet (BROTLI_NUM_BLOCK_LEN_SYMBOLS), read below.
+            let alphabetSize = nbt + 1 + 2
             blockTypeTrees[treeType] = try readHuffmanCode(
                 &br, alphabetSizeMax: alphabetSize, alphabetSizeLimit: alphabetSize)
             blockLenTrees[treeType] = try readHuffmanCode(
