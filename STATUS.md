@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M3 (Streaming decoder and limits) — step 1 done: the streaming decoder (`BrotliStreamDecoder`) buffers all input until the final chunk, then decodes the whole stream at once (the same as the one-shot decoder). Streaming equals one-shot verified on the corpus (22 files × 3 chunk sizes) and 20 fixtures × 3 chunk sizes: 0 failures. StreamDecoderTests cover chunk sizes 1..64, byte-at-a-time, and the malformed-stream error.
-- **Last done:** M3 step 1 (`3ca0277`): the streaming decoder and its tests. check.sh green; CI green on both platforms.
-- **Next step:** M3's remaining done-when items: (1) wire the streaming case into the conformance harness (streaming equals one-shot for every corpus and fixture file at every chunk size from 1 to 64 — the full set, not just the representative files), (2) the release-mode 1 GB memory check (a release executable run from check.sh decodes a generated 1 GB stream with peak memory under 2× the window plus 16 MiB over its baseline), and (3) the limits (each limit stops a bomb with its error).
+- **Current milestone:** M3 (Streaming decoder and limits) — step 2 done: the streaming case is wired into the conformance harness (the full corpus set at every chunk size from 1 to 64 passes; 4 cases passing, 6 listed). M3's remaining done-when items: the release-mode 1 GB memory check and the limits.
+- **Last done:** M3 step 2 (`ec83565`): corpusDecodeStreaming and fixtureDecodeStreaming in ConformanceChecks; the 'decode corpus-streaming' case passes and left expected-failures.txt (6 entries left). check.sh green; CI green on both platforms.
+- **Next step:** M3's remaining done-when items: (1) the release-mode 1 GB memory check (a release executable run from check.sh decodes a generated 1 GB stream with peak memory under 2× the window plus 16 MiB over its baseline), and (2) the limits (each limit stops a bomb with its error).
 - **Blocked on:** nothing.
 
 ## Starting pass counts (M0)
