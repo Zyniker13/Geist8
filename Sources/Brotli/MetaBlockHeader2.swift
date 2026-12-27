@@ -254,8 +254,9 @@ func buildHuffmanTableFromCodeLengths(
 
 /// Build a simple Huffman table from a simple prefix code (the reference's
 /// `BrotliBuildSimpleHuffmanTable`). The reference builds a small table
-/// (2, 4, or 8 entries depending on the number of symbols), then replicates
-/// it to the goal size (256) by memcpy.
+/// (1, 2, 4, or 8 entries depending on the number of symbols AND the
+/// tree-select bit for 4 symbols), then replicates it to the goal size (256)
+/// by memcpy.
 func buildSimpleHuffmanTable(
     _ code: SimplePrefixCode, alphabetSizeMax: Int
 ) throws -> BrotliHuffmanTable {
@@ -264,60 +265,20 @@ func buildSimpleHuffmanTable(
     var bits = [UInt8](repeating: 0, count: goalSize)
     var values = [Int](repeating: 0, count: goalSize)
     let symbols = code.symbols
-    // The reference's BrotliBuildSimpleHuffmanTable builds a small table
-    // based on the number of symbols (num_symbols is 0-indexed: 0 = 1 symbol,
-    // 1 = 2 symbols, 2 = 3 symbols, 3 = 4 symbols).
+    let lengths = code.codeLengths
+    // The reference's BrotliBuildSimpleHuffmanTable builds a small table based
+    // on the number of symbols and, for 4 symbols, the tree-select bit (which
+    // decides between a 4-entry all-length-2 table and an 8-entry 1/2/3/3 table).
+    // The code lengths from SimplePrefixCode encode that choice.
     var tableSize = 1
     switch symbols.count {
     case 1:
-        // case 0: one symbol, code 0 (1 bit). The table is 1 entry, then
-        // replicated. But the reference's case 0 builds table[0] = (0, val[0])
-        // with bits=0, which is a degenerate code. Actually, the reference's
-        // case 0 is for num_symbols=0, which is a single symbol with code
-        // length 0. For a real simple code with 1 symbol, the code length is
-        // 1 (the symbol is encoded with 1 bit). Wait — the reference's
-        // BrotliBuildSimpleHuffmanTable case 0 builds table[0] = (0, val[0]),
-        // which is a code of length 0. That's a degenerate code (the symbol
-        // is always decoded). But a simple code with 1 symbol should have
-        // code length 1. Let me re-check.
-        // Actually, the reference's simple code with 1 symbol: the code length
-        // is 1 (the symbol is encoded with 1 bit). But the reference's case 0
-        // builds table[0] = (0, val[0]), which is a code of length 0. That's
-        // wrong for a 1-symbol code.
-        // Wait — the reference's BrotliBuildSimpleHuffmanTable is called with
-        // num_symbols = h->symbol, which is the number of symbols read. For
-        // a simple code with 1 symbol, num_symbols = 0 (0-indexed). The
-        // reference's case 0 builds table[0] = (0, val[0]), which is a code
-        // of length 0. But a 1-symbol code should have code length 1.
-        // Actually, the reference's simple code with 1 symbol: the code length
-        // is determined by the number of symbols. For 1 symbol, the code
-        // length is 1. But the reference's case 0 builds a code of length 0.
-        // This is a special case: a single symbol with code length 0 means
-        // the symbol is always decoded (no bits needed). But that's not a
-        // valid Huffman code.
-        // Let me re-read the reference's case 0:
-        //   case 0: table[0] = ConstructHuffmanCode(0, val[0]); break;
-        // So table[0] = (0, val[0]), which is a code of length 0. This is
-        // a degenerate code (the symbol is always decoded). But a simple code
-        // with 1 symbol should have code length 1.
-        // Actually, the reference's simple code with 1 symbol: the code length
-        // is 1. But the reference's case 0 builds a code of length 0. This
-        // is a bug in my understanding. Let me check the reference's
-        // ReadSimpleHuffmanSymbols.
-        // Actually, the reference's simple code with 1 symbol: the symbol is
-        // read, and the code length is 1. But the reference's
-        // BrotliBuildSimpleHuffmanTable case 0 builds a code of length 0.
-        // This is because the reference's simple code with 1 symbol is a
-        // special case: the symbol is always decoded (code length 0).
-        // For M2, I'll handle the common cases (2, 3, 4 symbols) and treat
-        // 1 symbol as a degenerate code.
+        // case 0: one symbol, code length 0 (the symbol is always decoded).
         bits[0] = 0
         values[0] = symbols[0]
         tableSize = 1
     case 2:
-        // case 1: two symbols, codes 0 and 1 (1 bit each). The table is 2
-        // entries: table[0] = (1, val[0]), table[1] = (1, val[1]) (or
-        // swapped if val[1] < val[0]).
+        // case 1: two symbols, codes 0 and 1 (1 bit each).
         if symbols[1] > symbols[0] {
             bits[0] = 1; values[0] = symbols[0]
             bits[1] = 1; values[1] = symbols[1]
@@ -349,20 +310,40 @@ func buildSimpleHuffmanTable(
         }
         tableSize = 4
     default:
-        // case 3: four symbols. The reference builds an 8-entry table.
-        var sorted = symbols
-        if sorted[3] < sorted[2] {
-            sorted.swapAt(3, 2)
+        // 4 symbols. The tree-select bit (encoded in the code lengths) decides
+        // the layout: tree-select 0 -> a 4-entry table with all codes of length
+        // 2; tree-select 1 -> an 8-entry table with codes 1, 2, 3, 3.
+        if lengths.allSatisfy({ $0 == 2 }) {
+            // case 3: sort the symbols, then a 4-entry table, all length 2.
+            var sorted = symbols
+            for i in 0 ..< 3 {
+                for k in (i + 1) ..< 4 {
+                    if sorted[k] < sorted[i] {
+                        sorted.swapAt(k, i)
+                    }
+                }
+            }
+            bits[0] = 2; values[0] = sorted[0]
+            bits[2] = 2; values[2] = sorted[1]
+            bits[1] = 2; values[1] = sorted[2]
+            bits[3] = 2; values[3] = sorted[3]
+            tableSize = 4
+        } else {
+            // case 4: swap val[2] and val[3] if needed, then an 8-entry table.
+            var sorted = symbols
+            if sorted[3] < sorted[2] {
+                sorted.swapAt(3, 2)
+            }
+            bits[0] = 1; values[0] = sorted[0]
+            bits[1] = 2; values[1] = sorted[1]
+            bits[2] = 1; values[2] = sorted[0]
+            bits[3] = 3; values[3] = sorted[2]
+            bits[4] = 1; values[4] = sorted[0]
+            bits[5] = 2; values[5] = sorted[1]
+            bits[6] = 1; values[6] = sorted[0]
+            bits[7] = 3; values[7] = sorted[3]
+            tableSize = 8
         }
-        bits[0] = 1; values[0] = sorted[0]
-        bits[1] = 2; values[1] = sorted[1]
-        bits[2] = 1; values[2] = sorted[0]
-        bits[3] = 3; values[3] = sorted[2]
-        bits[4] = 1; values[4] = sorted[0]
-        bits[5] = 2; values[5] = sorted[1]
-        bits[6] = 1; values[6] = sorted[0]
-        bits[7] = 3; values[7] = sorted[3]
-        tableSize = 8
     }
     // Replicate the small table to the goal size (the reference's memcpy).
     var size = tableSize
