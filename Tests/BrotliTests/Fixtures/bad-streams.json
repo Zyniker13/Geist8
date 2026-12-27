@@ -1,0 +1,72 @@
+[
+  {
+    "data" : "gg==",
+    "error" : "Brotli error at offset 1 (RFC 7932 §1.5.1): input ended with 1 bit(s) unread",
+    "name" : "truncate-to-1"
+  },
+  {
+    "data" : "ggU=",
+    "error" : "Brotli error at offset 2 (RFC 7932 §1.5.1): input ended with 1 bit(s) unread",
+    "name" : "truncate-to-2"
+  },
+  {
+    "data" : "ggUA",
+    "error" : "Brotli error at offset 3 (RFC 7932 §1.5.1): input ended with 6 bit(s) unread",
+    "name" : "truncate-to-3"
+  },
+  {
+    "data" : "ggUAgNg=",
+    "error" : "Brotli error at offset 5 (RFC 7932 §1.5.1): input ended with 2 bit(s) unread",
+    "name" : "truncate-to-5"
+  },
+  {
+    "data" : "ggUAgNh747uSLg==",
+    "error" : "Brotli error at offset 10 (RFC 7932 §1.5.1): input ended with 2 bit(s) unread",
+    "name" : "truncate-to-10"
+  },
+  {
+    "data" : "ggUAgNh747uSLiQtCYV5mH3O2D8=",
+    "error" : "Brotli error at offset 20 (RFC 7932 §1.5.1): input ended with 1 bit(s) unread",
+    "name" : "truncate-to-20"
+  },
+  {
+    "data" : "ggUAgNh747uSLiQtCYV5mH3O2D9HEQiqylYmCcwXbvA0BF7kVfsEtw==",
+    "error" : "Brotli error at offset 40 (RFC 7932 §1.5.1): input ended with 5 bit(s) unread",
+    "name" : "truncate-to-40"
+  },
+  {
+    "data" : "ggUAgNh747uSLiQtCYV5mH3O2D9HEQiqylYmCcwXbvA0BF7kVfsEt4wDYw==",
+    "error" : "Brotli error at offset 43 (RFC 7932 §1.5.1): input ended with 2 bit(s) unread",
+    "name" : "truncate-to-43"
+  },
+  {
+    "data" : "kQU=",
+    "error" : "Brotli error at offset 1 (RFC 7932 §9.1): invalid window-bits pattern (0010001 continuation bit set)",
+    "name" : "large-window-continuation-set"
+  },
+  {
+    "data" : "6w==",
+    "error" : "Brotli error at offset 1 (RFC 7932 §9.2): metadata meta-block reserved bit is not zero",
+    "name" : "reserved-bit-metadata"
+  },
+  {
+    "data" : "ggX\/gNh747uSLiQtCYV5mH3O2D9HEQiqylYmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
+    "error" : "Brotli error at offset 7 (RFC 7932 §3.5): code-length code lengths space is 4294967289, must be 0",
+    "name" : "prefix-over-subscribed"
+  },
+  {
+    "data" : "ggUAf9h747uSLiQtCYV5mH3O2D9HEQiqylYmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
+    "error" : "Brotli error at offset 26 (RFC 7932 §3.4): simple prefix code symbol 729 is outside the alphabet of 520",
+    "name" : "prefix-symbol-outside"
+  },
+  {
+    "data" : "ggUAgNh747ttLiQtCYV5mH3O2D9HEQiqylYmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
+    "error" : "Brotli error at offset 20 (RFC 7932 §3.5): complex prefix code space is -1024, must be 0",
+    "name" : "prefix-complex-negative-space"
+  },
+  {
+    "data" : "YgwAgJEaqWluhyqcX2hAF+JUNxdy12AQFFMbiiCe\/25wwB4HHHiJJZbgjoOHbEqgqjcj0rE+z2c9aRL2PtOo85thMP\/J\/1GgozUTsVe7RsbZiP4JG\/+B",
+    "error" : "Brotli error at offset 87 (RFC 7932 §9.2): fill bits before the next byte boundary are not zero",
+    "name" : "padding-bits-not-zero"
+  }
+]

@@ -33,4 +33,12 @@ final class DecodeConformanceTests: XCTestCase {
         XCTAssertEqual(passed, total, "only \(passed)/\(total) fixtures decoded")
         print("NOTE: fixtures one-shot: \(passed)/\(total) decode identically")
     }
+
+    /// Every entry in bad-streams.json gives its exact error.
+    func testM2_badStreamsGiveTheirError() throws {
+        let (passed, total, failures) = try ConformanceChecks.badStreamsDecode()
+        XCTAssertEqual(failures, [], "bad-stream failures: \(failures.prefix(20).joined(separator: "; "))")
+        XCTAssertEqual(passed, total, "only \(passed)/\(total) bad streams gave their error")
+        print("NOTE: bad-streams: \(passed)/\(total) give their exact error")
+    }
 }

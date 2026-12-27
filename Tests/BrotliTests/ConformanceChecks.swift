@@ -79,6 +79,43 @@ enum ConformanceChecks {
         return (passed, entries.count, failures)
     }
 
+    /// Every entry in bad-streams.json gives its exact error. Returns
+    /// (passed, total, failures).
+    static func badStreamsDecode() throws -> (passed: Int, total: Int, failures: [String]) {
+        let url = Bundle.module.url(forResource: "bad-streams", withExtension: "json",
+                                    subdirectory: "Fixtures")
+            ?? URL(fileURLWithPath: "Tests/BrotliTests/Fixtures/bad-streams.json")
+        let data = try Data(contentsOf: url)
+        let json = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        guard let entries = json else {
+            throw ConformanceError.manifestUnreadable
+        }
+        var passed = 0
+        var failures: [String] = []
+        for entry in entries {
+            guard let name = entry["name"] as? String,
+                  let dataB64 = entry["data"] as? String,
+                  let expected = entry["error"] as? String,
+                  let bytes = Data(base64Encoded: dataB64) else {
+                failures.append("bad-streams entry malformed: \(entry)")
+                continue
+            }
+            do {
+                _ = try brotliDecode([UInt8](bytes))
+                failures.append("\(name): decoded without error, expected: \(expected)")
+            } catch let e as BrotliError {
+                if e.description == expected {
+                    passed += 1
+                } else {
+                    failures.append("\(name): got \(e.description), expected \(expected)")
+                }
+            } catch {
+                failures.append("\(name): unexpected error \(error), expected \(expected)")
+            }
+        }
+        return (passed, entries.count, failures)
+    }
+
     enum ConformanceError: Error {
         case corpusNotAvailable
         case manifestUnreadable
