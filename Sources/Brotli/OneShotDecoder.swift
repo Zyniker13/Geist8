@@ -104,7 +104,7 @@ public func brotliDecode(_ input: [UInt8], options: BrotliDecodeOptions) throws 
 /// body. The ring buffer persists across meta-blocks (the reference's s->pos
 /// and ringbuffer are decoder state), so it is passed in and mutated.
 func decodeCompressedMetaBlock(
-    _ br: inout BitReader, windowBits: Int, largeWindow: Bool,
+    _ br: inout some BrotliBitReader, windowBits: Int, largeWindow: Bool,
     ring: inout RingBuffer,
     distRing: inout DistanceRingBuffer, maxDistance: inout Int,
     uncompressedLength: Int, output: inout [UInt8],
@@ -202,7 +202,7 @@ func decodeCompressedMetaBlock(
 /// Decode a Huffman tree group (the reference's HuffmanTreeGroupDecode):
 /// `numHtrees` Huffman codes.
 func decodeTreeGroup(
-    _ br: inout BitReader, numHtrees: Int,
+    _ br: inout some BrotliBitReader, numHtrees: Int,
     alphabetSizeMax: Int, alphabetSizeLimit: Int
 ) throws -> HuffmanTreeGroupData {
     var htrees = [BrotliHuffmanTable]()

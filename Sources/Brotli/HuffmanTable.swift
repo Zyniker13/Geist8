@@ -53,7 +53,7 @@ public struct BrotliHuffmanTable {
     /// consume only the code's bit length; codes longer than the root bits
     /// walk the sub tables. Throws `BrotliError` on an invalid code or a
     /// truncated stream.
-    public func decode(_ br: inout BitReader) throws -> Int {
+    public func decode<R: BrotliBitReader>(_ br: inout R) throws -> Int {
         let rootBits = self.rootBits
         // Peek the root bits without consuming them. The reference reads a fixed
         // 16-bit window unmasked, so near the end of the stream the peek is

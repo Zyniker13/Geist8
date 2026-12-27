@@ -70,7 +70,7 @@ public enum SimplePrefixCodeDecoder {
     /// The first two bits are the simple/complex indicator (1 = simple); the
     /// caller has already read them. Throws `BrotliError` on a malformed
     /// stream.
-    public static func decode(_ br: inout BitReader, alphabetSize: Int) throws -> SimplePrefixCode {
+    public static func decode<R: BrotliBitReader>(_ br: inout R, alphabetSize: Int) throws -> SimplePrefixCode {
         // NSYM - 1 (2 bits).
         let nsymMinus1 = try br.readBits(2)
         let nsym = Int(nsymMinus1) + 1
@@ -150,7 +150,7 @@ public enum ComplexPrefixCodeDecoder {
     /// The first two bits are the simple/complex indicator (0 = complex, with
     /// HSKIP = the 2-bit value); the caller has already read them. Throws
     /// `BrotliError` on a malformed stream.
-    public static func decode(_ br: inout BitReader, alphabetSize: Int, hskip: Int) throws -> ComplexPrefixCode {
+    public static func decode<R: BrotliBitReader>(_ br: inout R, alphabetSize: Int, hskip: Int) throws -> ComplexPrefixCode {
         // Read the code lengths of the code-length symbols, in the order
         // brotliCodeLengthCodeOrder, each with the static prefix code.
         var codeLengthCodeLengths = [Int](repeating: 0, count: brotliCodeLengthCodes)
@@ -198,8 +198,8 @@ public enum ComplexPrefixCodeDecoder {
 
     /// Read the code-length symbols and expand the repeats (RFC 7932 §3.5).
     /// Throws `BrotliError` on a malformed stream.
-    static func readSymbolCodeLengths(
-        _ br: inout BitReader,
+    static func readSymbolCodeLengths<R: BrotliBitReader>(
+        _ br: inout R,
         alphabetSize: Int,
         codeLengthCodeLengths: [Int]
     ) throws -> [Int] {
@@ -300,7 +300,7 @@ public enum ComplexPrefixCodeDecoder {
 
     /// Decode one symbol from the Huffman table by reading bits one at a time
     /// (most-significant bit first, reversed for the LSB-first stream).
-    static func decodeSymbol(_ br: inout BitReader, table: HuffmanTable) throws -> Int {
+    static func decodeSymbol<R: BrotliBitReader>(_ br: inout R, table: HuffmanTable) throws -> Int {
         // Walk the tree: read bits, building the code LSB-first (the stream is
         // LSB-first, and prefix codes are packed MSB-first, so the first bit
         // read is the most significant bit of the code).
@@ -353,7 +353,7 @@ public struct HuffmanTable {
 ///
 /// The 4-bit index (read least-significant bit first) determines the length and
 /// value; the code itself is the first `length` bits of the index.
-func readCodeLengthPrefix(_ br: inout BitReader) throws -> (Int, Int) {
+func readCodeLengthPrefix<R: BrotliBitReader>(_ br: inout R) throws -> (Int, Int) {
     // Peek 4 bits without consuming.
     let ix = try br.peekBits(4)
     let index = Int(ix)

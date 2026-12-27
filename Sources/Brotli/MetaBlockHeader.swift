@@ -57,7 +57,7 @@ enum MNIBBLESCode {
     /// Decode MNIBBLES from the bit reader. Returns the number of nibbles
     /// (4, 5, or 6), or nil for a metadata meta-block (the 0b11 pattern).
     /// Throws `BrotliError` if the stream is truncated.
-    static func decode(_ br: inout BitReader) throws -> Int? {
+    static func decode<R: BrotliBitReader>(_ br: inout R) throws -> Int? {
         let bits = try br.readBits(2)
         switch bits {
         case 0: return 4
@@ -90,7 +90,7 @@ enum MNIBBLESCode {
 enum VarLenUint8 {
     /// Decode the variable-length unsigned integer. Throws `BrotliError` if
     /// the stream is truncated.
-    static func decode(_ br: inout BitReader) throws -> Int {
+    static func decode<R: BrotliBitReader>(_ br: inout R) throws -> Int {
         let first = try br.readBits(1)
         if first == 0 {
             return 0
@@ -109,7 +109,7 @@ enum VarLenUint8 {
 /// The meta-block header decoder (RFC 7932 §9.2).
 enum MetaBlockHeaderDecoder {
     /// Decode a meta-block header. Throws `BrotliError` on a malformed stream.
-    static func decode(_ br: inout BitReader) throws -> MetaBlockHeader {
+    static func decode<R: BrotliBitReader>(_ br: inout R) throws -> MetaBlockHeader {
         // ISLAST.
         let isLastBit = try br.readBits(1)
         let isLast = isLastBit == 1

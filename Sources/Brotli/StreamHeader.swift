@@ -47,12 +47,12 @@ enum WBITSCode {
     /// Decode WBITS from the bit reader. Throws `BrotliError` if the bits are
     /// invalid (the escape pattern's continuation bit set, or a window size
     /// outside the allowed range).
-    static func decode(_ br: inout BitReader) throws -> Int {
+    static func decode<R: BrotliBitReader>(_ br: inout R) throws -> Int {
         try decodeResult(&br).windowBits
     }
 
     /// Decode WBITS and the large-window flag from the bit reader.
-    static func decodeResult(_ br: inout BitReader) throws -> Result {
+    static func decodeResult<R: BrotliBitReader>(_ br: inout R) throws -> Result {
         // Read the first bit.
         let first = try br.readBits(1)
         if first == 0 {

@@ -232,7 +232,7 @@ public struct DistanceDecoder {
     /// distance (§4). Short codes (0..15) reference the ring buffer of past
     /// distances; direct codes (16..15+NDIRECT) give distance = code - 15;
     /// regular codes compute the distance from the extra bits.
-    public func decode(_ code: Int, _ br: inout BitReader, ring: DistanceRingBuffer) throws -> Int {
+    public func decode<R: BrotliBitReader>(_ code: Int, _ br: inout R, ring: DistanceRingBuffer) throws -> Int {
         if code < 16 {
             return shortDistance(code, ring: ring)
         }

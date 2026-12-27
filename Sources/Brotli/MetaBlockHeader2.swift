@@ -11,7 +11,7 @@
 // MARK: - The context modes (§7.1)
 
 /// Read the context modes: `numBlockTypes[0]` 2-bit values (§7.1).
-public func readContextModes(_ br: inout BitReader, numBlockTypes: Int) throws -> [Int] {
+public func readContextModes<R: BrotliBitReader>(_ br: inout R, numBlockTypes: Int) throws -> [Int] {
     var modes = [Int]()
     modes.reserveCapacity(numBlockTypes)
     for _ in 0 ..< numBlockTypes {
@@ -31,7 +31,7 @@ public func readContextModes(_ br: inout BitReader, numBlockTypes: Int) throws -
 /// Returns the number of trees and the map. Throws `BrotliError` on a
 /// malformed stream.
 public func decodeContextMap(
-    _ br: inout BitReader, contextMapSize: Int
+    _ br: inout some BrotliBitReader, contextMapSize: Int
 ) throws -> (numHtrees: Int, map: [UInt8]) {
     // 1) Read the number of trees (VarLenUint8) and allocate.
     let numHtreesRaw = try VarLenUint8.decode(&br)
@@ -118,8 +118,8 @@ func inverseMoveToFrontTransform(_ v: inout [UInt8]) {
 /// `alphabetSizeMax` is the maximum alphabet size (the number of bits to read
 /// for a simple code's symbols); `alphabetSizeLimit` is the limit (symbols
 /// >= this are an error).
-public func readHuffmanCode(
-    _ br: inout BitReader, alphabetSizeMax: Int, alphabetSizeLimit: Int
+public func readHuffmanCode<R: BrotliBitReader>(
+    _ br: inout R, alphabetSizeMax: Int, alphabetSizeLimit: Int
 ) throws -> BrotliHuffmanTable {
     // Read the 2-bit indicator.
     let indicator = try br.readBits(2)

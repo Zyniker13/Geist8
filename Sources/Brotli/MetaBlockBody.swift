@@ -144,7 +144,7 @@ public struct MetaBlockBodyDecoder {
     /// reference's s->pos, ringbuffer, dist_rb, and max_distance are decoder
     /// state reset only at init), so they are passed in by reference and mutated.
     /// Throws `BrotliError` on a malformed stream.
-    public mutating func decode(_ br: inout BitReader, ring: inout RingBuffer,
+    public mutating func decode<R: BrotliBitReader>(_ br: inout R, ring: inout RingBuffer,
                          distRing: inout DistanceRingBuffer,
                          maxDistance: inout Int,
                          uncompressedLength: Int, output: inout [UInt8],
@@ -320,7 +320,7 @@ public struct MetaBlockBodyDecoder {
     /// Decode a distance code with the distance decoder (the reference's
     /// ReadDistance): short codes reference the ring buffer, direct and
     /// regular codes read extra bits.
-    func decodeDistance(_ br: inout BitReader, code: Int,
+    func decodeDistance<R: BrotliBitReader>(_ br: inout R, code: Int,
                         decoder: DistanceDecoder, ring: DistanceRingBuffer) throws -> Int {
         if code < 16 {
             return decoder.shortDistance(code, ring: ring)
@@ -411,7 +411,7 @@ public struct MetaBlockBodyDecoder {
     }
 
     /// Decode a block switch (the reference's DecodeBlockTypeAndLength).
-    func decodeBlockSwitch(_ br: inout BitReader, treeType: Int,
+    func decodeBlockSwitch<R: BrotliBitReader>(_ br: inout R, treeType: Int,
                            blockTypeTrees: [BrotliHuffmanTable?],
                            blockLenTrees: [BrotliHuffmanTable?],
                            blockLength: inout [Int],
@@ -449,7 +449,7 @@ public struct MetaBlockBodyDecoder {
     }
 
     /// Read a command (the reference's ReadCommand).
-    func readCommand(_ br: inout BitReader, commandTree: BrotliHuffmanTable) throws -> (Int, Int, Int, Int) {
+    func readCommand<R: BrotliBitReader>(_ br: inout R, commandTree: BrotliHuffmanTable) throws -> (Int, Int, Int, Int) {
         let cmdCode = try commandTree.decode(&br)
         let v = brotliCmdLut[cmdCode]
         var insertLength = v.insertLenOffset
