@@ -1,7 +1,7 @@
 # Status
 
 - **Current milestone:** M2 (Decoding) — in progress, steps 1–4 committed; the one-shot decoder is in the working tree, uncommitted.
-- **Last done:** M2 step 4 (`b5251d4`): the meta-block body (ring buffer, block switches, commands). This session: fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, the meta-block alignment, the sub-table decode (sub-table creation per key wrap inside the symbol loop; sub-table index = root index + value + extra; drop subBits; peek the index bits), and the end-of-stream peek (peekBitsPadded). The one-shot decoder now decodes 689/816 fixtures (was crashing on most). check.sh green (52 tests); CI green on `c947e22`.
+- **Last done:** M2 step 4 (`b5251d4`): the meta-block body (ring buffer, block switches, commands). This session: fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, the meta-block alignment, the sub-table decode, the end-of-stream peek, and the 4-symbol simple Huffman table (tree-select bit). The one-shot decoder now decodes 728/816 fixtures (was crashing on most). check.sh green (52 tests); CI green on `7f8a7af`.
 - **Next step:** M2 step 5: finish the one-shot decoder so every corpus and fixture file decodes one-shot to its original. The remaining failures are: "input ended with N bits unread" (the body loop over-consumes bits on highly compressible inputs), "invalid dictionary reference" (dictionary lookups), and "context map run-length exceeds the map" (context map decode). Root causes are being traced against the reference.
 - **Blocked on:** nothing.
 
@@ -29,3 +29,4 @@
 - 2026-12-27: fixed the Huffman sub-table fill (create a sub table per key wrap, inside the symbol loop) and the sub-table decode (add value + extra to the root index; drop subBits, not subBits - rootBits); 425/816 fixtures decode; check.sh green (52 tests); pushed 9fdb503; CI green.
 - 2026-12-27: fixed the Huffman sub-table decode to peek the index bits instead of reading them (the reference drops the sub-table entry's bits, which are the same bits used for the index); 455/816 fixtures decode; check.sh green (52 tests); pushed 6a1e06a; CI green.
 - 2026-12-27: added BitReader.peekBitsPadded and used it in the Huffman decode root peek (the reference reads a fixed 16-bit window unmasked, so a decode near the end of the stream sees zero padding rather than an error); 689/816 fixtures decode; check.sh green (52 tests); pushed c947e22; CI green.
+- 2026-12-27: fixed the 4-symbol simple Huffman table to honor the tree-select bit (4-entry all-length-2 table for tree-select 0, 8-entry 1/2/3/3 table for tree-select 1); 728/816 fixtures decode; check.sh green (52 tests); pushed 7f8a7af; CI green.
