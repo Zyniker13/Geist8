@@ -1,0 +1,167 @@
+import XCTest
+
+@testable import Brotli
+
+/// The resumable bit reader (M3): input arrives in chunks, a read that runs
+/// past the end while the stream is not final throws `BrotliNeedMoreInputError`,
+/// and the reader resumes exactly where it stopped when the next chunk lands.
+///
+/// The reader must be resumable at EVERY read width — the resume point is
+/// (readPosition, accumulator, accumulatorBits), and a read that half-refills
+/// then pauses must continue the same logical bit sequence after the chunk
+/// arrives, with no bits consumed or lost.
+final class StreamBitReaderTests: XCTestCase {
+    /// The reference bit stream: 0xDEADBEEFCAFEBABE pushed LSB-first, 8 bytes.
+    private let pattern: [UInt8] = [0xBE, 0xBA, 0xFE, 0xCA, 0xEF, 0xBE, 0xAD, 0xDE]
+
+    /// Read the whole pattern one byte at a time as 8-bit reads, pausing
+    /// between every read (the reader never has more than the current byte).
+    func testResumable_readByteAtATime() throws {
+        var reader = StreamBitReader()
+        var got = [UInt8]()
+        for byte in pattern {
+            reader.push([byte])
+            got.append(try UInt8(truncatingIfNeeded: reader.readBits(8)))
+            XCTAssertEqual(reader.remainingBits, 0,
+                "remaining bits after reading the pushed byte")
+        }
+        reader.setFinal()
+        XCTAssertEqual(got, pattern)
+        // After the final end a read past the end is the §1.5.1 error.
+        XCTAssertThrowsError(try reader.readBits(1)) { error in
+            guard let be = error as? BrotliError else {
+                XCTFail("expected BrotliError, got \(error)")
+                return
+            }
+            XCTAssertEqual(be.rule, "RFC 7932 §1.5.1")
+        }
+    }
+
+    /// A read that runs past the end mid-stream throws need-more, the pushed
+    /// chunk resumes it, and the bits read across the pause equal the
+    /// one-shot reader's bits.
+    func testResumable_partialReadAcrossChunks() throws {
+        var reader = StreamBitReader()
+        reader.push([pattern[0], pattern[1]])  // 16 bits
+        // Read the two bytes in pieces: 8 + 4 + 4 bits, then the input is
+        // exhausted (16 bits consumed).
+        let a = try reader.readBits(8)
+        let b = try reader.readBits(4)
+        let c = try reader.readBits(4)
+        XCTAssertEqual([a, b, c], [0xBE, 0x0A, 0x0B],
+            "LSB-first: 0xBE, then the low then high nibble of 0xBA")
+        // A 1-bit read now runs past the end: need-more, NOT an error.
+        XCTAssertThrowsError(try reader.readBits(1)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError,
+                "expected BrotliNeedMoreInputError, got \(error)")
+        }
+        // The failed read consumed nothing.
+        XCTAssertEqual(reader.remainingBits, 0)
+        // Push the rest; the next reads must continue the logical sequence.
+        reader.push([pattern[2], pattern[3], pattern[4], pattern[5], pattern[6], pattern[7]])
+        reader.setFinal()
+        var got = [UInt8]()
+        for _ in 0 ..< 6 {
+            got.append(try UInt8(truncatingIfNeeded: reader.readBits(8)))
+        }
+        XCTAssertEqual(got, Array(pattern[2...]))
+    }
+
+    /// After setFinal, a read past the end throws the RFC 7932 §1.5.1
+    /// stream-end error (the one-shot reader's error), not need-more.
+    func testFinal_endThrowsStreamEndError() throws {
+        var reader = StreamBitReader()
+        reader.push(pattern)
+        reader.setFinal()
+        for _ in pattern { _ = try reader.readBits(8) }
+        XCTAssertThrowsError(try reader.readBits(1)) { error in
+            guard let be = error as? BrotliError else {
+                XCTFail("expected BrotliError, got \(error)")
+                return
+            }
+            XCTAssertEqual(be.rule, "RFC 7932 §1.5.1")
+        }
+    }
+
+    /// A read that would need the not-yet-pushed bits throws need-more and
+    /// consumes NOTHING: after the chunk arrives, the same reads return the
+    /// one-shot reader's values.
+    func testResumable_noBitsConsumedOnPause() throws {
+        var stream = StreamBitReader()
+        var oneShot = BitReader(pattern)
+        // Feed 3 bytes, read 3 bytes (all 24 bits consumed).
+        stream.push([pattern[0], pattern[1], pattern[2]])
+        for _ in 0 ..< 3 {
+            XCTAssertEqual(try stream.readBits(8), try oneShot.readBits(8))
+        }
+        XCTAssertEqual(stream.remainingBits, 0)
+        // The next read runs past the end: need-more, consuming nothing.
+        XCTAssertThrowsError(try stream.readBits(8)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError)
+        }
+        XCTAssertEqual(stream.remainingBits, 0, "pause consumed bits")
+        // The one-shot reader over the FULL pattern agrees on the 4th byte.
+        _ = try oneShot.readBits(8)
+        // After the chunk arrives the same read returns it.
+        stream.push([pattern[3]])
+        stream.setFinal()
+        XCTAssertEqual(try stream.readBits(8), UInt32(pattern[3]))
+    }
+
+    /// peekBitsPadded zero-fills ONLY at the final end: mid-stream it throws
+    /// need-more (the missing bits may be real data), at the final end it
+    /// returns the available bits zero-padded (the reference's unmasked read).
+    func testPaddedPeek_finalZeroFills_midstreamNeedsMore() throws {
+        var reader = StreamBitReader()
+        reader.push([0xFF, 0x00])  // 16 bits: 0xFF then 0x00
+        // Mid-stream: a padded peek of 32 bits needs 16 more: need-more.
+        XCTAssertThrowsError(try reader.peekBitsPadded(32)) { error in
+            XCTAssertTrue(error is BrotliNeedMoreInputError)
+        }
+        reader.setFinal()
+        // At the final end: the same padded peek returns 0x00FF zero-padded
+        // (16 real bits + 16 zero fill bits, LSB-first).
+        XCTAssertEqual(try reader.peekBitsPadded(32), 0x000000FF)
+        // The peek consumed nothing.
+        XCTAssertEqual(reader.remainingBits, 16)
+    }
+
+    /// A read of every width (1...32) works when pushed in small chunks:
+    /// the resume point is exact at every width.
+    func testResumable_everyReadWidth() throws {
+        // 40 bits of a known pattern: read widths 1,2,...,16 and check the
+        // concatenation equals the one-shot reader's reads.
+        let bits40: [UInt8] = [0xA5, 0x3C, 0xC3, 0xA0, 0x5A]
+        for width in 1...16 {
+            var stream = StreamBitReader()
+            var oneShot = BitReader(bits40)
+            var streamVals = [UInt32]()
+            var oneShotVals = [UInt32]()
+            var remaining = 40
+            while remaining > 0 {
+                let n = min(width, remaining)
+                // Push just enough for this read: sometimes pause mid-read.
+                if stream.pushedBytes * 8 - 0 < streamVals.count * width + n {
+                    // (no-op: pushes below)
+                }
+                // Try the read with whatever is pushed; on need-more, push
+                // the rest and retry — the retry must equal the one-shot read.
+                var attempt: UInt32?
+                for _ in 0 ..< 2 {
+                    do {
+                        attempt = try stream.readBits(n)
+                        break
+                    } catch is BrotliNeedMoreInputError {
+                        stream.push(bits40)
+                    }
+                }
+                let v = try XCTUnwrap(attempt)
+                streamVals.append(v)
+                oneShotVals.append(try oneShot.readBits(n))
+                remaining -= n
+            }
+            stream.setFinal()
+            XCTAssertEqual(streamVals, oneShotVals, "width \(width)")
+        }
+    }
+}

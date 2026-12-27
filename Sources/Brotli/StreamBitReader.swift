@@ -1,0 +1,188 @@
+/// A resumable bit reader for the streaming decoder (M3): input arrives in
+/// chunks, and a read that would go past the end of the input while the
+/// stream is not yet final throws `BrotliNeedMoreInputError`, so the driver
+/// can wait for the next chunk and resume exactly where it stopped.
+///
+/// The one-shot `BitReader` assumes the whole input is present; this reader
+/// assumes the input arrives. Both read bits least-significant bit first from
+/// a 64-bit accumulator, and both track the consumed-bit position
+/// separately from the buffered-bit count (see the BitReader notes in the
+/// skill).
+///
+/// The zero-fill rule differs deliberately from the one-shot reader: the
+/// reference reads a fixed-width window unmasked (`BrotliGet16BitsUnmasked`),
+/// so near the END of the stream a padded peek sees zeros beyond the input.
+/// Mid-stream, however, running out of input means "wait for more", never
+/// "treat the missing bits as zero" — zero-filling before the final chunk
+/// would decode garbage symbols instead of pausing. So `peekBitsPadded`
+/// zero-fills only once the stream is final.
+
+// MARK: - The need-more signal
+
+/// The signal that the decoder needs more input before it can continue:
+/// a read reached the end of the input and the stream is not final. The
+/// driver catches this and waits for the next `update`; it is never a
+/// stream error.
+public struct BrotliNeedMoreInputError: Error, Equatable {
+    public init() {}
+}
+
+// MARK: - The resumable bit reader
+
+/// A bit reader over input that arrives in chunks.
+public struct StreamBitReader {
+    /// The input bytes pushed so far.
+    private var bytes: [UInt8] = []
+    /// The total number of bits consumed from the input so far.
+    private var readPosition: Int = 0
+    /// The accumulated bits, least-significant bit first.
+    private var accumulator: UInt64 = 0
+    /// The number of valid bits in the accumulator.
+    private var accumulatorBits: Int = 0
+    /// Whether the final chunk has been pushed (no more input will arrive).
+    private var isFinal: Bool = false
+
+    /// Create an empty resumable reader.
+    public init() {}
+
+    /// The number of input bytes pushed so far.
+    public var pushedBytes: Int { bytes.count }
+
+    /// Whether the final chunk has been pushed.
+    public var isFinalPushed: Bool { isFinal }
+
+    /// The byte offset of the next unread bit (the byte containing the next
+    /// bit to read, or the end of the input).
+    public var byteOffset: Int { (readPosition + 7) / 8 }
+
+    /// The number of unread bits in the pushed input.
+    public var remainingBits: Int { bytes.count * 8 - readPosition }
+
+    /// Push a chunk of input. The chunk is appended after everything read
+    /// so far; no state is lost by pushing while bits sit in the
+    /// accumulator.
+    public mutating func push(_ chunk: [UInt8]) {
+        bytes.append(contentsOf: chunk)
+    }
+
+    /// Mark the input final: no more bytes will arrive. Reads past the end
+    /// after this point are the stream-end errors the one-shot reader
+    /// reports (RFC 7932 §1.5.1), and padded peeks zero-fill.
+    public mutating func setFinal() {
+        isFinal = true
+    }
+
+    /// Read `n` bits, least-significant bit first, and return them as an
+    /// integer. Throws `BrotliNeedMoreInputError` if fewer than `n` bits are
+    /// available and the stream is not final; throws `BrotliError` (RFC 7932
+    /// §1.5.1) if fewer than `n` bits are available and the stream is final.
+    /// `n` must be in 1...32.
+    public mutating func readBits(_ n: Int) throws -> UInt32 {
+        precondition(n >= 1 && n <= 32, "readBits: n must be 1...32")
+        try refill(needed: n)
+        let value = UInt32(accumulator & ((UInt64(1) << UInt64(n)) - 1))
+        dropBits(n)
+        return value
+    }
+
+    /// Peek at the next `n` bits without consuming them. Throws
+    /// `BrotliNeedMoreInputError` if fewer than `n` bits are available and
+    /// the stream is not final; throws `BrotliError` (RFC 7932 §1.5.1) if
+    /// fewer than `n` bits are available and the stream is final. `n` must
+    /// be in 1...32.
+    public mutating func peekBits(_ n: Int) throws -> UInt32 {
+        precondition(n >= 1 && n <= 32, "peekBits: n must be 1...32")
+        try refill(needed: n)
+        return UInt32(accumulator & ((UInt64(1) << UInt64(n)) - 1))
+    }
+
+    /// Peek at the next `n` bits without consuming them, zero-filling the
+    /// bits beyond the end of the input — but ONLY once the stream is final
+    /// (the reference reads a fixed-width window unmasked, so the padding at
+    /// the true stream end is zeros). Mid-stream, a peek that would run past
+    /// the end throws `BrotliNeedMoreInputError`: the missing bits may be
+    /// real data that has not arrived yet. `n` must be in 1...32.
+    public mutating func peekBitsPadded(_ n: Int) throws -> UInt32 {
+        precondition(n >= 1 && n <= 32, "peekBitsPadded: n must be 1...32")
+        let available = min(n, bytes.count * 8 - readPosition)
+        if available < n {
+            guard isFinal else {
+                throw BrotliNeedMoreInputError()
+            }
+            guard available > 0 else { return 0 }
+            try refill(needed: available)
+            return UInt32(accumulator & ((UInt64(1) << UInt64(available)) - 1))
+        }
+        try refill(needed: n)
+        return UInt32(accumulator & ((UInt64(1) << UInt64(n)) - 1))
+    }
+
+    /// Skip `n` bits without returning them. Throws `BrotliNeedMoreInputError`
+    /// if fewer than `n` bits are available and the stream is not final.
+    /// `n` must be >= 0.
+    public mutating func skipBits(_ n: Int) throws {
+        precondition(n >= 0, "skipBits: n must be >= 0")
+        guard n > 0 else { return }
+        try refill(needed: n)
+        dropBits(n)
+    }
+
+    /// Advance to the next byte boundary, throwing if the padding bits are
+    /// not all zero (RFC 7932 §9.2: fill bits must be zero). Returns the
+    /// number of padding bits skipped. Throws `BrotliNeedMoreInputError` if
+    /// the padding bits have not arrived yet.
+    public mutating func alignToByteBoundary() throws -> Int {
+        let pad = (8 - (readPosition % 8)) % 8
+        if pad > 0 {
+            let padBits = try readBits(pad)
+            if padBits != 0 {
+                throw BrotliError(
+                    offset: byteOffset,
+                    rule: "RFC 7932 §9.2",
+                    message: "fill bits before the next byte boundary are not zero")
+            }
+        }
+        return pad
+    }
+
+    /// Read `n` bytes (8n bits), byte by byte, in order. Throws
+    /// `BrotliNeedMoreInputError` if fewer than `n` bytes are available and
+    /// the stream is not final.
+    public mutating func readBytes(_ n: Int) throws -> [UInt8] {
+        var out = [UInt8]()
+        out.reserveCapacity(n)
+        for _ in 0 ..< n {
+            out.append(try UInt8(truncatingIfNeeded: readBits(8)))
+        }
+        return out
+    }
+
+    /// Refill the accumulator so that at least `needed` bits are available,
+    /// or throw. Mid-stream, running out of input throws
+    /// `BrotliNeedMoreInputError`; at the final end it throws the RFC 7932
+    /// §1.5.1 stream-end error.
+    private mutating func refill(needed: Int) throws {
+        while accumulatorBits < needed {
+            let inputBit = readPosition + accumulatorBits
+            guard inputBit < bytes.count * 8 else {
+                if isFinal {
+                    throw BrotliError(
+                        offset: byteOffset,
+                        rule: "RFC 7932 §1.5.1",
+                        message: "input ended with \(needed - accumulatorBits) bit(s) unread")
+                }
+                throw BrotliNeedMoreInputError()
+            }
+            accumulator |= UInt64(bytes[inputBit / 8]) << UInt64(accumulatorBits)
+            accumulatorBits += 8
+        }
+    }
+
+    /// Drop `n` bits from the accumulator (the caller must have refilled so
+    /// that `accumulatorBits >= n`).
+    private mutating func dropBits(_ n: Int) {
+        accumulator >>= UInt64(n)
+        accumulatorBits -= n
+        readPosition += n
+    }
+}
