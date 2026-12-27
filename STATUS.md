@@ -1,7 +1,7 @@
 # Status
 
 - **Current milestone:** M2 (Decoding) — in progress, steps 1–4 committed; the one-shot decoder is in the working tree, uncommitted.
-- **Last done:** M2 step 4 (`b5251d4`): the meta-block body (ring buffer, block switches, commands). This session: fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, the meta-block alignment, and the sub-table decode (sub-table creation per key wrap inside the symbol loop; sub-table index = root index + value + extra; drop subBits). The one-shot decoder now decodes 425/816 fixtures (was crashing on most). check.sh green (52 tests); CI green on `9fdb503`.
+- **Last done:** M2 step 4 (`b5251d4`): the meta-block body (ring buffer, block switches, commands). This session: fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, the meta-block alignment, the sub-table decode (sub-table creation per key wrap inside the symbol loop; sub-table index = root index + value + extra; drop subBits; peek the index bits). The one-shot decoder now decodes 455/816 fixtures (was crashing on most). check.sh green (52 tests); CI green on `6a1e06a`.
 - **Next step:** M2 step 5: finish the one-shot decoder so every corpus and fixture file decodes one-shot to its original. The remaining failures are: "input ended with N bits unread" (the body loop over-consumes bits on highly compressible inputs), "invalid dictionary reference" (dictionary lookups), and "context map run-length exceeds the map" (context map decode). Root causes are being traced against the reference.
 - **Blocked on:** nothing.
 
@@ -27,3 +27,4 @@
 - 2026-12-27: M2 step 4 — the meta-block body (ring buffer, block switches, commands); pushed b5251d4; CI green.
 - 2026-12-27: one-shot decoder in progress — fixed the Huffman sub-table fill crash, the dictionary unclamped copy length, and the meta-block alignment; 426/816 fixtures decode; check.sh green (52 tests).
 - 2026-12-27: fixed the Huffman sub-table fill (create a sub table per key wrap, inside the symbol loop) and the sub-table decode (add value + extra to the root index; drop subBits, not subBits - rootBits); 425/816 fixtures decode; check.sh green (52 tests); pushed 9fdb503; CI green.
+- 2026-12-27: fixed the Huffman sub-table decode to peek the index bits instead of reading them (the reference drops the sub-table entry's bits, which are the same bits used for the index); 455/816 fixtures decode; check.sh green (52 tests); pushed 6a1e06a; CI green.
