@@ -288,25 +288,17 @@ func buildSimpleHuffmanTable(
         }
         tableSize = 2
     case 3:
-        // case 2: three symbols. The reference sorts the symbols and builds
-        // a 4-entry table: table[0] = (1, val[0]), table[2] = (1, val[0]),
-        // table[1] = (2, val[1]), table[3] = (2, val[2]) (or swapped).
-        var sorted = symbols
-        for i in 0 ..< 3 {
-            for k in (i + 1) ..< 3 {
-                if sorted[k] < sorted[i] {
-                    sorted.swapAt(k, i)
-                }
-            }
-        }
-        bits[0] = 1; values[0] = sorted[0]
-        bits[2] = 1; values[2] = sorted[0]
-        if sorted[2] > sorted[1] {
-            bits[1] = 2; values[1] = sorted[1]
-            bits[3] = 2; values[3] = sorted[2]
+        // case 2: three symbols. The reference does NOT sort for num_symbols=2:
+        // table[0] = (1, val[0]), table[2] = (1, val[0]), and table[1]/table[3]
+        // are (2, val[1]) and (2, val[2]) ordered by the val[2] > val[1] test.
+        bits[0] = 1; values[0] = symbols[0]
+        bits[2] = 1; values[2] = symbols[0]
+        if symbols[2] > symbols[1] {
+            bits[1] = 2; values[1] = symbols[1]
+            bits[3] = 2; values[3] = symbols[2]
         } else {
-            bits[1] = 2; values[1] = sorted[2]
-            bits[3] = 2; values[3] = sorted[1]
+            bits[1] = 2; values[1] = symbols[2]
+            bits[3] = 2; values[3] = symbols[1]
         }
         tableSize = 4
     default:
