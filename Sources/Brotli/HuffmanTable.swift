@@ -12,7 +12,6 @@
 /// A malformed stream is an error with the byte offset and the rule it
 /// breaks, never a crash or a hang (ROADMAP.md).
 
-
 /// The number of root-table bits (the reference's HUFFMAN_TABLE_BITS).
 public let brotliHuffmanTableBits = 8
 /// The maximum code length (the reference's BROTLI_HUFFMAN_MAX_CODE_LENGTH).
@@ -70,9 +69,10 @@ public struct BrotliHuffmanTable {
         try br.skipBits(rootBits)
         let nbits = entryBits - rootBits
         let extra = try br.readBits(nbits)
-        // The sub-table index is the offset plus the extra bits (the sub
-        // table was also built with reversed keys).
-        index = values[index] + Int(extra)
+        // The sub-table index: the reference adds value + extra to the root
+        // index (the value is the sub-table offset relative to the root entry).
+        let rootIndex = index
+        index = rootIndex + values[rootIndex] + Int(extra)
         guard index >= 0 && index < totalSize else {
             throw BrotliError(
                 offset: br.byteOffset,
@@ -80,7 +80,9 @@ public struct BrotliHuffmanTable {
                 message: "invalid Huffman code: sub-table index out of range")
         }
         let subBits = Int(bits[index])
-        try br.skipBits(subBits - rootBits)
+        // The sub-table entries store bits = (code length - rootBits), and the
+        // root bits were already dropped above, so drop only `subBits` more.
+        try br.skipBits(subBits)
         return values[index]
     }
 
@@ -195,36 +197,39 @@ public func buildHuffmanTable(
     var subTableSize = 1  // the current sub table's size
     length = rootBits + 1
     while length <= maxLength {
-        // Create a sub table for this length if the key is fresh.
-        if subKey == (1 << 8) {
-            // A new sub table: its size is 1 << NextTableBitSize.
-            let newSubBits = nextTableBitSize(histogram: histogram, len: length, rootBits: rootBits)
-            let size = 1 << newSubBits
-            // Grow the storage.
-            bits.append(contentsOf: [UInt8](repeating: 0, count: size))
-            values.append(contentsOf: [Int](repeating: 0, count: size))
-            subTableOffset = bits.count - size
-            subTableSize = size
-            totalSize += size
-            subKey = BrotliHuffmanTable.reverseBits(key, UInt32(rootBits))
-            key += keyStepSub
-            // Point the root entry at this sub table: bits = table_bits +
-            // root_bits, value = the sub-table offset relative to the root
-            // entry (the reference stores table - root_table - sub_key).
-            let rootIndex = Int(subKey)
-            guard rootIndex < tableSize else {
-                throw BrotliError(
-                    rule: "RFC 7932 §3.2",
-                    message: "invalid Huffman code: sub-table key out of range")
-            }
-            bits[rootIndex] = UInt8(newSubBits + rootBits)
-            values[rootIndex] = subTableOffset - rootIndex
-            subKey = 0
-        }
-        // Fill the sub table: for each symbol, replicate at the reversed
-        // sub-key positions within the sub table. The reference decrements
-        // the count per symbol (`for (; count[len] != 0; --count[len])`).
+        // Fill the sub table: for each symbol, create a sub table if the key
+        // is fresh, then replicate at the reversed sub-key positions. The
+        // reference checks the fresh marker INSIDE the symbol loop (`for (;
+        // count[len] != 0; --count[len]) { if (sub_key == fresh) {...} ... }`),
+        // so a new sub table is created every time the key wraps.
         while histogram[length] != 0 {
+            // Create a sub table for this length if the key is fresh.
+            if subKey == (1 << 8) {
+                // A new sub table: its size is 1 << NextTableBitSize.
+                let newSubBits = nextTableBitSize(histogram: histogram, len: length, rootBits: rootBits)
+                let size = 1 << newSubBits
+                // Grow the storage.
+                bits.append(contentsOf: [UInt8](repeating: 0, count: size))
+                values.append(contentsOf: [Int](repeating: 0, count: size))
+                subTableOffset = bits.count - size
+                subTableSize = size
+                totalSize += size
+                subKey = BrotliHuffmanTable.reverseBits(key, UInt32(rootBits))
+                key += keyStepSub
+                // Point the root entry at this sub table: bits = table_bits +
+                // root_bits, value = the sub-table offset relative to the root
+                // entry (the reference stores table - root_table - sub_key, and
+                // the decode adds value + extra to the root index).
+                let rootIndex = Int(subKey)
+                guard rootIndex < tableSize else {
+                    throw BrotliError(
+                        rule: "RFC 7932 §3.2",
+                        message: "invalid Huffman code: sub-table key out of range")
+                }
+                bits[rootIndex] = UInt8(newSubBits + rootBits)
+                values[rootIndex] = subTableOffset - rootIndex
+                subKey = 0
+            }
             histogram[length] -= 1
             let symbol = symbolLists[length][0]
             symbolLists[length].removeFirst()
