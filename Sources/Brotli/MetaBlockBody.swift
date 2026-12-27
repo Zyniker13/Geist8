@@ -110,6 +110,33 @@ public struct MetaBlockBodyDecoder {
     /// tree type).
     public var blockLengths: [Int]
 
+    // MARK: Resumable body state (M3)
+    //
+    // The body loop's mutable state lives in the struct (not in locals) so a
+    // need-more pause mid-meta-block resumes exactly where it stopped: the
+    // driver catches `BrotliNeedMoreInputError`, waits for the next chunk, and
+    // calls `decode` again, which re-enters the loop from this state. The
+    // one-shot path (BitReader) never pauses, so it runs the loop to
+    // completion in one call, byte-identically.
+
+    /// The block-type ring buffers (two per tree type: [previous, current]).
+    private var blockTypeRB: [[Int]] = [[1, 0], [1, 0], [1, 0]]
+    /// The current command tree (re-selected on every command-block switch).
+    private var commandTree: BrotliHuffmanTable?
+    /// The distance context map slice offset (blockTypeRB[2][1] << 2).
+    private var distContextMapSliceOffset: Int = 0
+    /// The last two bytes written (for the literal context).
+    private var p1: UInt8 = 0
+    private var p2: UInt8 = 0
+    /// The remaining uncompressed length of the current meta-block.
+    private var remaining: Int = 0
+    /// The distance decoder (built once at body start).
+    private var distanceDecoderStorage: DistanceDecoder?
+    /// Whether the body has been started (state initialized).
+    private var bodyStarted: Bool = false
+    /// Whether the body has run to completion (idempotent re-entry).
+    private var bodyFinished: Bool = false
+
     public init(windowBits: Int, numBlockTypes: [Int], contextModes: [Int],
                 contextMap: [UInt8], distContextMap: [UInt8],
                 literalGroup: HuffmanTreeGroupData,
@@ -144,48 +171,51 @@ public struct MetaBlockBodyDecoder {
     /// reference's s->pos, ringbuffer, dist_rb, and max_distance are decoder
     /// state reset only at init), so they are passed in by reference and mutated.
     /// Throws `BrotliError` on a malformed stream.
+    ///
+    /// Resumable (M3): the loop's mutable state lives in the struct, so a
+    /// `BrotliNeedMoreInputError` pause mid-meta-block resumes exactly where
+    /// it stopped on the next call (the one-shot reader never pauses, so it
+    /// runs the loop to completion in one call). A completed body is
+    /// idempotent: re-entry after `bodyFinished` returns immediately.
     public mutating func decode<R: BrotliBitReader>(_ br: inout R, ring: inout RingBuffer,
                          distRing: inout DistanceRingBuffer,
                          maxDistance: inout Int,
                          uncompressedLength: Int, output: inout [UInt8],
                          checkLimits: (Int) throws -> Void) throws {
-        // The block-type ring buffers (two per tree type: [previous, current]).
-        var blockTypeRB = [[1, 0], [1, 0], [1, 0]]
-        // The block lengths (remaining bytes in the current block), from
-        // the pre-read trees.
-        var blockLength = blockLengths
-        // The distance decoder. The lookup table is filled only up to the
-        // distance group's alphabet size limit (the reference's
-        // CalculateDistanceLut loops while i < alphabet_size_limit); for a
-        // large-window stream that limit is the code limit, not the max.
-        let distanceDecoder = DistanceDecoder(
-            npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
-            alphabetSizeLimit: distanceGroup.alphabetSizeLimit)
-        // The current command tree and the distance context map slice offset.
-        var commandTree = commandGroup.htrees[blockTypeRB[1][1]]
-        var distContextMapSliceOffset = blockTypeRB[2][1] << 2
-        // The last two bytes (for the literal context).
-        var p1: UInt8 = 0
-        var p2: UInt8 = 0
-        // The max LZ77 distance is decoder state that persists across
-        // meta-blocks (passed in by reference); a distance larger than it is a
-        // dictionary reference.
+        // Start the body on the first call: initialize the loop state from
+        // the pre-read trees. (The one-shot path and the streaming driver
+        // both create a fresh MetaBlockBodyDecoder per compressed meta-block.)
+        if !bodyStarted {
+            bodyStarted = true
+            commandTree = commandGroup.htrees[blockTypeRB[1][1]]
+            distContextMapSliceOffset = blockTypeRB[2][1] << 2
+            remaining = uncompressedLength
+            // The distance decoder. The lookup table is filled only up to the
+            // distance group's alphabet size limit (the reference's
+            // CalculateDistanceLut loops while i < alphabet_size_limit); for a
+            // large-window stream that limit is the code limit, not the max.
+            distanceDecoderStorage = DistanceDecoder(
+                npostfix: distancePostfixBits, ndirect: numDirectDistanceCodes,
+                alphabetSizeLimit: distanceGroup.alphabetSizeLimit)
+            output.reserveCapacity(uncompressedLength)
+        }
+        guard !bodyFinished else { return }
+        let distanceDecoder = distanceDecoderStorage!
         // The meta-block body loop (the reference's ProcessCommands).
-        var remaining = uncompressedLength
-        output.reserveCapacity(uncompressedLength)
         while remaining > 0 {
             // CommandBegin: if the command block is exhausted, switch.
-            if blockLength[1] == 0 {
+            if blockLengths[1] == 0 {
                 try decodeBlockSwitch(&br, treeType: 1, blockTypeTrees: blockTypeTrees,
-                                      blockLenTrees: blockLenTrees, blockLength: &blockLength,
+                                      blockLenTrees: blockLenTrees, blockLength: &blockLengths,
                                       blockTypeRB: &blockTypeRB)
                 commandTree = commandGroup.htrees[blockTypeRB[1][1]]
                 continue
             }
-            // Read the command.
+            // Read the command. The command tree is always selected (at body
+            // start and on every command-block switch), so the unwrap holds.
             let (insertLength, copyLength, distanceCode, distanceContext) =
-                try readCommand(&br, commandTree: commandTree)
-            blockLength[1] -= 1
+                try readCommand(&br, commandTree: commandTree!)
+            blockLengths[1] -= 1
             // The reference limits the insert and copy to the remaining length:
             // the meta-block ends when the remaining length reaches zero. The
             // insert accounts for the literals (the reference decrements the
@@ -198,10 +228,10 @@ public struct MetaBlockBodyDecoder {
             updateContextBytes(ring, p1: &p1, p2: &p2)
             // CommandInner: decode the literals.
             for _ in 0 ..< insert {
-                if blockLength[0] == 0 {
+                if blockLengths[0] == 0 {
                     // NextLiteralBlock: switch the literal block.
                     try decodeBlockSwitch(&br, treeType: 0, blockTypeTrees: blockTypeTrees,
-                                          blockLenTrees: blockLenTrees, blockLength: &blockLength,
+                                          blockLenTrees: blockLenTrees, blockLength: &blockLengths,
                                           blockTypeRB: &blockTypeRB)
                 }
                 // The literal context from the last two bytes and the mode.
@@ -219,7 +249,7 @@ public struct MetaBlockBodyDecoder {
                 // output grows (docs/decisions/0001-decoder-limits.md).
                 try checkLimits(output.count)
                 output.append(p1)
-                blockLength[0] -= 1
+                blockLengths[0] -= 1
             }
             if remaining <= 0 { break }
             // CommandPostDecodeLiterals: the distance. The kCmdLut's distanceCode
@@ -243,9 +273,9 @@ public struct MetaBlockBodyDecoder {
                 distRing.idx -= 1
                 distance = distRing.distances[distRing.idx & 3]
             } else {
-                if blockLength[2] == 0 {
+                if blockLengths[2] == 0 {
                     try decodeBlockSwitch(&br, treeType: 2, blockTypeTrees: blockTypeTrees,
-                                          blockLenTrees: blockLenTrees, blockLength: &blockLength,
+                                          blockLenTrees: blockLenTrees, blockLength: &blockLengths,
                                           blockTypeRB: &blockTypeRB)
                     distContextMapSliceOffset = blockTypeRB[2][1] << 2
                 }
@@ -262,7 +292,7 @@ public struct MetaBlockBodyDecoder {
                 // block length after reading the code symbol, before converting
                 // it. Without this the distance block switch never fires and
                 // the distance context map slice goes stale.
-                blockLength[2] -= 1
+                blockLengths[2] -= 1
                 dictRollContext = 0
                 if distCode <= 3 {
                     dictRollContext = 1 >> distCode
@@ -315,6 +345,7 @@ public struct MetaBlockBodyDecoder {
                 rule: "RFC 7932 §9.2",
                 message: "meta-block produced more than its declared length")
         }
+        bodyFinished = true
     }
 
     /// Decode a distance code with the distance decoder (the reference's
