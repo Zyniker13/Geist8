@@ -126,6 +126,22 @@ var padBad = padFixture
 padBad[padBad.count - 1] |= 0x80
 add("padding-bits-not-zero", padBad)
 
+// --- Category: dictionary reference past the dictionary. ---
+// Flip byte 25 of the valid stream: the distance code becomes a dictionary
+// reference with an invalid word/transform, giving "invalid dictionary
+// reference" (RFC 7932 Appendix A).
+add("dictionary-reference-past-dictionary", [UInt8](validStream[0..<25]) + [validStream[25] ^ 0xFF] + [UInt8](validStream[26...]))
+
+// --- Category: simple prefix code symbol outside the alphabet. ---
+// Flip byte 21: a simple prefix code symbol outside the 704-symbol command
+// alphabet (RFC 7932 §3.4).
+add("prefix-symbol-outside-command-alphabet", [UInt8](validStream[0..<21]) + [validStream[21] ^ 0xFF] + [UInt8](validStream[22...]))
+
+// --- Category: code-length code lengths space is not zero (incomplete code). ---
+// Flip byte 20: the code-length code lengths space is 2, must be 0 (RFC 7932
+// §3.5).
+add("prefix-incomplete-code-lengths", [UInt8](validStream[0..<20]) + [validStream[20] ^ 0xFF] + [UInt8](validStream[21...]))
+
 // Fill in the errors by decoding each entry.
 for i in entries.indices {
     let e = errorString(entries[i].data)

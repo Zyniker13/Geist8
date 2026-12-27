@@ -68,5 +68,20 @@
     "data" : "YgwAgJEaqWluhyqcX2hAF+JUNxdy12AQFFMbiiCe\/25wwB4HHHiJJZbgjoOHbEqgqjcj0rE+z2c9aRL2PtOo85thMP\/J\/1GgozUTsVe7RsbZiP4JG\/+B",
     "error" : "Brotli error at offset 87 (RFC 7932 §9.2): fill bits before the next byte boundary are not zero",
     "name" : "padding-bits-not-zero"
+  },
+  {
+    "data" : "ggUAgNh747uSLiQtCYV5mH3O2D9HEQiqyqkmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
+    "error" : "Brotli error (RFC 7932 Appendix A): invalid dictionary reference",
+    "name" : "dictionary-reference-past-dictionary"
+  },
+  {
+    "data" : "ggUAgNh747uSLiQtCYV5mH3O2D9H7giqylYmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
+    "error" : "Brotli error at offset 22 (RFC 7932 §3.4): simple prefix code symbol 803 is outside the alphabet of 704",
+    "name" : "prefix-symbol-outside-command-alphabet"
+  },
+  {
+    "data" : "ggUAgNh747uSLiQtCYV5mH3O2D+4EQiqylYmCcwXbvA0BF7kVfsEt4wDYxT7HzyjVg==",
+    "error" : "Brotli error at offset 26 (RFC 7932 §3.5): code-length code lengths space is 2, must be 0",
+    "name" : "prefix-incomplete-code-lengths"
   }
 ]
