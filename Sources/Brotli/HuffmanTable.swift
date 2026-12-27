@@ -252,3 +252,77 @@ func nextTableBitSize(histogram: [Int], len: Int, rootBits: Int) -> Int {
     }
     return len - rootBits
 }
+
+/// Build the code-length Huffman table (the reference's
+/// `BrotliBuildCodeLengthsHuffmanTable`): a table of 32 entries (5 bits),
+/// indexed by the reversed bits, each entry the code-length symbol (0..17)
+/// and its code length.
+///
+/// `codeLengths` is the code length of each of the 18 code-length symbols
+/// (0 = the symbol does not occur). `histogram` is the count of symbols per
+/// code length (index = length, 1..5).
+public func buildCodeLengthsHuffmanTable(
+    codeLengths: [Int], histogram: [Int]
+) throws -> BrotliHuffmanTable {
+    // Sort the symbols by code length, by symbol order within each length.
+    // The reference builds `sorted[18]` and `offset[6]`.
+    var offset = [Int](repeating: 0, count: 6)
+    var symbol = -1
+    var bits = 1
+    while bits <= 5 {
+        symbol += histogram[bits]
+        offset[bits] = symbol
+        bits += 1
+    }
+    // Symbols with code length 0 are placed after all other symbols.
+    offset[0] = 17
+    var sorted = [Int](repeating: 0, count: 18)
+    symbol = 18
+    repeat {
+        for _ in 0 ..< 6 {
+            symbol -= 1
+            offset[codeLengths[symbol]] -= 1
+            sorted[offset[codeLengths[symbol]]] = symbol
+        }
+    } while symbol != 0
+    let tableSize = 1 << 5
+    // Special case: all symbols but one have 0 code length.
+    if offset[0] == 0 {
+        var bits2 = [UInt8](repeating: 0, count: tableSize)
+        var values = [Int](repeating: 0, count: tableSize)
+        for i in 0 ..< tableSize {
+            bits2[i] = 0
+            values[i] = sorted[0]
+        }
+        return BrotliHuffmanTable(bits: bits2, values: values, totalSize: tableSize)
+    }
+    // Fill the table.
+    var bits2 = [UInt8](repeating: 0, count: tableSize)
+    var values = [Int](repeating: 0, count: tableSize)
+    var key: UInt32 = 0
+    var keyStep: UInt32 = 1 << 4
+    var sym = 0
+    var len = 1
+    var step = 2
+    repeat {
+        var bitsCount = histogram[len]
+        while bitsCount != 0 {
+            bitsCount -= 1
+            let rev = Int(BrotliHuffmanTable.reverseBits(key, 5))
+            // ReplicateValue: fill the entries at rev, rev + step, ... up
+            // to tableSize.
+            var idx = rev
+            while idx < tableSize {
+                bits2[idx] = UInt8(len)
+                values[idx] = sorted[sym]
+                idx += step
+            }
+            sym += 1
+            key += keyStep
+        }
+        step <<= 1
+        keyStep >>= 1
+        len += 1
+    } while len <= 5
+    return BrotliHuffmanTable(bits: bits2, values: values, totalSize: tableSize)
+}
