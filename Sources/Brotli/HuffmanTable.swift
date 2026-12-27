@@ -55,13 +55,17 @@ public struct BrotliHuffmanTable {
     /// truncated stream.
     public func decode(_ br: inout BitReader) throws -> Int {
         let rootBits = self.rootBits
-        // Peek the root bits without consuming them.
-        let key = try br.peekBits(rootBits)
+        // Peek the root bits without consuming them. The reference reads a fixed
+        // 16-bit window unmasked, so near the end of the stream the peek is
+        // zero-filled beyond the input rather than an error.
+        let key = try br.peekBitsPadded(rootBits)
         var index = Int(key)
         let entryBits = Int(bits[index])
         if entryBits <= rootBits {
-            // A root entry: the symbol. Consume the code's bit length.
-            try br.skipBits(entryBits)
+            // A root entry: the symbol. Consume the code's bit length. The
+            // reference drops only the code's bit length, which may be fewer
+            // than the bits available near the end of the stream.
+            try br.skipBits(min(entryBits, br.remainingBits))
             return values[index]
         }
         // A sub-table entry: the code is longer than the root bits.

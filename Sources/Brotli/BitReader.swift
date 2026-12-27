@@ -97,6 +97,20 @@ public struct BitReader {
         return UInt32(accumulator & ((UInt64(1) << UInt64(n)) - 1))
     }
 
+    /// Peek at the next `n` bits without consuming them, returning the bits that
+    /// are available and zero-filling the rest when the input ends. The reference
+    /// reads a fixed 16-bit window unmasked (`BrotliGet16BitsUnmasked`), so a
+    /// decode near the end of the stream sees zero padding beyond the input rather
+    /// than an error; the code-length drop that follows still consumes only the
+    /// real bits. `n` must be in 1...32.
+    public mutating func peekBitsPadded(_ n: Int) throws -> UInt32 {
+        precondition(n >= 1 && n <= 32, "peekBitsPadded: n must be 1...32")
+        let available = min(n, remainingBits)
+        guard available > 0 else { return 0 }
+        try refill(needed: available)
+        return UInt32(accumulator & ((UInt64(1) << UInt64(available)) - 1))
+    }
+
     /// Skip `n` bits without returning them. Throws `BrotliError` if fewer
     /// than `n` bits remain.
     public mutating func skipBits(_ n: Int) throws {
