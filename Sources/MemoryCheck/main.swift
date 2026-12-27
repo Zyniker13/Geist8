@@ -31,9 +31,17 @@ import Brotli
 /// `ru_maxrss` is bytes on macOS and KiB on Linux (the ROADMAP's units).
 func peakResidentKiB() -> Int {
     var usage = rusage()
+#if os(Linux)
+    // Linux's getrusage takes an Int32 `__rusage_who_t`; RUSAGE_SELF is the
+    // same value (0), so the conversion is exact.
+    guard getrusage(__rusage_who_t(RUSAGE_SELF.rawValue), &usage) == 0 else {
+        return -1
+    }
+#else
     guard getrusage(RUSAGE_SELF, &usage) == 0 else {
         return -1
     }
+#endif
 #if os(macOS)
     return Int(usage.ru_maxrss / 1024)
 #else
