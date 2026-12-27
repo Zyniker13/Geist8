@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M3 (Streaming decoder and limits) — step 2 done: the streaming case is wired into the conformance harness (the full corpus set at every chunk size from 1 to 64 passes; 4 cases passing, 6 listed). M3's remaining done-when items: the release-mode 1 GB memory check and the limits.
-- **Last done:** M3 step 2 (`ec83565`): corpusDecodeStreaming and fixtureDecodeStreaming in ConformanceChecks; the 'decode corpus-streaming' case passes and left expected-failures.txt (6 entries left). check.sh green; CI green on both platforms.
-- **Next step:** M3's remaining done-when items: (1) the release-mode 1 GB memory check (a release executable run from check.sh decodes a generated 1 GB stream with peak memory under 2× the window plus 16 MiB over its baseline), and (2) the limits (each limit stops a bomb with its error).
+- **Current milestone:** M3 (Streaming decoder and limits) — step 3 done: the limits (decompression-bomb protection) are implemented and the 'limits' conformance case passes and left expected-failures.txt (5 cases passing, 5 listed). M3's remaining done-when item: the release-mode 1 GB memory check.
+- **Last done:** M3 step 3 (`e7bf60f`): decoder limits — an absolute output cap (brotliMaxOutputBytes, 1 GiB) and a compression-ratio cap (brotliMaxCompressionRatio, 100,000:1), enforced at every output append; a bomb (16 MiB zeros -> 14 bytes) is stopped with its error, a legitimate high-ratio stream (1 MiB zeros, 74,898:1) decodes. The 'limits' case passes and left expected-failures.txt. Decision recorded in docs/decisions/0001-decoder-limits.md. check.sh green (67 tests); CI pending.
+- **Next step:** M3's last done-when item: the release-mode 1 GB memory check (a release executable run from check.sh decodes a generated 1 GB stream with peak memory under 2× the window plus 16 MiB over its baseline).
 - **Blocked on:** nothing.
 
 ## Starting pass counts (M0)
